@@ -44,6 +44,9 @@ try {
         Copy-Item $p (Join-Path $sidecarStage $name) -Force
     }
 
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "src-tauri/licenses") -Destination (Join-Path $stage "licenses") -Recurse
+    Copy-Item -LiteralPath (Join-Path $repoRoot "LICENSE") -Destination (Join-Path $stage "licenses/Fetchlumo-LICENSE.txt")
+
     New-Item -ItemType Directory -Path $distDir -Force | Out-Null
     $zipPath = Join-Path $distDir "Fetchlumo-$version-windows-x64-portable.zip"
     if (Test-Path $zipPath) { Remove-Item $zipPath -Force }

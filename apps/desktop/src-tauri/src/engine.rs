@@ -1187,7 +1187,15 @@ impl DesktopEngine {
 
     pub async fn list_downloads(&self) -> Vec<DownloadView> {
         let items = self.items.lock().await;
-        let mut out: Vec<_> = items.values().map(|i| i.view.clone()).collect();
+        let mut out: Vec<_> = items
+            .values()
+            .map(|i| {
+                let mut view = i.view.clone();
+                // Authenticated request headers are used only by the transfer worker.
+                view.http_headers = None;
+                view
+            })
+            .collect();
         out.sort_by_key(|v| v.id);
         out
     }

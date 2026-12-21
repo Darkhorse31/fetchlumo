@@ -17,6 +17,8 @@ pub mod limiter;
 pub mod linkgrabber;
 pub mod naming;
 pub mod probe;
+#[cfg(windows)]
+pub mod protected_source;
 pub mod queue;
 pub mod segment;
 pub mod state;

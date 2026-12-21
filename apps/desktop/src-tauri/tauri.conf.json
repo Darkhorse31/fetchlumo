@@ -40,7 +40,13 @@
       "yt-dlp.exe": "./yt-dlp.exe",
       "ffmpeg.exe": "./ffmpeg.exe",
       "node.exe": "./node.exe",
-      "node-LICENSE.txt": "./node-LICENSE.txt"
+      "node-LICENSE.txt": "./node-LICENSE.txt",
+      "licenses/ffmpeg-build-README.txt": "licenses/ffmpeg-build-README.txt",
+      "licenses/ffmpeg-LICENSE.txt": "licenses/ffmpeg-LICENSE.txt",
+      "licenses/THIRD-PARTY.md": "licenses/THIRD-PARTY.md",
+      "licenses/yt-dlp-LICENSE.txt": "licenses/yt-dlp-LICENSE.txt",
+      "licenses/yt-dlp-THIRD-PARTY-LICENSES.txt": "licenses/yt-dlp-THIRD-PARTY-LICENSES.txt",
+      "../../../LICENSE": "licenses/Fetchlumo-LICENSE.txt"
     },
     "icon": [
       "icons/32x32.png",

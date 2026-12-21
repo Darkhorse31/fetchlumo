@@ -1,4 +1,4 @@
-﻿# Exercise the real installers in a disposable GitHub-hosted Windows account.
+# Exercise the real installers in a disposable GitHub-hosted Windows account.
 param([Parameter(Mandatory)][string]$Installer)
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
@@ -45,6 +45,9 @@ function Assert-Installed([string]$Path) {
     Assert-That (!(Test-Path -LiteralPath $NewRegistry)) 'Duplicate uninstall identity'
     foreach ($name in @('jyroxa-desktop.exe','jyroxa.exe','fetchlumo.exe','jyroxa-native-host.exe','jyroxa-browser-register.exe','yt-dlp.exe','ffmpeg.exe','node.exe','node-LICENSE.txt','WebView2Loader.dll')) {
         Assert-That (Test-Path -LiteralPath (Join-Path $Path $name) -PathType Leaf) "Missing installed file $name"
+    }
+    foreach ($name in @('Fetchlumo-LICENSE.txt','ffmpeg-LICENSE.txt','ffmpeg-build-README.txt','yt-dlp-LICENSE.txt','yt-dlp-THIRD-PARTY-LICENSES.txt','THIRD-PARTY.md')) {
+        Assert-That (Test-Path -LiteralPath (Join-Path $Path "licenses/$name") -PathType Leaf) "Missing installed license $name"
     }
     $newVersion = & (Join-Path $Path 'fetchlumo.exe') --version
     Assert-That ($LASTEXITCODE -eq 0 -and $newVersion -eq "fetchlumo $Version") 'Fetchlumo CLI version failed'

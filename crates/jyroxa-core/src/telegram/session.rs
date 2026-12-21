@@ -9,13 +9,6 @@ use serde::{Deserialize, Serialize};
 
 use super::error::{Result, TelegramError};
 
-#[cfg(windows)]
-use windows::Win32::Foundation::LocalFree;
-#[cfg(windows)]
-use windows::Win32::Security::Cryptography::{
-    CryptProtectData, CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
-};
-
 /// On-disk envelope (encrypted at rest on Windows).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PersistedTelegramSession {
@@ -110,7 +103,7 @@ pub fn memory_from_persisted(persisted: &PersistedTelegramSession) -> MemorySess
 fn encrypt_blob(data: &[u8]) -> Result<Vec<u8>> {
     #[cfg(windows)]
     {
-        dpapi_protect(data)
+        Ok(crate::protected_source::dpapi_protect(data)?)
     }
     #[cfg(not(windows))]
     {
@@ -121,60 +114,10 @@ fn encrypt_blob(data: &[u8]) -> Result<Vec<u8>> {
 fn decrypt_blob(data: &[u8]) -> Result<Vec<u8>> {
     #[cfg(windows)]
     {
-        dpapi_unprotect(data)
+        Ok(crate::protected_source::dpapi_unprotect(data)?)
     }
     #[cfg(not(windows))]
     {
         Ok(data.to_vec())
-    }
-}
-
-#[cfg(windows)]
-fn dpapi_protect(data: &[u8]) -> Result<Vec<u8>> {
-    let in_blob = CRYPT_INTEGER_BLOB {
-        cbData: data.len() as u32,
-        pbData: data.as_ptr() as *mut u8,
-    };
-    let mut out_blob = CRYPT_INTEGER_BLOB::default();
-    unsafe {
-        CryptProtectData(
-            &in_blob,
-            None,
-            None,
-            None,
-            None,
-            CRYPTPROTECT_UI_FORBIDDEN,
-            &mut out_blob,
-        )
-        .map_err(|e| TelegramError::other(format!("CryptProtectData failed: {e}")))?;
-        let slice = std::slice::from_raw_parts(out_blob.pbData, out_blob.cbData as usize);
-        let out = slice.to_vec();
-        let _ = LocalFree(windows::Win32::Foundation::HLOCAL(out_blob.pbData as _));
-        Ok(out)
-    }
-}
-
-#[cfg(windows)]
-fn dpapi_unprotect(data: &[u8]) -> Result<Vec<u8>> {
-    let in_blob = CRYPT_INTEGER_BLOB {
-        cbData: data.len() as u32,
-        pbData: data.as_ptr() as *mut u8,
-    };
-    let mut out_blob = CRYPT_INTEGER_BLOB::default();
-    unsafe {
-        CryptUnprotectData(
-            &in_blob,
-            None,
-            None,
-            None,
-            None,
-            CRYPTPROTECT_UI_FORBIDDEN,
-            &mut out_blob,
-        )
-        .map_err(|e| TelegramError::other(format!("CryptUnprotectData failed: {e}")))?;
-        let slice = std::slice::from_raw_parts(out_blob.pbData, out_blob.cbData as usize);
-        let out = slice.to_vec();
-        let _ = LocalFree(windows::Win32::Foundation::HLOCAL(out_blob.pbData as _));
-        Ok(out)
     }
 }

@@ -90,7 +90,7 @@ Download the published Windows and browser packages from [GitHub Releases](https
 | -------- | ----------- |
 | `Jyroxa_0.1.15_x64-setup.exe` | Windows NSIS installer (includes `jyroxa-native-host.exe`) |
 | `Jyroxa-0.1.15-windows-x64-portable.zip` | Portable `Jyroxa.exe`, `WebView2Loader.dll`, and `jyroxa-native-host.exe` |
-| `jyroxa-browser-extension.zip` | Unpacked WebExtension for Chrome, Edge, and Firefox (load unpacked, then copy the extension ID into Settings → Browser) |
+| `fetchlumo-browser-extension.zip` | Unpacked WebExtension for Chrome, Edge, and Firefox (load unpacked, then copy the extension ID into Settings → Browser) |
 | `SHA256SUMS-0.1.15.txt` | SHA-256 checksums for the files above |
 
 For Android, see the [build instructions](android/README.md).

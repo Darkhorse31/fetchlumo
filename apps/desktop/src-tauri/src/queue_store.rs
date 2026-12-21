@@ -44,6 +44,7 @@ pub(crate) struct Snapshot {
 pub(crate) struct Item {
     #[serde(default)]
     pub id: u64,
+    #[cfg_attr(windows, serde(with = "jyroxa_core::protected_source"))]
     pub urls: Vec<String>,
     pub output: String,
     #[serde(default)]
@@ -256,6 +257,40 @@ mod tests {
             std::fs::read_to_string(path.join(LEGACY_FILE)).unwrap(),
             LEGACY
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn saved_queue_protects_signed_sources_including_prepared_captures() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path();
+        std::fs::write(path.join(LEGACY_FILE), LEGACY).unwrap();
+        let mut snapshot = Snapshot::load(path).unwrap();
+        let source = "https://example.invalid/file?token=fixture-secret";
+        snapshot.items[0].urls = vec![source.into()];
+        let mut prepared = snapshot.items[0].clone();
+        prepared.id = 0;
+        // A prepared browser capture also stores an Item.
+        snapshot.captures.insert(
+            "a".repeat(64),
+            CaptureRecord {
+                fingerprint: "b".repeat(64),
+                decision: CaptureDecision::Prepared {
+                    expires_at: None,
+                    item: Box::new(prepared),
+                },
+            },
+        );
+        snapshot.save(path).unwrap();
+        let serialized = std::fs::read_to_string(path.join(FILE)).unwrap();
+        assert_eq!(serialized.matches("fetchlumo:dpapi:v1:").count(), 2);
+        assert!(!serialized.contains("fixture-secret"));
+        let restored = Snapshot::load(path).unwrap();
+        assert_eq!(restored.items[0].urls, vec![source]);
+        match &restored.captures[&"a".repeat(64)].decision {
+            CaptureDecision::Prepared { item, .. } => assert_eq!(item.urls, vec![source]),
+            _ => panic!("prepared capture was not restored"),
+        }
     }
 
     #[test]

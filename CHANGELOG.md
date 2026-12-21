@@ -18,6 +18,8 @@
 
 ### Security
 
+- Protect signed URLs and credential-bearing source URLs in newly saved Windows checkpoints and queues using account-bound DPAPI encryption. Hide sensitive source fields in transfer diagnostics and desktop details. Existing plain records are readable and their original backups are preserved.
+
 - Update locked JSON, URL, cookie and npm dependencies to versions that address known advisories. Enable private vulnerability reporting through the project's security policy.
 
 ### Release information

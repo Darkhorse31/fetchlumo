@@ -16,7 +16,6 @@ telegram = [
     "dep:grammers-client",
     "dep:grammers-mtsender",
     "dep:grammers-session",
-    "dep:windows",
 ]
 # HTTP/3 (QUIC) support is optional and off by default. Enabling it requires a
 # reqwest build with the unstable `http3` feature (RUSTFLAGS="--cfg reqwest_unstable").
@@ -42,7 +41,8 @@ percent-encoding = "2"
 grammers-client = { version = "0.12", optional = true, default-features = false, features = ["fs"] }
 grammers-mtsender = { version = "0.12", optional = true }
 grammers-session = { version = "0.12", optional = true, default-features = false, features = ["serde"] }
-windows = { version = "0.58", optional = true, features = [
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = [
     "Win32_Security_Cryptography",
     "Win32_Foundation",
 ] }

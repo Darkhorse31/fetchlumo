@@ -12,7 +12,7 @@ pub enum Error {
     Io(#[from] std::io::Error),
 
     #[error("HTTP error: {0}")]
-    Http(#[from] reqwest::Error),
+    Http(#[source] reqwest::Error),
 
     #[error("URL parse error: {0}")]
     Url(#[from] url::ParseError),
@@ -70,5 +70,60 @@ pub enum Error {
 impl Error {
     pub fn other(msg: impl fmt::Display) -> Self {
         Error::Other(msg.to_string())
+    }
+}
+
+// reqwest errors may contain a full signed URL. Keep the error category and
+// source chain while dropping the request URL before exposing diagnostics.
+impl From<reqwest::Error> for Error {
+    fn from(error: reqwest::Error) -> Self {
+        Self::Http(error.without_url())
+    }
+}
+
+/// Remove credentials and signed query strings from diagnostic URLs.
+pub(crate) fn redact_url(value: &str) -> String {
+    let Ok(mut url) = url::Url::parse(value) else {
+        return "[unavailable source]".into();
+    };
+    if !matches!(url.scheme(), "http" | "https") {
+        return format!("{}:[redacted]", url.scheme());
+    }
+    let _ = url.set_username("");
+    let _ = url.set_password(None);
+    url.set_query(None);
+    url.set_fragment(None);
+    url.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn diagnostics_remove_sensitive_url_fields() {
+        assert_eq!(
+            redact_url("https://user:password@example.invalid/file?token=fixture-secret#fragment"),
+            "https://example.invalid/file"
+        );
+    }
+
+    #[tokio::test]
+    async fn http_error_does_not_include_signed_url() {
+        // The local closed port makes this a deterministic transport failure.
+        let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = server.local_addr().unwrap();
+        drop(server);
+        let error = reqwest::Client::builder()
+            .no_proxy()
+            .build()
+            .unwrap()
+            .get(format!("http://{address}/file?token=fixture-secret"))
+            .send()
+            .await
+            .unwrap_err();
+        let error = Error::from(error);
+        assert!(!error.to_string().contains("fixture-secret"));
+        assert!(!format!("{error:?}").contains("fixture-secret"));
     }
 }

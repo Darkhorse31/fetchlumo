@@ -168,11 +168,11 @@ tasks.named("preBuild") {
 
 tasks.register<Copy>("exportReleaseApk") {
     group = "distribution"
-    description = "Copy signed release APK to dist/Jyroxa-<version>-universal.apk"
+    description = "Copy signed release APK to dist/Fetchlumo-<version>-universal.apk"
     dependsOn("assembleRelease")
     val version = android.defaultConfig.versionName
     from(layout.buildDirectory.dir("outputs/apk/release"))
     into(rootProject.file("../dist"))
     include("app-release.apk")
-    rename { "Jyroxa-${version}-universal.apk" }
+    rename { "Fetchlumo-${version}-universal.apk" }
 }

@@ -636,7 +636,7 @@ impl MirrorPool {
         m.penalty.fetch_add(2, Ordering::Relaxed);
         if let Some(tx) = &self.events {
             let _ = tx.send(ProgressEvent::MirrorDemoted {
-                url: self.url_of(m),
+                url: crate::error::redact_url(&self.url_of(m)),
             });
         }
     }
@@ -650,7 +650,10 @@ impl MirrorPool {
         };
         m.penalty.store(0, Ordering::Relaxed);
         if let Some(tx) = &self.events {
-            let _ = tx.send(ProgressEvent::LinkRefreshed { old, new: new_url });
+            let _ = tx.send(ProgressEvent::LinkRefreshed {
+                old: crate::error::redact_url(&old),
+                new: crate::error::redact_url(&new_url),
+            });
         }
     }
 }

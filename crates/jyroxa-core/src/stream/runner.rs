@@ -47,7 +47,11 @@ async fn fetch_text(
     let req = apply_headers(client.get(url).header("User-Agent", USER_AGENT), headers);
     let res = req.send().await.map_err(Error::from)?;
     if !res.status().is_success() {
-        return Err(Error::other(format!("http {} for {}", res.status(), url)));
+        return Err(Error::other(format!(
+            "http {} for {}",
+            res.status(),
+            crate::error::redact_url(url)
+        )));
     }
     res.text().await.map_err(Error::from)
 }

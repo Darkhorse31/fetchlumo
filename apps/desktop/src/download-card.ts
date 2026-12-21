@@ -21,7 +21,7 @@ import {
   getFileCategory,
 } from "./formatters";
 import { icons } from "./icons";
-import { remainingTime } from "./sources";
+import { displaySourceUrl, remainingTime } from "./sources";
 import { videoProgressText } from "./video-progress";
 import { showToast } from "./toast";
 
@@ -761,8 +761,9 @@ export class DownloadCard {
     // Details panel metadata
     this.hostValueEl.textContent = this.serverHost || "—";
     this.protoValueEl.textContent = this.protocol || "—";
-    this.urlValueEl.textContent = d.urls[0] || "—";
-    this.urlValueEl.title = d.urls[0] || "";
+    const visibleUrl = displaySourceUrl(d.urls[0] || "");
+    this.urlValueEl.textContent = visibleUrl || "—";
+    this.urlValueEl.title = visibleUrl;
 
     // Checksums
     const hash = d.sha256 ? `SHA-256: ${d.sha256}` : d.md5 ? `MD5: ${d.md5}` : "";

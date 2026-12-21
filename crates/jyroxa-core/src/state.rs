@@ -124,6 +124,7 @@ impl SegmentState {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct DownloadState {
     pub version: u32,
+    #[cfg_attr(windows, serde(with = "crate::protected_source"))]
     pub urls: Vec<String>,
     pub output: PathBuf,
     pub total_size: Option<u64>,
@@ -405,6 +406,36 @@ mod tests {
         st.save(&sp).unwrap();
         let loaded = DownloadState::load(&sp).unwrap().unwrap();
         assert_eq!(st, loaded);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn signed_source_is_protected_and_legacy_plain_source_is_readable() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("signed.jxstate");
+        let source = "https://user:password@example.invalid/file?signature=fixture-secret";
+        let legacy = serde_json::json!({
+            "version": STATE_VERSION, "urls": [source], "output": "file.bin",
+            "total_size": 2, "etag": null, "last_modified": null,
+            "supports_ranges": true, "connections": 1,
+            "segments": [{"index":0,"start":0,"end":1,"downloaded":1}]
+        });
+        std::fs::write(&path, serde_json::to_vec(&legacy).unwrap()).unwrap();
+        let state = DownloadState::load(&path).unwrap().unwrap();
+        assert_eq!(state.urls, vec![source]);
+        state.save(&path).unwrap();
+        let protected = std::fs::read_to_string(&path).unwrap();
+        assert!(protected.contains("fetchlumo:dpapi:v1:"));
+        assert!(!protected.contains("fixture-secret"));
+        assert!(!protected.contains("password"));
+        assert_eq!(DownloadState::load(&path).unwrap().unwrap(), state);
+
+        let mut damaged: serde_json::Value = serde_json::from_str(&protected).unwrap();
+        damaged["urls"][0] = serde_json::json!("fetchlumo:dpapi:v1:00");
+        let bytes = serde_json::to_vec(&damaged).unwrap();
+        std::fs::write(&path, &bytes).unwrap();
+        assert!(DownloadState::load(&path).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
     }
 
     #[test]
