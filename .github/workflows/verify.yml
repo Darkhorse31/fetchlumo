@@ -97,3 +97,52 @@ jobs:
           persist-credentials: false
       - name: Run Android logic tests with Java 17
         run: JAVA_HOME="$JAVA_HOME_17_X64" bash gradlew --no-daemon :app:testDebugUnitTest -x :app:buildCargoNdk
+
+  windows-package:
+    name: Windows installer upgrade and candidate packages
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      RUSTUP_TOOLCHAIN: stable-x86_64-pc-windows-msvc
+      CARGO_BUILD_JOBS: '3'
+      CARGO_BUILD_RUSTC_WRAPPER: ''
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal
+      - run: npm ci
+        working-directory: apps/desktop
+      - name: Build Windows release candidate
+        working-directory: apps/desktop
+        run: npm run tauri -- build --ci --bundles nsis -- --locked
+      - name: Rehearse upgrade, uninstall and fresh installation
+        shell: pwsh
+        run: |
+          $installer = @(Get-ChildItem target/release/bundle/nsis -Filter 'Fetchlumo_*_x64-setup.exe')
+          if ($installer.Count -ne 1) { throw "Expected one branded installer, found $($installer.Count)" }
+          & scripts/test-windows-installer.ps1 -Installer $installer[0].FullName
+      - name: Package portable application and extension
+        shell: pwsh
+        run: |
+          & apps/desktop/package-portable.ps1
+          & scripts/package-browser-ext.ps1
+          Copy-Item target/release/bundle/nsis/Fetchlumo_*_x64-setup.exe dist
+          $hashes = Get-ChildItem dist -File | Where-Object { $_.Extension -in '.exe','.zip' } | Sort-Object Name | ForEach-Object {
+            "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
+          }
+          $hashes | Set-Content dist/SHA256SUMS.txt
+          Get-Content dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fetchlumo-windows-candidate
+          path: |
+            dist/*.exe
+            dist/*.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14

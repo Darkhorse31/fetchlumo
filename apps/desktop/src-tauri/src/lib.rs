@@ -22,6 +22,9 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{Emitter, Manager, PhysicalPosition, PhysicalSize, WindowEvent};
 use window_state::{MonitorRect, WindowState};
 
+// Keep existing startup registry entries and category directories across rebranding.
+const LEGACY_PRODUCT_NAME: &str = "Jyroxa";
+
 fn window_state_path(app: &tauri::AppHandle) -> Option<PathBuf> {
     app.path().app_data_dir().ok().map(|d| {
         let primary = d.join("jyroxa").join("window.json");

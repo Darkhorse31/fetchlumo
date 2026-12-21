@@ -1,4 +1,6 @@
 // Rich toast notifications with action buttons and web notifications support
+const logoLight = new URL("./assets/logo.svg", import.meta.url).href;
+const logoDark = new URL("./assets/logo-dark.svg", import.meta.url).href;
 
 export interface ToastAction {
   label: string;
@@ -139,7 +141,7 @@ export function dispatchSystemNotification(
     const isDark = document.body.getAttribute("data-theme") !== "light";
     const notif = new Notification(title, {
       body: options?.body,
-      icon: options?.icon || (isDark ? "/src/assets/logo-dark.svg" : "/src/assets/logo.svg"),
+      icon: options?.icon || (isDark ? logoDark : logoLight),
     });
     if (options?.onClick) {
       notif.onclick = () => {

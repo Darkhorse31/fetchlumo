@@ -19,15 +19,13 @@ pub async fn get_settings(state: State<'_, EngineState>) -> Result<AppSettings, 
 
 #[tauri::command]
 pub async fn set_settings(
-    app: AppHandle,
     state: State<'_, EngineState>,
     settings: AppSettings,
 ) -> Result<(), String> {
-    let name = app.package_info().name.clone();
     let exe = std::env::current_exe().ok();
     state
         .0
-        .set_settings(settings, &name, exe.as_deref())
+        .set_settings(settings, crate::LEGACY_PRODUCT_NAME, exe.as_deref())
         .await
         .map_err(|e| e.to_string())
 }
@@ -191,11 +189,12 @@ pub fn suggest_save_path(state: State<'_, EngineState>, dir: String, name: Strin
 
 #[tauri::command]
 pub async fn default_category_dirs(
-    app: AppHandle,
     state: State<'_, EngineState>,
 ) -> Result<std::collections::HashMap<String, String>, String> {
-    let label = app.package_info().name.clone();
-    Ok(state.0.default_category_dirs(&label).await)
+    Ok(state
+        .0
+        .default_category_dirs(crate::LEGACY_PRODUCT_NAME)
+        .await)
 }
 
 #[tauri::command]

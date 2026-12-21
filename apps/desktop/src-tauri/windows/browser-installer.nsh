@@ -3,7 +3,7 @@
   Pop $0
   Pop $1
   ${If} $0 != 0
-    DetailPrint "Jyroxa browser integration registration failed ($0): $1"
+    DetailPrint "Fetchlumo browser integration registration failed ($0): $1"
     SetErrorLevel 1
   ${EndIf}
 !macroend

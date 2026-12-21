@@ -3015,7 +3015,7 @@ dependencies = [
 
 [[package]]
 name = "jyroxa-cli"
-version = "0.1.15"
+version = "0.2.0-rc.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -3027,7 +3027,7 @@ dependencies = [
 
 [[package]]
 name = "jyroxa-core"
-version = "0.1.15"
+version = "0.2.0-rc.1"
 dependencies = [
  "axum 0.7.9",
  "bytes",
@@ -3057,7 +3057,7 @@ dependencies = [
 
 [[package]]
 name = "jyroxa-desktop"
-version = "0.1.15"
+version = "0.2.0-rc.1"
 dependencies = [
  "jyroxa-core",
  "jyroxa-native-host",
@@ -3080,7 +3080,7 @@ dependencies = [
 
 [[package]]
 name = "jyroxa-ffi"
-version = "0.1.15"
+version = "0.2.0-rc.1"
 dependencies = [
  "jni",
  "jyroxa-core",
@@ -3091,7 +3091,7 @@ dependencies = [
 
 [[package]]
 name = "jyroxa-native-host"
-version = "0.1.15"
+version = "0.2.0-rc.1"
 dependencies = [
  "base64 0.22.1",
  "rand 0.8.8",

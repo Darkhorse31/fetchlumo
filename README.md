@@ -1,6 +1,6 @@
 # Fetchlumo (formerly Jyroxa)
 
-<img src="assets/brand/png/jyroxa-icon-light-256.png" width="96" height="96" alt="Fetchlumo" />
+<img src="assets/brand/fetchlumo-svg-kit/fetchlumo-app-icon.svg" width="96" height="96" alt="Fetchlumo" />
 
 Fetchlumo: a fast, open-source download manager for Windows and Android. Rust engine with adaptive multi-connection downloads, instant pause/resume, smart filename detection, a JDownloader-style LinkGrabber, tray and background downloads, and a modern UI.
 

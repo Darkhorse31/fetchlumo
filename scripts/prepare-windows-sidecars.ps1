@@ -7,7 +7,7 @@ try {
     # Windows PowerShell turns redirected native stderr (including successful
     # Cargo progress) into error records. Use the exit code to decide success.
     $ErrorActionPreference = 'Continue'
-    cargo build --release -p jyroxa-native-host -p jyroxa-cli --bins -j 3
+    cargo build --locked --release -p jyroxa-native-host -p jyroxa-cli --bins -j 3
     $BuildExit = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     if ($BuildExit -ne 0) { throw "Sidecar build failed: $BuildExit" }

@@ -217,12 +217,12 @@ try {
   check(await page.locator(".toast-message").count()>0,true,"input validation feedback");
   check(errors,[],"no uncaught page errors");
   // Show the actual packaged bitmap assets without opening the Windows tray.
-  const brandDir=path.resolve(desktop,"../../assets/brand/v3");
-  const plate=fs.readFileSync(path.join(brandDir,"jyroxa-tray.png")).toString("base64");
+  const brandDir=path.resolve(desktop,"../../assets/brand/fetchlumo");
+  const plate=fs.readFileSync(path.join(brandDir,"fetchlumo-tray.png")).toString("base64");
   for (const value of ["light","dark"]) {
     const color=value==="light"?"#1a1a1a":"#f3f3f3",background=value==="light"?"#f3f3f3":"#383a3c";
-    const marks=[16,24,32,48,64,128,256].map(size=>`<div><img width="${size}" height="${size}" src="data:image/png;base64,${fs.readFileSync(path.join(brandDir,`jyroxa${value==="dark"?"-dark":""}-${size}.png`)).toString("base64")}"/><p>${size}px</p></div>`).join("");
-    await page.setContent(`<body style="margin:0;padding:40px;background:${background};color:${color};font-family:Segoe UI,sans-serif"><h1>Jyroxa</h1><p>Logo and packaged tray icon</p><div style="display:flex;align-items:center;gap:32px;height:320px">${marks}</div><p>Tray bitmap · 16px and 32px</p><img width="16" height="16" src="data:image/png;base64,${plate}"/> <img width="32" height="32" src="data:image/png;base64,${plate}"/><p>The tray menu uses native Windows controls.</p></body>`);
+    const marks=[16,24,32,48,64,128,256].map(size=>`<div><img width="${size}" height="${size}" src="data:image/png;base64,${fs.readFileSync(path.join(brandDir,`fetchlumo${value==="dark"?"-dark":""}-${size}.png`)).toString("base64")}"/><p>${size}px</p></div>`).join("");
+    await page.setContent(`<body style="margin:0;padding:40px;background:${background};color:${color};font-family:Segoe UI,sans-serif"><h1>Fetchlumo</h1><p>Logo and packaged tray icon</p><div style="display:flex;align-items:center;gap:32px;height:320px">${marks}</div><p>Tray bitmap · 16px and 32px</p><img width="16" height="16" src="data:image/png;base64,${plate}"/> <img width="32" height="32" src="data:image/png;base64,${plate}"/><p>The tray menu uses native Windows controls.</p></body>`);
     await shot(value,"logo-and-tray");
   }
   fs.writeFileSync(path.join(reportDir,"verification.json"),JSON.stringify({assertions,screenshots:shots,errors,backend:"deterministic Tauri command fixtures; native executable is built separately",viewport:"1280x800 plus 900, 1024 and 1920"},null,2));

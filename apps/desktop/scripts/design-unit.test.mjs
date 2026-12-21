@@ -45,11 +45,11 @@ test("actual light and dark text tokens meet WCAG AA contrast", () => {
   }
 });
 
-test("Windows ICO includes every required resolution and old brand stays available", () => {
-  const ico = fs.readFileSync(new URL("../../../assets/brand/v3/jyroxa.ico", import.meta.url));
+test("Windows ICO includes every required resolution and supplied brand is used", () => {
+  const ico = fs.readFileSync(new URL("../../../apps/desktop/src-tauri/icons/icon.ico", import.meta.url));
   assert.equal(ico.readUInt16LE(2), 1);
   const count = ico.readUInt16LE(4);
   const sizes = Array.from({ length: count }, (_, i) => ico[6 + i * 16] || 256);
   assert.deepEqual(sizes, [16,24,32,48,64,128,256]);
-  assert.ok(fs.existsSync(new URL("../../../assets/brand/jyroxa-mark.svg", import.meta.url)));
+  assert.equal(fs.readFileSync(new URL("../src/assets/logo.svg", import.meta.url), "utf8"), fs.readFileSync(new URL("../../../assets/brand/fetchlumo-svg-kit/fetchlumo-icon-light.svg", import.meta.url), "utf8"));
 });

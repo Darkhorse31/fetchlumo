@@ -135,9 +135,12 @@ async fn handle_pipe_message(app: &AppHandle, env: PipeEnvelope) -> serde_json::
         PipeMessage::SetSilentAdd { silent_add } => {
             let mut settings = state.0.get_settings().await;
             settings.browser_integration.silent_add = silent_add;
-            let name = app.package_info().name.clone();
             let exe = std::env::current_exe().ok();
-            match state.0.set_settings(settings, &name, exe.as_deref()).await {
+            match state
+                .0
+                .set_settings(settings, crate::LEGACY_PRODUCT_NAME, exe.as_deref())
+                .await
+            {
                 Ok(()) => serde_json::json!({ "ok": true, "silent_add": silent_add }),
                 Err(e) => serde_json::json!({ "ok": false, "error": e.to_string() }),
             }

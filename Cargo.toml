@@ -15,7 +15,7 @@ default-members = [
 # apps/desktop (Tauri) lives under apps/desktop; build separately (see docs/BUILD_WINDOWS_GNU.md).
 
 [workspace.package]
-version = "0.1.15"
+version = "0.2.0-rc.1"
 edition = "2021"
 license = "MIT"
 authors = ["Prateek Kumar"]
