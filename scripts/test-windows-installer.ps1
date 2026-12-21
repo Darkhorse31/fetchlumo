@@ -35,8 +35,37 @@ function Assert-Registration([string]$Path) {
         Assert-That ($hostInfo.name -eq 'com.jyroxa.browser') "Incorrect host name for $browser"
         Assert-That ($hostInfo.path -eq (Join-Path $Path 'jyroxa-native-host.exe')) "Incorrect host path for $browser"
     }
-    & (Join-Path $Path 'jyroxa-browser-register.exe') verify (Join-Path $Path 'jyroxa-desktop.exe')
-    Assert-That ($LASTEXITCODE -eq 0) 'Native host framed ping failed'
+}
+function Assert-LiveBridge([string]$Path) {
+    $desktop = Join-Path $Path 'jyroxa-desktop.exe'
+    $register = Join-Path $Path 'jyroxa-browser-register.exe'
+    $app = Start-Process -FilePath $desktop -ArgumentList '--minimized' -WindowStyle Hidden -PassThru
+    try {
+        # The verify command deliberately disables native-host auto-launch.
+        # Wait for the installed desktop to initialize its authenticated pipe.
+        $verified = $false
+        $deadline = (Get-Date).AddSeconds(45)
+        do {
+            $app.Refresh()
+            Assert-That (!$app.HasExited) 'Installed Fetchlumo exited before native messaging became available'
+            $probe = Start-Process -FilePath $register -ArgumentList @('verify', ('"' + $desktop + '"')) -WindowStyle Hidden -PassThru
+            if (!$probe.WaitForExit(5000)) {
+                $probe.Kill()
+                $probe.WaitForExit()
+                throw 'Installed native host did not respond to the framed ping'
+            }
+            $verified = $probe.ExitCode -eq 0
+            if (!$verified) { Start-Sleep -Seconds 1 }
+        } until ($verified -or (Get-Date) -ge $deadline)
+        Assert-That $verified 'Installed native host framed ping failed'
+        Write-Host 'Installed desktop and native host exchanged a framed ping'
+    } finally {
+        $app.Refresh()
+        if (!$app.HasExited) {
+            $app.Kill()
+            $app.WaitForExit()
+        }
+    }
 }
 function Assert-Installed([string]$Path) {
     $entry = Get-ItemProperty -LiteralPath $Registry
@@ -103,5 +132,7 @@ foreach ($browser in @('Google\Chrome', 'Microsoft\Edge', 'Mozilla')) {
 Write-Host 'Uninstall preserved the user profile and removed the registrations'
 
 Invoke-Installer $Installer
-Assert-Installed (Get-InstallPath)
+$FreshPath = Get-InstallPath
+Assert-Installed $FreshPath
+Assert-LiveBridge $FreshPath
 Write-Host 'Fresh branded install passed'

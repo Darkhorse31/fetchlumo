@@ -120,12 +120,6 @@ jobs:
       - name: Build Windows release candidate
         working-directory: apps/desktop
         run: npm run tauri -- build --ci --bundles nsis -- --locked
-      - name: Rehearse upgrade, uninstall and fresh installation
-        shell: pwsh
-        run: |
-          $installer = @(Get-ChildItem target/release/bundle/nsis -Filter 'Fetchlumo_*_x64-setup.exe')
-          if ($installer.Count -ne 1) { throw "Expected one branded installer, found $($installer.Count)" }
-          & scripts/test-windows-installer.ps1 -Installer $installer[0].FullName
       - name: Package portable application and extension
         shell: pwsh
         run: |
@@ -146,3 +140,9 @@ jobs:
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
+      - name: Rehearse upgrade, uninstall and fresh installation
+        shell: pwsh
+        run: |
+          $installer = @(Get-ChildItem target/release/bundle/nsis -Filter 'Fetchlumo_*_x64-setup.exe')
+          if ($installer.Count -ne 1) { throw "Expected one branded installer, found $($installer.Count)" }
+          & scripts/test-windows-installer.ps1 -Installer $installer[0].FullName
