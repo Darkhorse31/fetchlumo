@@ -14,7 +14,8 @@ pub const LEGACY_CHROME_EXTENSION_IDS: &[&str] = &[
     "lkcpmllaclbmggbphpaojdklcjgmjaad",
 ];
 
-const EXT_NAME: &str = "Jyroxa Download Integration";
+const EXT_NAME: &str = "Fetchlumo Download Integration";
+const LEGACY_EXT_NAME: &str = "Jyroxa Download Integration";
 
 pub fn chrome_extension_id_from_spki_der(der: &[u8]) -> String {
     let hash = Sha256::digest(der);
@@ -41,6 +42,10 @@ pub fn extension_display_name() -> &'static str {
     EXT_NAME
 }
 
+pub(crate) fn recognizes_extension_name(name: &str) -> bool {
+    matches!(name, EXT_NAME | LEGACY_EXT_NAME)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -51,6 +56,7 @@ mod tests {
             serde_json::from_str(include_str!("../../../extensions/browser/manifest.json"))
                 .unwrap();
         assert_eq!(manifest["key"], PACKAGED_EXTENSION_PUBLIC_KEY_B64);
+        assert_eq!(manifest["name"], extension_display_name());
         let id =
             chrome_extension_id_from_manifest_key_b64(PACKAGED_EXTENSION_PUBLIC_KEY_B64).unwrap();
         assert_eq!(id, PACKAGED_CHROME_EXTENSION_ID);

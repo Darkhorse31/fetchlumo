@@ -59,6 +59,15 @@ async fn command(
         "pause" => Ok(json!(engine.pause_and_mark(app.clone(), id).await)),
         "resume" => Ok(json!(engine.resume(app.clone(), id).await)),
         "retry" => Ok(json!(engine.retry_download(app.clone(), id).await)),
+        "remove" => Ok(json!(
+            engine
+                .remove_download(
+                    app.clone(),
+                    id,
+                    input["delete_file"].as_bool().unwrap_or(false)
+                )
+                .await
+        )),
         "save" => engine
             .save_queue_snapshot()
             .await

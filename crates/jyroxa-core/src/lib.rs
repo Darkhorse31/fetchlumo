@@ -17,6 +17,8 @@ pub mod limiter;
 pub mod linkgrabber;
 pub mod naming;
 pub mod probe;
+#[cfg(windows)]
+pub mod protected_source;
 pub mod queue;
 pub mod segment;
 pub mod state;
@@ -86,6 +88,11 @@ pub fn build_client() -> Result<reqwest::Client> {
 pub fn build_client_with(read_timeout: std::time::Duration) -> Result<reqwest::Client> {
     let client = reqwest::Client::builder()
         .user_agent(USER_AGENT)
+        // This client can also supply prefetched range bodies via with_client.
+        .no_gzip()
+        .no_brotli()
+        .no_deflate()
+        .no_zstd()
         .pool_max_idle_per_host(MAX_CONNECTIONS)
         .tcp_nodelay(true)
         .http2_adaptive_window(true)
@@ -110,6 +117,12 @@ pub fn build_segment_client() -> Result<reqwest::Client> {
 pub fn build_segment_client_with(read_timeout: std::time::Duration) -> Result<reqwest::Client> {
     let client = reqwest::Client::builder()
         .user_agent(USER_AGENT)
+        // Range offsets must describe the bytes actually written, even when
+        // feature unification enables a decoder through another dependency.
+        .no_gzip()
+        .no_brotli()
+        .no_deflate()
+        .no_zstd()
         .http1_only()
         .pool_max_idle_per_host(MAX_CONNECTIONS)
         .pool_idle_timeout(std::time::Duration::from_secs(90))

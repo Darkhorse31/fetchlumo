@@ -246,8 +246,8 @@ export class LinkGrabberView {
         try {
           await api.addDownload(args);
           queuedCount++;
-        } catch (err) {
-          console.error(`Failed to queue ${item.link.url}:`, err);
+        } catch {
+          console.error("Failed to queue a selected download");
         }
       }
 

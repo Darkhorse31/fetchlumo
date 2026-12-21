@@ -228,6 +228,7 @@ async fn prefetched_lead_is_claimed_once_from_segment_queue() {
         });
         Response::builder()
             .status(StatusCode::PARTIAL_CONTENT)
+            .header(header::ETAG, "\"tracked-lead\"")
             .header(header::CONTENT_LENGTH, end - start + 1)
             .header(
                 header::CONTENT_RANGE,
@@ -290,6 +291,7 @@ async fn lead_worker_reuses_its_slot_before_the_supervisor_ticks() {
         });
         Response::builder()
             .status(StatusCode::PARTIAL_CONTENT)
+            .header(header::ETAG, "\"tracked-tail\"")
             .header(header::CONTENT_LENGTH, end - start + 1)
             .header(
                 header::CONTENT_RANGE,
@@ -609,6 +611,7 @@ async fn resume_completes_and_matches() {
         output: out.clone(),
         total_size: Some(total),
         etag: None,
+        resource_scope: None,
         last_modified: None,
         supports_ranges: true,
         connections: 4,
@@ -629,7 +632,9 @@ async fn resume_completes_and_matches() {
     };
     st.save(&DownloadState::state_path(&out)).unwrap();
 
-    let req = DownloadRequest::new(url, out.clone()).connections(4);
+    let mut req = DownloadRequest::new(url, out.clone()).connections(4);
+    // Older journals do not bind validators to the final resource URI.
+    req.sha256 = Some(hex::encode(Sha256::digest(&data)));
     let outcome = test_engine()
         .download(req, None, Control::new(), None)
         .await
@@ -1129,6 +1134,7 @@ async fn autotune_matches_single_connection_on_unlimited_server() {
             )
             .header(header::CONTENT_LENGTH, end - start + 1)
             .header(header::ACCEPT_RANGES, "bytes")
+            .header(header::ETAG, "\"unlimited-fixture\"")
             .body(Body::from_stream(body))
             .unwrap()
     }
@@ -1264,6 +1270,7 @@ async fn serve_per_conn_cap(State(st): State<PerConnCapState>, headers: HeaderMa
                 .status(StatusCode::PARTIAL_CONTENT)
                 .header(header::CONTENT_RANGE, format!("bytes {s}-{e}/{total}"))
                 .header(header::ACCEPT_RANGES, "bytes")
+                .header(header::ETAG, "\"capped-fixture\"")
                 .body(body)
                 .unwrap();
         }
@@ -1272,6 +1279,7 @@ async fn serve_per_conn_cap(State(st): State<PerConnCapState>, headers: HeaderMa
     Response::builder()
         .status(StatusCode::OK)
         .header(header::ACCEPT_RANGES, "bytes")
+        .header(header::ETAG, "\"capped-fixture\"")
         .body(body)
         .unwrap()
 }

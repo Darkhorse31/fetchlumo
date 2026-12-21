@@ -1,6 +1,6 @@
 //! Persistent download queue and jyroxa-core bridge for the desktop shell.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Weak};
@@ -10,10 +10,17 @@ use jyroxa_core::events::ProgressEvent;
 use jyroxa_core::linkgrabber::{GrabOptions, LinkGrabber, LinkInfo, Package};
 use jyroxa_core::state::SegmentState;
 use jyroxa_core::{build_client, HostStats, Result as CoreResult};
+use jyroxa_native_host::handoff::{is_capture_id, CaptureAction, CaptureRequest, CaptureSource};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tokio::sync::{Mutex, RwLock};
+
+pub use crate::queue_store::TaskStatus;
+use crate::queue_store::{
+    CaptureDecision, CaptureRecord, HistoryProgress, Item as PersistedItem, Snapshot, MAX_TASK_ID,
+};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
@@ -147,19 +154,6 @@ fn default_download_dir() -> String {
         .unwrap_or_else(|_| ".".into())
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, Default)]
-#[serde(rename_all = "snake_case")]
-pub enum TaskStatus {
-    #[default]
-    Queued,
-    Starting,
-    Running,
-    Paused,
-    Completed,
-    Failed,
-    Cancelled,
-}
-
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct DownloadView {
     pub id: u64,
@@ -242,32 +236,6 @@ impl From<&GrabOptionsDto> for GrabOptions {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct PersistedQueue {
-    pub version: u32,
-    pub items: Vec<PersistedItem>,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct PersistedItem {
-    pub urls: Vec<String>,
-    pub output: String,
-    #[serde(default)]
-    pub filename: String,
-    pub connections: usize,
-    pub connections_auto: bool,
-    pub sha256: Option<String>,
-    pub md5: Option<String>,
-    #[serde(default)]
-    pub status: TaskStatus,
-    #[serde(default)]
-    pub kind: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub torrent_only_files: Option<Vec<usize>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub torrent_info_hash: Option<String>,
-}
-
 struct InnerItem {
     view: DownloadView,
     control: Option<Control>,
@@ -284,6 +252,10 @@ pub struct DesktopEngine {
     downloader: Arc<RwLock<Downloader>>,
     linkgrabber: Arc<LinkGrabber>,
     items: Arc<Mutex<HashMap<u64, InnerItem>>>,
+    // All access that changes this ledger holds the items lock first.
+    captures: std::sync::Mutex<BTreeMap<String, CaptureRecord>>,
+    #[cfg(windows)]
+    _queue_writer: std::fs::File,
     pending: Arc<Mutex<VecDeque<u64>>>,
     active_count: Arc<Mutex<usize>>,
     next_id: AtomicU64,
@@ -320,20 +292,28 @@ impl DesktopEngine {
                 settings = s;
             }
         }
-        let mut next_id = 1u64;
-        let queue_path = data_dir.join("queue.json");
-        if let Ok(text) = std::fs::read_to_string(&queue_path) {
-            if let Ok(q) = serde_json::from_str::<PersistedQueue>(&text) {
-                next_id = q.items.len() as u64 + 1;
-            }
-        }
+        #[cfg(windows)]
+        let queue_writer = crate::queue_store::acquire_writer(&data_dir)?;
+        let snapshot = Snapshot::load(&data_dir)?;
+        let next_id = snapshot.next_id;
+        let items = snapshot
+            .items
+            .into_iter()
+            .map(|item| {
+                let restored = Self::restore_item(item, settings.auto_resume);
+                (restored.view.id, restored)
+            })
+            .collect();
 
         let close_to_tray = settings.close_to_tray;
         crate::platform::set_close_to_tray(close_to_tray);
         let engine = Arc::new_cyclic(|weak| DesktopEngine {
             downloader,
             linkgrabber,
-            items: Arc::new(Mutex::new(HashMap::new())),
+            items: Arc::new(Mutex::new(items)),
+            captures: std::sync::Mutex::new(snapshot.captures),
+            #[cfg(windows)]
+            _queue_writer: queue_writer,
             pending: Arc::new(Mutex::new(VecDeque::new())),
             active_count: Arc::new(Mutex::new(0)),
             next_id: AtomicU64::new(next_id),
@@ -521,23 +501,43 @@ impl DesktopEngine {
     }
 
     pub async fn remove_download(&self, app: AppHandle, id: u64, delete_file: bool) -> bool {
+        if delete_file {
+            let items = self.items.lock().await;
+            let Some(inner) = items.get(&id) else {
+                return false;
+            };
+            if Self::active_file_destination(&items, &inner.view.output, id) {
+                return false;
+            }
+        }
         let _ = self.cancel(app.clone(), id).await;
-        let output = {
+        {
             let mut items = self.items.lock().await;
+            if delete_file
+                && items.get(&id).is_some_and(|inner| {
+                    Self::active_file_destination(&items, &inner.view.output, id)
+                })
+            {
+                return false;
+            }
             let Some(inner) = items.remove(&id) else {
                 return false;
             };
-            inner.view.output.clone()
-        };
-        if delete_file {
-            let path = PathBuf::from(&output);
-            let _ = std::fs::remove_file(&path);
-            let _ = std::fs::remove_file(path.with_extension("part"));
-            let state = path.with_extension("state.json");
-            let _ = std::fs::remove_file(state);
+            if self.write_queue_snapshot(&items).is_err() {
+                items.insert(id, inner);
+                return false;
+            }
+            if delete_file {
+                // Hold queue ownership while removing the selected file so a
+                // new task cannot claim the destination between the two steps.
+                let path = PathBuf::from(&inner.view.output);
+                let _ = std::fs::remove_file(&path);
+                let _ = std::fs::remove_file(path.with_extension("part"));
+                let state = path.with_extension("state.json");
+                let _ = std::fs::remove_file(state);
+            }
         }
         let _ = app.emit("downloads-changed", ());
-        let _ = self.save_queue_snapshot().await;
         true
     }
 
@@ -552,17 +552,23 @@ impl DesktopEngine {
     }
 
     pub async fn retry_download(&self, app: AppHandle, id: u64) -> bool {
-        let args = {
+        {
             let mut items = self.items.lock().await;
-            let Some(inner) = items.get_mut(&id) else {
+            let Some(inner) = items.get(&id) else {
                 return false;
             };
             if !matches!(
                 inner.view.status,
                 TaskStatus::Failed | TaskStatus::Cancelled
-            ) {
+            ) || inner.control.is_some()
+                || inner.torrent_cancel.is_some()
+                || (inner.view.kind != "torrent"
+                    && Self::active_file_destination(&items, &inner.view.output, id))
+            {
                 return false;
             }
+            let previous = inner.view.clone();
+            let inner = items.get_mut(&id).expect("retry item is locked");
             inner.view.status = TaskStatus::Queued;
             inner.view.error = None;
             inner.view.video_progress = None;
@@ -571,30 +577,15 @@ impl DesktopEngine {
                 inner.view.downloaded = 0;
             }
             inner.view.speed_bps = 0.0;
-            inner.control = None;
-            AddDownloadArgs {
-                urls: inner.view.urls.clone(),
-                output_dir: PathBuf::from(&inner.view.output)
-                    .parent()
-                    .and_then(|p| p.to_str())
-                    .unwrap_or(&inner.view.output)
-                    .to_string(),
-                filename: inner.view.filename.clone(),
-                connections: inner.view.connections,
-                connections_auto: inner.view.connections_auto,
-                sha256: inner.view.sha256.clone(),
-                md5: inner.view.md5.clone(),
-                http_headers: inner.view.http_headers.clone(),
-                torrent_only_files: inner.torrent_only_files.clone(),
-                torrent_info_hash: inner.view.torrent_info_hash.clone(),
+            if self.write_queue_snapshot(&items).is_err() {
+                items.get_mut(&id).expect("retry item is locked").view = previous;
+                return false;
             }
-        };
+        }
         let settings = self.settings.lock().await.clone();
         self.enqueue(id).await;
         self.pump_queue(app.clone(), settings.max_concurrent).await;
-        let _ = self.save_queue_snapshot().await;
         let _ = app.emit("downloads-changed", ());
-        let _ = args; // fields already applied on existing row
         true
     }
 
@@ -653,10 +644,6 @@ impl DesktopEngine {
         self.data_dir.join("settings.json")
     }
 
-    fn queue_path(&self) -> PathBuf {
-        self.data_dir.join("queue.json")
-    }
-
     fn schedule_queue_persist(engine: Arc<Self>) {
         tauri::async_runtime::spawn(async move {
             let _ = engine.save_queue_snapshot().await;
@@ -690,143 +677,525 @@ impl DesktopEngine {
 
     pub async fn save_queue_snapshot(&self) -> CoreResult<()> {
         let items = self.items.lock().await;
+        self.write_queue_snapshot(&items)
+    }
+
+    fn write_queue_snapshot(&self, items: &HashMap<u64, InnerItem>) -> CoreResult<()> {
+        let captures = self.captures.lock().expect("capture ledger lock");
+        self.write_queue_and_captures(items, &captures)
+    }
+
+    fn write_queue_and_captures(
+        &self,
+        items: &HashMap<u64, InnerItem>,
+        captures: &BTreeMap<String, CaptureRecord>,
+    ) -> CoreResult<()> {
         let mut persisted = Vec::new();
         for inner in items.values() {
             let v = &inner.view;
-            if matches!(
-                v.status,
-                TaskStatus::Queued
-                    | TaskStatus::Paused
-                    | TaskStatus::Running
-                    | TaskStatus::Starting
-            ) {
-                persisted.push(PersistedItem {
-                    urls: v.urls.clone(),
-                    output: v.output.clone(),
-                    filename: v.filename.clone(),
-                    connections: v.connections,
-                    connections_auto: v.connections_auto,
-                    sha256: v.sha256.clone(),
-                    md5: v.md5.clone(),
-                    status: v.status.clone(),
-                    kind: v.kind.clone(),
-                    torrent_only_files: inner.torrent_only_files.clone(),
-                    torrent_info_hash: v.torrent_info_hash.clone(),
-                });
-            }
+            persisted.push(PersistedItem {
+                id: v.id,
+                urls: v.urls.clone(),
+                output: v.output.clone(),
+                filename: v.filename.clone(),
+                connections: v.connections,
+                connections_auto: v.connections_auto,
+                sha256: v.sha256.clone(),
+                md5: v.md5.clone(),
+                status: v.status.clone(),
+                kind: v.kind.clone(),
+                history: v.status.is_terminal().then_some(HistoryProgress {
+                    downloaded: v.downloaded,
+                    total: v.total,
+                }),
+                torrent_only_files: inner.torrent_only_files.clone(),
+                torrent_info_hash: v.torrent_info_hash.clone(),
+            });
         }
-        let queue = PersistedQueue {
-            version: 1,
-            items: persisted,
-        };
-        std::fs::create_dir_all(&self.data_dir)?;
-        std::fs::write(self.queue_path(), serde_json::to_string_pretty(&queue)?)?;
+        persisted.sort_unstable_by_key(|item| item.id);
+        let mut snapshot = Snapshot::new(self.next_id.load(Ordering::Relaxed), persisted);
+        snapshot.captures = captures.clone();
+        snapshot.save(&self.data_dir)
+    }
+
+    async fn commit_queued(&self, item: InnerItem) -> CoreResult<()> {
+        let id = item.view.id;
+        let mut items = self.items.lock().await;
+        if item.view.kind != "torrent"
+            && Self::active_file_destination(&items, &item.view.output, id)
+        {
+            return Err(jyroxa_core::Error::other(
+                "another download already uses this destination",
+            ));
+        }
+        let captures = self.captures.lock().expect("capture ledger lock");
+        let now = crate::browser_integration::capture_time();
+        if captures.values().any(|capture| match &capture.decision {
+            CaptureDecision::Prepared {
+                expires_at,
+                item: reserved,
+            } => {
+                expires_at.map_or(true, |deadline| now < deadline)
+                    && Self::same_output(&item.view.output, &reserved.output)
+            }
+            CaptureDecision::Committed { task_id } => items
+                .get(task_id)
+                .is_some_and(|active| Self::same_output(&item.view.output, &active.view.output)),
+            _ => false,
+        }) {
+            return Err(jyroxa_core::Error::other(
+                "destination is reserved by a browser capture",
+            ));
+        }
+        items.insert(id, item);
+        if let Err(error) = self.write_queue_and_captures(&items, &captures) {
+            items.remove(&id);
+            return Err(error);
+        }
         Ok(())
     }
 
-    pub async fn restore_queue(&self, app: AppHandle) -> CoreResult<()> {
-        let text = match std::fs::read_to_string(self.queue_path()) {
-            Ok(t) => t,
-            Err(_) => return Ok(()),
-        };
-        let q: PersistedQueue = serde_json::from_str(&text)?;
-        let settings = self.settings.lock().await.clone();
-        for item in q.items {
-            let urls: Vec<String> = item
-                .urls
-                .iter()
-                .map(|u| jyroxa_core::torrent::normalize_torrent_input(u))
-                .collect();
-            let output = PathBuf::from(&item.output);
-            let filename = if item.filename.is_empty() {
-                output
-                    .file_name()
-                    .and_then(|s| s.to_str())
-                    .unwrap_or("download.bin")
-                    .to_string()
-            } else {
-                item.filename.clone()
-            };
-            let status = match item.status {
-                TaskStatus::Running | TaskStatus::Starting => TaskStatus::Queued,
-                other => other,
-            };
-            let is_torrent =
-                item.kind == "torrent" || crate::torrent_host::primary_is_torrent(&urls);
-            let (downloaded, total, segments) = if is_torrent {
-                (
-                    crate::torrent_host::torrent_bytes_on_disk(&output),
-                    None,
-                    Vec::new(),
-                )
-            } else if status == TaskStatus::Paused {
-                Self::progress_from_state(&output)
-            } else {
-                (0, None, Vec::new())
-            };
-            let id = self.next_id.fetch_add(1, Ordering::Relaxed);
-            let connections = if item.connections_auto {
-                // Auto: let the tuner use up to the engine maximum; it starts
-                // wide for big files and only climbs when that is faster.
-                jyroxa_core::MAX_CONNECTIONS
-            } else {
-                item.connections.clamp(1, jyroxa_core::MAX_CONNECTIONS)
-            };
-            let view = DownloadView {
-                id,
-                urls: urls.clone(),
-                filename: filename.clone(),
-                output: item.output.clone(),
-                connections,
-                connections_auto: item.connections_auto,
-                sha256: item.sha256.clone(),
-                md5: item.md5.clone(),
-                http_headers: None,
-                status: status.clone(),
-                downloaded,
-                total,
-                speed_bps: 0.0,
-                segments,
-                error: None,
-                kind: if is_torrent {
-                    "torrent".into()
+    fn active_file_destination(items: &HashMap<u64, InnerItem>, output: &str, except: u64) -> bool {
+        items.values().any(|existing| {
+            let view = &existing.view;
+            view.id != except
+                && view.kind != "torrent"
+                && !view.status.is_terminal()
+                && Self::same_output(output, &view.output)
+        })
+    }
+
+    fn same_output(first: &str, second: &str) -> bool {
+        #[cfg(windows)]
+        {
+            fn windows_path(value: &str) -> String {
+                let normalized = value.replace('/', "\\").to_lowercase();
+                if let Some(unc) = normalized.strip_prefix(r"\\?\unc\") {
+                    format!(r"\\{unc}")
                 } else {
-                    default_http_kind()
-                },
-                torrent_peers: None,
-                torrent_seeds: None,
-                torrent_ratio: None,
-                status_note: None,
-                video_progress: None,
-                torrent_info_hash: item.torrent_info_hash.clone(),
-                telegram_chat_id: None,
-                telegram_message_id: None,
-            };
-            {
-                let mut items = self.items.lock().await;
-                items.insert(
-                    id,
-                    InnerItem {
-                        view: view.clone(),
-                        control: None,
-                        torrent_cancel: None,
-                        torrent_only_files: item.torrent_only_files.clone(),
-                    },
-                );
+                    normalized
+                        .strip_prefix(r"\\?\")
+                        .unwrap_or(&normalized)
+                        .to_owned()
+                }
             }
-            if status == TaskStatus::Queued {
-                self.enqueue(id).await;
+            Path::new(&windows_path(first)) == Path::new(&windows_path(second))
+        }
+        #[cfg(not(windows))]
+        {
+            Path::new(first) == Path::new(second)
+        }
+    }
+
+    fn valid_filename(filename: &str) -> bool {
+        if filename.is_empty()
+            || filename.ends_with([' ', '.'])
+            || filename.encode_utf16().count() > 255
+            || filename.chars().any(|c| {
+                c.is_control() || matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*')
+            })
+        {
+            return false;
+        }
+        let stem = filename
+            .split('.')
+            .next()
+            .unwrap_or("")
+            .trim_end()
+            .to_ascii_uppercase();
+        let port = stem
+            .strip_prefix("COM")
+            .or_else(|| stem.strip_prefix("LPT"));
+        !matches!(
+            stem.as_str(),
+            "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+        ) && !port.is_some_and(|number| {
+            matches!(
+                number,
+                "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+            )
+        })
+    }
+
+    fn file_output(directory: &Path, filename: &str) -> CoreResult<PathBuf> {
+        if directory.as_os_str().is_empty() {
+            return Err(jyroxa_core::Error::other("select a download folder"));
+        }
+        if !Self::valid_filename(filename) {
+            return Err(jyroxa_core::Error::other("invalid destination filename"));
+        }
+
+        let output = directory.join(filename);
+        match std::fs::symlink_metadata(&output) {
+            Ok(metadata) if Self::is_regular_destination(&metadata) => {}
+            Ok(_) => {
+                return Err(jyroxa_core::Error::other(
+                    "destination is not a regular file",
+                ))
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+        Ok(output)
+    }
+
+    fn is_regular_destination(metadata: &std::fs::Metadata) -> bool {
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+            if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+                return false;
             }
         }
+        metadata.is_file()
+    }
+
+    fn capture_item(source: &CaptureSource, settings: &AppSettings) -> CoreResult<PersistedItem> {
+        let integration = &settings.browser_integration;
+        let invalid_source = || jyroxa_core::Error::other("source requires a browser download");
+        let url = url::Url::parse(&source.url).map_err(|_| invalid_source())?;
+        if !integration.enabled
+            || !integration.silent_add
+            || !is_capture_id(&source.browser_key)
+            || source.url.len() > 8192
+            || !matches!(url.scheme(), "http" | "https")
+            || url.host_str().map_or(true, |host| {
+                integration
+                    .disabled_hosts
+                    .iter()
+                    .any(|entry| entry.eq_ignore_ascii_case(host))
+            })
+            || !url.username().is_empty()
+            || url.password().is_some()
+            || url.query().is_some()
+            || url.fragment().is_some()
+            || jyroxa_core::torrent::is_torrent_source(url.as_str())
+            || jyroxa_core::video::is_youtube_page(url.as_str())
+            || jyroxa_core::is_telegram_post_url(url.as_str())
+        {
+            return Err(invalid_source());
+        }
+
+        let filename = &source.filename;
+        if !Self::valid_filename(filename) || filename.len() > 200 || filename.starts_with('.') {
+            return Err(jyroxa_core::Error::other("invalid capture filename"));
+        }
+        let directory = Path::new(&settings.download_dir);
+        if !directory.is_absolute() || !directory.is_dir() {
+            return Err(jyroxa_core::Error::other(
+                "capture download directory is unavailable",
+            ));
+        }
+        let directory = directory.canonicalize()?;
+        tempfile::Builder::new()
+            .prefix(".capture-")
+            .tempfile_in(&directory)?;
+        let output = directory.join(filename);
+        Ok(PersistedItem {
+            id: 0,
+            urls: vec![url.into()],
+            output: output.to_string_lossy().into_owned(),
+            filename: filename.clone(),
+            connections: settings.max_connections_per_download,
+            connections_auto: true,
+            sha256: None,
+            md5: None,
+            status: TaskStatus::Queued,
+            kind: "http".into(),
+            history: None,
+            torrent_only_files: None,
+            torrent_info_hash: None,
+        })
+    }
+
+    fn capture_destination_available(items: &HashMap<u64, InnerItem>, output: &str) -> bool {
+        matches!(
+            std::fs::symlink_metadata(output),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound
+        ) && !items
+            .values()
+            .any(|item| Self::same_output(output, &item.view.output))
+    }
+
+    pub(crate) async fn decide_capture(
+        &self,
+        request: CaptureRequest,
+        now: u64,
+    ) -> CoreResult<(Option<CaptureDecision>, Option<u64>)> {
+        if !is_capture_id(&request.request_id) {
+            return Err(jyroxa_core::Error::other("invalid capture request ID"));
+        }
+        let settings = self.settings.lock().await.clone();
+        let mut items = self.items.lock().await;
+        let mut captures = self.captures.lock().expect("capture ledger lock");
+        let key = request.request_id;
+        let old = captures.get(&key).cloned();
+
+        let prepare = match &request.action {
+            CaptureAction::Prepare { source } => {
+                let digest = Sha256::digest(serde_json::to_vec(source)?);
+                Some((format!("{digest:x}"), source))
+            }
+            _ => None,
+        };
+        if let (Some(existing), Some((fingerprint, _))) = (&old, &prepare) {
+            if existing.fingerprint != *fingerprint {
+                return Err(jyroxa_core::Error::other("conflicting capture request"));
+            }
+        }
+
+        let mut new_task_id = None;
+        let record = match (&old, &request.action) {
+            (Some(existing), _)
+                if matches!(
+                    existing.decision,
+                    CaptureDecision::Prepared { expires_at: Some(deadline), .. } if now >= deadline
+                ) =>
+            {
+                CaptureRecord {
+                    fingerprint: existing.fingerprint.clone(),
+                    decision: CaptureDecision::Expired,
+                }
+            }
+            (Some(existing), action) => {
+                let decision = match (&existing.decision, action) {
+                    (CaptureDecision::Prepared { .. }, CaptureAction::Abort) => {
+                        CaptureDecision::Aborted
+                    }
+                    (
+                        CaptureDecision::Prepared {
+                            expires_at: Some(_),
+                            item,
+                        },
+                        CaptureAction::Arm,
+                    ) => {
+                        if !settings.browser_integration.enabled
+                            || !settings.browser_integration.silent_add
+                            || !Self::capture_destination_available(&items, &item.output)
+                        {
+                            return Err(jyroxa_core::Error::other(
+                                "capture can no longer be armed",
+                            ));
+                        }
+                        CaptureDecision::Prepared {
+                            expires_at: None,
+                            item: item.clone(),
+                        }
+                    }
+                    (
+                        CaptureDecision::Prepared {
+                            expires_at: None,
+                            item,
+                        },
+                        CaptureAction::Commit,
+                    ) => {
+                        if !Self::capture_destination_available(&items, &item.output) {
+                            return Err(jyroxa_core::Error::other(
+                                "capture destination is occupied",
+                            ));
+                        }
+                        let id = self.allocate_task_id()?;
+                        let mut item = *item.clone();
+                        item.id = id;
+                        items.insert(id, Self::restore_item(item, true));
+                        new_task_id = Some(id);
+                        CaptureDecision::Committed { task_id: id }
+                    }
+                    _ => return Ok((Some(existing.decision.clone()), None)),
+                };
+                CaptureRecord {
+                    fingerprint: existing.fingerprint.clone(),
+                    decision,
+                }
+            }
+            (None, CaptureAction::Prepare { .. }) => {
+                let (fingerprint, source) = prepare.expect("prepare source");
+                let item = Self::capture_item(source, &settings)?;
+                let reserved = captures.values().any(|capture| match &capture.decision {
+                    CaptureDecision::Prepared {
+                        expires_at,
+                        item: other,
+                    } => {
+                        expires_at.map_or(true, |deadline| now < deadline)
+                            && Self::same_output(&other.output, &item.output)
+                    }
+                    _ => false,
+                });
+                if reserved || !Self::capture_destination_available(&items, &item.output) {
+                    return Err(jyroxa_core::Error::other("capture destination is occupied"));
+                }
+                CaptureRecord {
+                    fingerprint,
+                    decision: CaptureDecision::Prepared {
+                        expires_at: Some(now.saturating_add(120)),
+                        item: Box::new(item),
+                    },
+                }
+            }
+            (None, _) => return Ok((None, None)),
+        };
+
+        let decision = record.decision.clone();
+        captures.insert(key.clone(), record);
+        if let Err(error) = self.write_queue_and_captures(&items, &captures) {
+            if let Some(id) = new_task_id {
+                items.remove(&id);
+            }
+            match old {
+                Some(previous) => captures.insert(key, previous),
+                None => captures.remove(&key),
+            };
+            return Err(error);
+        }
+        Ok((Some(decision), new_task_id))
+    }
+
+    pub(crate) async fn schedule_captured_task(&self, app: AppHandle, id: u64) {
         let _ = app.emit("downloads-changed", ());
-        self.pump_queue(app.clone(), settings.max_concurrent).await;
-        let _ = self.save_queue_snapshot().await;
+        self.enqueue(id).await;
+        let max_concurrent = self.settings.lock().await.max_concurrent;
+        self.pump_queue(app, max_concurrent).await;
+    }
+
+    fn allocate_task_id(&self) -> CoreResult<u64> {
+        let mut id = self.next_id.load(Ordering::Relaxed);
+        loop {
+            if id > MAX_TASK_ID {
+                return Err(jyroxa_core::Error::other("download task IDs exhausted"));
+            }
+            match self.next_id.compare_exchange_weak(
+                id,
+                id + 1,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => return Ok(id),
+                Err(current) => id = current,
+            }
+        }
+    }
+
+    fn restore_item(item: PersistedItem, auto_resume: bool) -> InnerItem {
+        let urls: Vec<String> = item
+            .urls
+            .iter()
+            .map(|u| jyroxa_core::torrent::normalize_torrent_input(u))
+            .collect();
+        let output = PathBuf::from(&item.output);
+        let filename = if item.filename.is_empty() {
+            output
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("download.bin")
+                .to_string()
+        } else {
+            item.filename.clone()
+        };
+        let status = match item.status {
+            TaskStatus::Queued | TaskStatus::Running | TaskStatus::Starting if !auto_resume => {
+                TaskStatus::Paused
+            }
+            TaskStatus::Running | TaskStatus::Starting => TaskStatus::Queued,
+            other => other,
+        };
+        let is_torrent = item.kind == "torrent" || crate::torrent_host::primary_is_torrent(&urls);
+        let (downloaded, total, segments) = if status.is_terminal() {
+            item.history
+                .as_ref()
+                .map_or((0, None, Vec::new()), |history| {
+                    (history.downloaded, history.total, Vec::new())
+                })
+        } else if is_torrent {
+            (
+                crate::torrent_host::torrent_bytes_on_disk(&output),
+                None,
+                Vec::new(),
+            )
+        } else if status == TaskStatus::Paused {
+            Self::progress_from_state(&output)
+        } else {
+            (0, None, Vec::new())
+        };
+        let connections = if item.connections_auto {
+            // Auto: let the tuner use up to the engine maximum; it starts
+            // wide for big files and only climbs when that is faster.
+            jyroxa_core::MAX_CONNECTIONS
+        } else {
+            item.connections.clamp(1, jyroxa_core::MAX_CONNECTIONS)
+        };
+        // Error strings from network providers can contain sensitive request
+        // details. Retain the failure status without storing those strings.
+        let error = (status == TaskStatus::Failed)
+            .then(|| "The previous transfer failed. Review the download and retry.".into());
+        let view = DownloadView {
+            id: item.id,
+            urls: urls.clone(),
+            filename: filename.clone(),
+            output: item.output.clone(),
+            connections,
+            connections_auto: item.connections_auto,
+            sha256: item.sha256.clone(),
+            md5: item.md5.clone(),
+            http_headers: None,
+            status,
+            downloaded,
+            total,
+            speed_bps: 0.0,
+            segments,
+            error,
+            kind: if is_torrent {
+                "torrent".into()
+            } else {
+                default_http_kind()
+            },
+            torrent_peers: None,
+            torrent_seeds: None,
+            torrent_ratio: None,
+            status_note: None,
+            video_progress: None,
+            torrent_info_hash: item.torrent_info_hash.clone(),
+            telegram_chat_id: None,
+            telegram_message_id: None,
+        };
+        InnerItem {
+            view,
+            control: None,
+            torrent_cancel: None,
+            torrent_only_files: item.torrent_only_files,
+        }
+    }
+
+    pub async fn restore_queue(&self, app: AppHandle) -> CoreResult<()> {
+        let settings = self.settings.lock().await.clone();
+        let mut queued: Vec<_> = self
+            .items
+            .lock()
+            .await
+            .values()
+            .filter(|item| item.view.status == TaskStatus::Queued)
+            .map(|item| item.view.id)
+            .collect();
+        queued.sort_unstable();
+        for id in queued {
+            self.enqueue(id).await;
+        }
+        let _ = app.emit("downloads-changed", ());
+        self.pump_queue(app, settings.max_concurrent).await;
         Ok(())
     }
 
     pub async fn list_downloads(&self) -> Vec<DownloadView> {
         let items = self.items.lock().await;
-        let mut out: Vec<_> = items.values().map(|i| i.view.clone()).collect();
+        let mut out: Vec<_> = items
+            .values()
+            .map(|i| {
+                let mut view = i.view.clone();
+                // Authenticated request headers are used only by the transfer worker.
+                view.http_headers = None;
+                view
+            })
+            .collect();
         out.sort_by_key(|v| v.id);
         out
     }
@@ -838,8 +1207,8 @@ impl DesktopEngine {
         telegram_mtproto: Option<(i64, u32)>,
         settings: &AppSettings,
     ) -> CoreResult<u64> {
-        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
-        let output = PathBuf::from(&args.output_dir).join(&args.filename);
+        let output = Self::file_output(Path::new(&args.output_dir), &args.filename)?;
+        let id = self.allocate_task_id()?;
         let connections = if args.connections_auto {
             jyroxa_core::MAX_CONNECTIONS
         } else {
@@ -875,22 +1244,16 @@ impl DesktopEngine {
             telegram_chat_id,
             telegram_message_id,
         };
-        {
-            let mut items = self.items.lock().await;
-            items.insert(
-                id,
-                InnerItem {
-                    view: view.clone(),
-                    control: None,
-                    torrent_cancel: None,
-                    torrent_only_files: None,
-                },
-            );
-        }
+        self.commit_queued(InnerItem {
+            view,
+            control: None,
+            torrent_cancel: None,
+            torrent_only_files: None,
+        })
+        .await?;
         let _ = app.emit("downloads-changed", ());
         self.enqueue(id).await;
         self.pump_queue(app, settings.max_concurrent).await;
-        let _ = self.save_queue_snapshot().await;
         Ok(id)
     }
 
@@ -1028,12 +1391,12 @@ impl DesktopEngine {
         if is_torrent && (filename.is_empty() || filename == "download") {
             filename = crate::torrent_host::torrent_filename_hint(&args.urls);
         }
-        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let output = if is_torrent {
             PathBuf::from(&args.output_dir)
         } else {
-            PathBuf::from(&args.output_dir).join(&filename)
+            Self::file_output(Path::new(&args.output_dir), &filename)?
         };
+        let id = self.allocate_task_id()?;
         let connections = if args.connections_auto {
             jyroxa_core::MAX_CONNECTIONS
         } else {
@@ -1075,23 +1438,17 @@ impl DesktopEngine {
             telegram_message_id,
         };
 
-        {
-            let mut items = self.items.lock().await;
-            items.insert(
-                id,
-                InnerItem {
-                    view: view.clone(),
-                    control: None,
-                    torrent_cancel: None,
-                    torrent_only_files: args.torrent_only_files.clone(),
-                },
-            );
-        }
+        self.commit_queued(InnerItem {
+            view,
+            control: None,
+            torrent_cancel: None,
+            torrent_only_files: args.torrent_only_files,
+        })
+        .await?;
 
         let _ = app.emit("downloads-changed", ());
         self.enqueue(id).await;
         self.pump_queue(app, settings.max_concurrent).await;
-        let _ = self.save_queue_snapshot().await;
         Ok(id)
     }
 
@@ -1161,13 +1518,15 @@ impl DesktopEngine {
         tauri::async_runtime::spawn(async move {
             let cli = crate::sidecar_paths::jyroxa_cli_exe();
             if !cli.is_file() {
-                let mut items = engine.items.lock().await;
-                if let Some(inner) = items.get_mut(&id) {
-                    inner.view.status = TaskStatus::Failed;
-                    inner.view.error = Some(format!(
-                        "jyroxa CLI not found at {} (set JYROXA_CLI or reinstall)",
-                        cli.display()
-                    ));
+                {
+                    let mut items = engine.items.lock().await;
+                    if let Some(inner) = items.get_mut(&id) {
+                        inner.view.status = TaskStatus::Failed;
+                        inner.view.error = Some(format!(
+                            "jyroxa CLI not found at {} (set JYROXA_CLI or reinstall)",
+                            cli.display()
+                        ));
+                    }
                 }
                 let _ = app.emit("downloads-changed", ());
                 let _ = engine.save_queue_snapshot().await;
@@ -1252,6 +1611,7 @@ impl DesktopEngine {
                 let mut active = engine.active_count.lock().await;
                 *active = active.saturating_sub(1);
             }
+            let _ = engine.save_queue_snapshot().await;
             let _ = app.emit("downloads-changed", ());
             let max = engine.settings.lock().await.max_concurrent;
             engine.pump_queue(app.clone(), max).await;
@@ -1372,6 +1732,7 @@ impl DesktopEngine {
                                 }
                             }
                         }
+                        inner.control = None;
                     }
                 }
                 if let Some((title, body)) = native_toast {
@@ -2118,6 +2479,7 @@ mod tests {
     #[test]
     fn persisted_pause_roundtrip() {
         let item = PersistedItem {
+            id: 7,
             urls: vec!["http://x".into()],
             output: r"C:\f.bin".into(),
             filename: "f.bin".into(),
@@ -2127,11 +2489,295 @@ mod tests {
             md5: None,
             status: TaskStatus::Paused,
             kind: "http".into(),
+            history: None,
             torrent_only_files: None,
             torrent_info_hash: None,
         };
         let json = serde_json::to_string(&item).unwrap();
         let back: PersistedItem = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.id, 7);
         assert_eq!(back.status, TaskStatus::Paused);
+    }
+
+    fn queued_fixture(engine: &DesktopEngine, name: &str) -> InnerItem {
+        let id = engine.allocate_task_id().unwrap();
+        DesktopEngine::restore_item(
+            PersistedItem {
+                id,
+                urls: vec![format!("https://example.invalid/{name}")],
+                output: engine.data_dir.join(name).to_string_lossy().into_owned(),
+                filename: name.into(),
+                connections: 4,
+                connections_auto: false,
+                sha256: None,
+                md5: None,
+                status: TaskStatus::Queued,
+                kind: "http".into(),
+                history: None,
+                torrent_only_files: None,
+                torrent_info_hash: None,
+            },
+            true,
+        )
+    }
+
+    #[tokio::test]
+    async fn failed_queue_commit_is_never_visible_or_scheduled() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = DesktopEngine::build(dir.path().to_owned()).unwrap();
+        std::fs::create_dir(dir.path().join("queue.v2.json")).unwrap();
+        let result = engine
+            .commit_queued(queued_fixture(&engine, "blocked.bin"))
+            .await;
+        assert!(result.is_err());
+        assert!(engine.list_downloads().await.is_empty());
+        assert!(engine.pending.lock().await.is_empty());
+    }
+
+    #[test]
+    fn file_output_accepts_one_regular_file_component() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        for name in [
+            "",
+            ".",
+            "folder/file.bin",
+            r"folder\file.bin",
+            "data:extra",
+            "NUL.archive.zip",
+            "COM¹.txt",
+            "file.bin.",
+        ] {
+            assert!(DesktopEngine::file_output(root, name).is_err(), "{name:?}");
+        }
+        std::fs::create_dir(root.join("folder")).unwrap();
+        assert!(DesktopEngine::file_output(root, "folder").is_err());
+        let file = root.join("report.pdf");
+        std::fs::write(&file, b"existing file").unwrap();
+        assert_eq!(
+            DesktopEngine::file_output(root, "report.pdf").unwrap(),
+            file
+        );
+        assert_eq!(std::fs::read(file).unwrap(), b"existing file");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn output_matching_normalizes_windows_unc_prefixes_and_dot_components() {
+        assert!(DesktopEngine::same_output(
+            r"\\?\UNC\server\share\file.bin",
+            r"\\server\share\.\File.bin"
+        ));
+    }
+
+    #[tokio::test]
+    async fn concurrent_queue_items_cannot_share_a_file_destination() {
+        let directory = tempfile::tempdir().unwrap();
+        let engine = DesktopEngine::build(directory.path().to_owned()).unwrap();
+        let first = queued_fixture(&engine, "shared.bin");
+        let first_id = first.view.id;
+        let mut second = queued_fixture(&engine, "shared.bin");
+        let second_id = second.view.id;
+        second.view.urls = vec!["https://another.example.invalid/shared.bin".into()];
+        let (first, second) =
+            tokio::join!(engine.commit_queued(first), engine.commit_queued(second));
+        assert_ne!(first.is_ok(), second.is_ok());
+        let accepted = if first.is_ok() { first_id } else { second_id };
+        let stored = Snapshot::load(directory.path()).unwrap();
+        assert_eq!(stored.items.len(), 1);
+        assert_eq!(stored.items[0].id, accepted);
+    }
+
+    #[tokio::test]
+    async fn concurrent_queue_commits_survive_reopen_with_auto_resume_off() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = DesktopEngine::build(dir.path().to_owned()).unwrap();
+        let first = queued_fixture(&engine, "first.bin");
+        let second = queued_fixture(&engine, "second.bin");
+        let ids = vec![first.view.id, second.view.id];
+        let (a, b) = tokio::join!(engine.commit_queued(first), engine.commit_queued(second));
+        a.unwrap();
+        b.unwrap();
+        let settings = AppSettings {
+            auto_resume: false,
+            ..AppSettings::default()
+        };
+        engine.save_settings(&settings).unwrap();
+        drop(engine);
+
+        let reopened = DesktopEngine::build(dir.path().to_owned()).unwrap();
+        let items = reopened.list_downloads().await;
+        assert_eq!(items.iter().map(|item| item.id).collect::<Vec<_>>(), ids);
+        assert!(items.iter().all(|item| item.status == TaskStatus::Paused));
+        assert!(reopened.allocate_task_id().unwrap() > ids[1]);
+        assert!(reopened.pending.lock().await.is_empty());
+    }
+
+    fn capture_engine(dir: &Path) -> Arc<DesktopEngine> {
+        let engine = DesktopEngine::build(dir.to_owned()).unwrap();
+        let mut settings = engine.settings.try_lock().unwrap();
+        settings.browser_integration.silent_add = true;
+        settings.download_dir = dir.to_string_lossy().into_owned();
+        engine.save_settings(&settings).unwrap();
+        drop(settings);
+        engine
+    }
+
+    fn capture_request(action: CaptureAction) -> CaptureRequest {
+        CaptureRequest {
+            request_id: "a".repeat(64),
+            action,
+        }
+    }
+
+    fn prepare_capture() -> CaptureRequest {
+        capture_request(CaptureAction::Prepare {
+            source: CaptureSource {
+                url: "https://example.invalid/file.zip".into(),
+                filename: "file.zip".into(),
+                browser_key: "b".repeat(64),
+            },
+        })
+    }
+
+    async fn capture_phase(engine: &DesktopEngine, request: CaptureRequest, now: u64) -> String {
+        let id = request.request_id.clone();
+        let (decision, _) = engine.decide_capture(request, now).await.unwrap();
+        decision.unwrap().reply(&id)["state"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    }
+
+    #[tokio::test]
+    async fn capture_commit_and_task_survive_restart_and_replay() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = capture_engine(dir.path());
+        assert_eq!(
+            capture_phase(&engine, prepare_capture(), 10).await,
+            "prepared"
+        );
+        assert_eq!(
+            capture_phase(&engine, capture_request(CaptureAction::Commit), 11).await,
+            "prepared"
+        );
+        assert!(engine.list_downloads().await.is_empty());
+        assert!(Snapshot::load(dir.path()).unwrap().items.is_empty());
+        assert_eq!(
+            capture_phase(&engine, capture_request(CaptureAction::Arm), 12).await,
+            "armed"
+        );
+        drop(engine);
+
+        let engine = DesktopEngine::build(dir.path().to_owned()).unwrap();
+        assert_eq!(
+            capture_phase(&engine, prepare_capture(), 9000).await,
+            "armed"
+        );
+        let request = capture_request(CaptureAction::Commit);
+        let (one, two) = tokio::join!(
+            engine.decide_capture(request.clone(), 9000),
+            engine.decide_capture(request, 9000),
+        );
+        let (decision, first_activation) = one.unwrap();
+        let (replay, second_activation) = two.unwrap();
+        let decision = decision.unwrap().reply(&"a".repeat(64));
+        assert_eq!(decision, replay.unwrap().reply(&"a".repeat(64)));
+        let activations: Vec<_> = [first_activation, second_activation]
+            .into_iter()
+            .flatten()
+            .collect();
+        assert_eq!(activations.len(), 1);
+        let id = activations[0];
+        assert_eq!(decision["task_id"].as_u64(), Some(id));
+        drop(engine);
+
+        let engine = DesktopEngine::build(dir.path().to_owned()).unwrap();
+        assert_eq!(engine.list_downloads().await[0].id, id);
+        assert_eq!(
+            capture_phase(&engine, prepare_capture(), 9001).await,
+            "committed"
+        );
+        assert_eq!(
+            capture_phase(&engine, capture_request(CaptureAction::Abort), 9001).await,
+            "committed"
+        );
+        assert_eq!(Snapshot::load(dir.path()).unwrap().items.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn capture_terminal_decisions_cannot_be_reopened() {
+        for (action, now, expected) in [
+            (CaptureAction::Abort, 13, "aborted"),
+            (CaptureAction::Arm, 130, "expired"),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let engine = capture_engine(dir.path());
+            assert_eq!(
+                capture_phase(&engine, prepare_capture(), 10).await,
+                "prepared"
+            );
+            if action == CaptureAction::Abort {
+                assert_eq!(
+                    capture_phase(&engine, capture_request(CaptureAction::Arm), 12).await,
+                    "armed"
+                );
+            }
+            assert_eq!(
+                capture_phase(&engine, capture_request(action), now).await,
+                expected
+            );
+            drop(engine);
+            let engine = DesktopEngine::build(dir.path().to_owned()).unwrap();
+            assert_eq!(
+                capture_phase(&engine, prepare_capture(), now + 1).await,
+                expected
+            );
+            assert_eq!(
+                capture_phase(&engine, capture_request(CaptureAction::Commit), now + 1).await,
+                expected
+            );
+            assert!(engine.list_downloads().await.is_empty());
+        }
+    }
+
+    #[tokio::test]
+    async fn capture_rejects_conflicting_source_and_rolls_back_failed_commit() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = capture_engine(dir.path());
+        assert_eq!(
+            capture_phase(&engine, prepare_capture(), 10).await,
+            "prepared"
+        );
+        let mut conflict = prepare_capture();
+        if let CaptureAction::Prepare { source } = &mut conflict.action {
+            source.filename = "different.zip".into();
+        }
+        assert!(engine.decide_capture(conflict, 11).await.is_err());
+        assert_eq!(
+            capture_phase(&engine, capture_request(CaptureAction::Arm), 12).await,
+            "armed"
+        );
+        let snapshot = dir.path().join("queue.v2.json");
+        let backup = dir.path().join("backup.json");
+        std::fs::rename(&snapshot, &backup).unwrap();
+        std::fs::create_dir(&snapshot).unwrap();
+        let request = capture_request(CaptureAction::Commit);
+        assert!(engine.decide_capture(request.clone(), 13).await.is_err());
+        assert!(engine.list_downloads().await.is_empty());
+        std::fs::remove_dir(&snapshot).unwrap();
+        std::fs::rename(&backup, &snapshot).unwrap();
+        assert_eq!(capture_phase(&engine, request, 14).await, "committed");
+        assert_eq!(Snapshot::load(dir.path()).unwrap().items.len(), 1);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn desktop_queue_writer_is_exclusive_until_engine_exits() {
+        let dir = tempfile::tempdir().unwrap();
+        let owner = DesktopEngine::build(dir.path().to_owned()).unwrap();
+        assert!(DesktopEngine::build(dir.path().to_owned()).is_err());
+        drop(owner);
+        assert!(DesktopEngine::build(dir.path().to_owned()).is_ok());
     }
 }

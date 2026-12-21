@@ -1,0 +1,148 @@
+name: Verify changes
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependencies:
+    name: Locked dependency advisories
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check-locked-advisories.py
+
+  javascript:
+    name: Desktop frontend and browser extension
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm --prefix extensions/browser test
+      - run: npm ci
+        working-directory: apps/desktop
+      - run: npm test
+        working-directory: apps/desktop
+      - run: npm run build
+        working-directory: apps/desktop
+
+  windows:
+    name: Windows engine and native messaging
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      RUSTUP_TOOLCHAIN: stable-x86_64-pc-windows-msvc
+      CARGO_BUILD_JOBS: '3'
+      CARGO_BUILD_RUSTC_WRAPPER: ''
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare the Windows Rust toolchain
+        run: rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal
+      - name: Checkpoint, resource identity and restart tests
+        run: >
+          cargo test --locked -p jyroxa-core --lib
+          --test state_validation --test resource_identity
+          --test checkpoint_durability --test process_restart
+          -- --test-threads=1
+      - name: Native bridge tests
+        run: cargo test --locked -p jyroxa-native-host -p jyroxa-ffi -- --test-threads=1
+      - name: CLI compatibility tests
+        run: cargo test --locked -p jyroxa-cli -- --test-threads=1
+      - name: Desktop queue and application tests
+        env:
+          TAURI_CONFIG: '{"bundle":{"resources":null}}'
+        run: cargo test --locked -p jyroxa-desktop --features release-gate --lib -- --test-threads=1
+      - name: Inspect linked test executables on failure
+        if: failure()
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $dumpbin = Get-ChildItem "$vs/VC/Tools/MSVC/*/bin/Hostx64/x64/dumpbin.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$dumpbin) { throw 'MSVC dumpbin not found' }
+          Get-ChildItem target -Filter '*.exe' -Recurse | Where-Object { $_.Name -match '^(jyroxa_core|jyroxa_desktop_lib|jyroxa_native_host|jyroxa_ffi|jyroxa_cli|commands)-' } | ForEach-Object {
+            Write-Host $_.FullName
+            & $dumpbin.FullName /DEPENDENTS $_.FullName
+          }
+
+  android:
+    name: Android JVM tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run Android logic tests with Java 17
+        run: JAVA_HOME="$JAVA_HOME_17_X64" bash gradlew --no-daemon :app:testDebugUnitTest -x :app:buildCargoNdk
+
+  windows-package:
+    name: Windows installer upgrade and candidate packages
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      RUSTUP_TOOLCHAIN: stable-x86_64-pc-windows-msvc
+      CARGO_BUILD_JOBS: '3'
+      CARGO_BUILD_RUSTC_WRAPPER: ''
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal
+      - run: npm ci
+        working-directory: apps/desktop
+      - name: Build Windows release candidate
+        working-directory: apps/desktop
+        run: npm run tauri -- build --ci --bundles nsis -- --locked
+      - name: Package portable application and extension
+        shell: pwsh
+        run: |
+          & apps/desktop/package-portable.ps1
+          & scripts/package-browser-ext.ps1
+          Copy-Item target/release/bundle/nsis/Fetchlumo_*_x64-setup.exe dist
+          $hashes = Get-ChildItem dist -File | Where-Object { $_.Extension -in '.exe','.zip' } | Sort-Object Name | ForEach-Object {
+            "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
+          }
+          $hashes | Set-Content dist/SHA256SUMS.txt
+          Get-Content dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fetchlumo-windows-candidate
+          path: |
+            dist/*.exe
+            dist/*.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+      - name: Rehearse upgrade, uninstall and fresh installation
+        shell: pwsh
+        run: |
+          $installer = @(Get-ChildItem target/release/bundle/nsis -Filter 'Fetchlumo_*_x64-setup.exe')
+          if ($installer.Count -ne 1) { throw "Expected one branded installer, found $($installer.Count)" }
+          & scripts/test-windows-installer.ps1 -Installer $installer[0].FullName

@@ -11,7 +11,7 @@
 
 use std::collections::HashMap;
 use std::ffi::{c_char, c_int, CStr, CString};
-use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use once_cell::sync::Lazy;
@@ -37,10 +37,61 @@ static NEXT_ID: AtomicI64 = AtomicI64::new(1);
 #[derive(Clone)]
 struct Handle {
     control: Control,
-    downloaded: Arc<AtomicU64>,
-    total: Arc<AtomicU64>,
-    speed: Arc<Mutex<f64>>,
-    state: Arc<Mutex<String>>,
+    status: Arc<Mutex<TransferStatus>>,
+}
+
+#[derive(Default)]
+struct TransferStatus {
+    downloaded: u64,
+    total: u64,
+    speed: f64,
+    state: String,
+    terminal: bool,
+}
+
+impl TransferStatus {
+    fn observe(&mut self, ev: ProgressEvent) {
+        if self.terminal {
+            return;
+        }
+        match ev {
+            ProgressEvent::Started { total_size, .. } => {
+                if let Some(total) = total_size {
+                    self.total = total;
+                }
+                if self.state == "starting" {
+                    self.state = "running".into();
+                }
+            }
+            ProgressEvent::Progress {
+                downloaded,
+                total,
+                speed_bps,
+                ..
+            } => {
+                self.downloaded = downloaded;
+                if let Some(total) = total {
+                    self.total = total;
+                }
+                self.speed = speed_bps;
+            }
+            _ => {}
+        }
+    }
+
+    fn finish(&mut self, result: jyroxa_core::Result<jyroxa_core::DownloadOutcome>) {
+        self.terminal = true;
+        self.speed = 0.0;
+        self.state = match result {
+            Ok(outcome) => {
+                self.downloaded = outcome.total_size;
+                self.total = outcome.total_size;
+                "completed".into()
+            }
+            Err(jyroxa_core::Error::Cancelled) => "cancelled".into(),
+            Err(err) => format!("failed: {err}"),
+        };
+    }
 }
 
 /// Start a download. Returns a handle id (>0) or 0 on bad input.
@@ -52,10 +103,10 @@ fn start_impl(urls: Vec<String>, output: String, connections: usize) -> i64 {
 
     let handle = Handle {
         control: Control::new(),
-        downloaded: Arc::new(AtomicU64::new(0)),
-        total: Arc::new(AtomicU64::new(0)),
-        speed: Arc::new(Mutex::new(0.0)),
-        state: Arc::new(Mutex::new("starting".to_string())),
+        status: Arc::new(Mutex::new(TransferStatus {
+            state: "starting".into(),
+            ..TransferStatus::default()
+        })),
     };
     REGISTRY.lock().unwrap().insert(id, handle.clone());
 
@@ -63,38 +114,10 @@ fn start_impl(urls: Vec<String>, output: String, connections: usize) -> i64 {
 
     // Event consumer: translate progress events into the shared status fields.
     {
-        let h = handle.clone();
+        let status = handle.status.clone();
         RUNTIME.spawn(async move {
             while let Some(ev) = rx.recv().await {
-                match ev {
-                    ProgressEvent::Started { total_size, .. } => {
-                        if let Some(t) = total_size {
-                            h.total.store(t, Ordering::Relaxed);
-                        }
-                        *h.state.lock().unwrap() = "running".into();
-                    }
-                    ProgressEvent::Progress {
-                        downloaded,
-                        total,
-                        speed_bps,
-                        ..
-                    } => {
-                        h.downloaded.store(downloaded, Ordering::Relaxed);
-                        if let Some(t) = total {
-                            h.total.store(t, Ordering::Relaxed);
-                        }
-                        *h.speed.lock().unwrap() = speed_bps;
-                    }
-                    ProgressEvent::Completed { total_size, .. } => {
-                        h.downloaded.store(total_size, Ordering::Relaxed);
-                        h.total.store(total_size, Ordering::Relaxed);
-                        *h.state.lock().unwrap() = "completed".into();
-                    }
-                    ProgressEvent::Failed { error } => {
-                        *h.state.lock().unwrap() = format!("failed: {error}");
-                    }
-                    _ => {}
-                }
+                status.lock().unwrap().observe(ev);
             }
         });
     }
@@ -103,7 +126,7 @@ fn start_impl(urls: Vec<String>, output: String, connections: usize) -> i64 {
     {
         let engine = ENGINE.clone();
         let control = handle.control.clone();
-        let state = handle.state.clone();
+        let status = handle.status.clone();
         RUNTIME.spawn(async move {
             let req = DownloadRequest {
                 urls,
@@ -115,20 +138,8 @@ fn start_impl(urls: Vec<String>, output: String, connections: usize) -> i64 {
                 autotune: true,
                 extra_headers: None,
             };
-            match engine.download(req, Some(tx), control, None).await {
-                Ok(_) => {
-                    let mut s = state.lock().unwrap();
-                    if !s.starts_with("failed") {
-                        *s = "completed".into();
-                    }
-                }
-                Err(jyroxa_core::Error::Cancelled) => {
-                    *state.lock().unwrap() = "cancelled".into();
-                }
-                Err(e) => {
-                    *state.lock().unwrap() = format!("failed: {e}");
-                }
-            }
+            let result = engine.download(req, Some(tx), control, None).await;
+            status.lock().unwrap().finish(result);
         });
     }
 
@@ -137,8 +148,13 @@ fn start_impl(urls: Vec<String>, output: String, connections: usize) -> i64 {
 
 fn pause_impl(id: i64) -> bool {
     if let Some(h) = REGISTRY.lock().unwrap().get(&id) {
+        let mut status = h.status.lock().unwrap();
+        if status.terminal || h.control.is_cancelled() {
+            return false;
+        }
         h.control.pause();
-        *h.state.lock().unwrap() = "paused".into();
+        status.state = "paused".into();
+        status.speed = 0.0;
         true
     } else {
         false
@@ -147,8 +163,12 @@ fn pause_impl(id: i64) -> bool {
 
 fn resume_impl(id: i64) -> bool {
     if let Some(h) = REGISTRY.lock().unwrap().get(&id) {
+        let mut status = h.status.lock().unwrap();
+        if status.terminal || h.control.is_cancelled() {
+            return false;
+        }
         h.control.resume();
-        *h.state.lock().unwrap() = "running".into();
+        status.state = "running".into();
         true
     } else {
         false
@@ -157,6 +177,10 @@ fn resume_impl(id: i64) -> bool {
 
 fn cancel_impl(id: i64) -> bool {
     if let Some(h) = REGISTRY.lock().unwrap().get(&id) {
+        let status = h.status.lock().unwrap();
+        if status.terminal {
+            return false;
+        }
         h.control.cancel();
         true
     } else {
@@ -168,10 +192,9 @@ fn status_impl(id: i64) -> String {
     let reg = REGISTRY.lock().unwrap();
     match reg.get(&id) {
         Some(h) => {
-            let downloaded = h.downloaded.load(Ordering::Relaxed);
-            let total = h.total.load(Ordering::Relaxed);
-            let speed = *h.speed.lock().unwrap();
-            let state = h.state.lock().unwrap().clone();
+            let status = h.status.lock().unwrap();
+            let downloaded = status.downloaded;
+            let total = status.total;
             let progress = if total > 0 {
                 (downloaded as f64 / total as f64 * 100.0).min(100.0)
             } else {
@@ -179,10 +202,10 @@ fn status_impl(id: i64) -> String {
             };
             serde_json::json!({
                 "id": id,
-                "state": state,
+                "state": status.state,
                 "downloaded": downloaded,
                 "total": total,
-                "speed_bps": speed,
+                "speed_bps": status.speed,
                 "progress_pct": progress,
             })
             .to_string()
@@ -359,5 +382,53 @@ mod tests {
     fn rejects_empty_input() {
         assert_eq!(start_impl(vec![], "out".into(), 4), 0);
         assert_eq!(start_impl(vec!["http://x".into()], "".into(), 4), 0);
+    }
+
+    #[test]
+    fn transfer_result_publishes_completion_with_final_size() {
+        let mut status = TransferStatus::default();
+        status.finish(Ok(jyroxa_core::DownloadOutcome {
+            output: "payload.bin".into(),
+            total_size: 10,
+            elapsed: std::time::Duration::ZERO,
+            average_bps: 0.0,
+            connections_used: 1,
+            resumed: false,
+        }));
+        // A progress event queued before the transfer ended cannot roll back the
+        // counts or state observed by an Android poll.
+        status.observe(ProgressEvent::Started {
+            total_size: Some(5),
+            connections: 1,
+            resumed_from: 0,
+            supports_ranges: false,
+        });
+        assert_eq!(
+            (status.state.as_str(), status.downloaded, status.total),
+            ("completed", 10, 10)
+        );
+    }
+
+    #[test]
+    fn tentative_completion_cannot_override_a_transfer_error() {
+        let mut status = TransferStatus {
+            state: "running".into(),
+            downloaded: 10,
+            total: 10,
+            ..TransferStatus::default()
+        };
+        let event = || ProgressEvent::Completed {
+            total_size: 10,
+            elapsed_secs: 1.0,
+            average_bps: 10.0,
+        };
+        status.observe(event());
+        assert_eq!(status.state, "running");
+        status.finish(Err(jyroxa_core::Error::other(
+            "fixture finalization failed",
+        )));
+        status.observe(event());
+        assert_eq!(status.state, "failed: fixture finalization failed");
+        assert!(status.terminal);
     }
 }

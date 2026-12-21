@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
-import { downloadSources, isDownloadSource, remainingTime } from "../src/sources.ts";
+import { displaySourceUrl, downloadSources, isDownloadSource, remainingTime } from "../src/sources.ts";
 
 test("download entry accepts supported URLs, magnets and full torrent paths", () => {
   for (const source of ["https://example.org/a.zip", "http://example.org/a", "magnet:?xt=urn:btih:abc", "C:\\Downloads\\release.torrent", "\\\\server\\share\\release.torrent", "/tmp/release.torrent", "tg://resolve?domain=example"]) {
@@ -45,11 +45,17 @@ test("actual light and dark text tokens meet WCAG AA contrast", () => {
   }
 });
 
-test("Windows ICO includes every required resolution and old brand stays available", () => {
-  const ico = fs.readFileSync(new URL("../../../assets/brand/v3/jyroxa.ico", import.meta.url));
+test("Windows ICO includes every required resolution and supplied brand is used", () => {
+  const ico = fs.readFileSync(new URL("../../../apps/desktop/src-tauri/icons/icon.ico", import.meta.url));
   assert.equal(ico.readUInt16LE(2), 1);
   const count = ico.readUInt16LE(4);
   const sizes = Array.from({ length: count }, (_, i) => ico[6 + i * 16] || 256);
   assert.deepEqual(sizes, [16,24,32,48,64,128,256]);
-  assert.ok(fs.existsSync(new URL("../../../assets/brand/jyroxa-mark.svg", import.meta.url)));
+  assert.equal(fs.readFileSync(new URL("../src/assets/logo.svg", import.meta.url), "utf8"), fs.readFileSync(new URL("../../../assets/brand/fetchlumo-svg-kit/fetchlumo-icon-light.svg", import.meta.url), "utf8"));
+});
+
+test("displayed source URLs omit credentials and sensitive queries", () => {
+  assert.equal(displaySourceUrl("https://user:secret@example.org/file.zip?token=private#signed"), "https://example.org/file.zip");
+  assert.equal(displaySourceUrl("magnet:?xt=urn:btih:abc&tr=secret"), "magnet:");
+  assert.equal(displaySourceUrl("C:\\Downloads\\file.torrent"), "C:\\Downloads\\file.torrent");
 });

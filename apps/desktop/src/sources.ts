@@ -20,3 +20,19 @@ export function remainingTime(seconds: number | null): string {
   const hours = Math.ceil(minutes / 60);
   return `${hours} ${hours === 1 ? "hour" : "hours"} left`;
 }
+
+/** Display a source without exposing userinfo, access tokens or signed queries. */
+export function displaySourceUrl(source: string): string {
+  if (!source) return "";
+  if (!/^(https?:|tg:|magnet:)/i.test(source)) return source;
+  try {
+    const url = new URL(source);
+    url.username = "";
+    url.password = "";
+    url.search = "";
+    url.hash = "";
+    return url.href;
+  } catch {
+    return "[unavailable source]";
+  }
+}

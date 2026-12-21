@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 19 19" fill="#7a5c2e"><path d="M11 2h3v6h3l-4.5 5L8 8h3V2ZM2 4h6v3H5v7h9v-2h3v5H2V4Z"/></svg>
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">Fetchlumo app icon</title>
+  <rect width="256" height="256" rx="52" fill="#080B14"/>
+  <g transform="translate(28 60.8) scale(1.46)">
+  <g id="fetchlumo-symbol">
+    <path fill="#F8FAFC" d="M13 21 45 0H137L114 19Z"/>
+    <path fill="#00E6F0" d="M4 54 40 29H110L88 47Z"/>
+    <path fill="#F8FAFC" d="M0 92 26 58H60Z"/>
+  </g>
+  </g>
+</svg>

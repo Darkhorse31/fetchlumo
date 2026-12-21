@@ -87,7 +87,8 @@ Portable distribution:
 ```powershell
 .\build-gnu.ps1
 .\package-portable.ps1
-# => dist/Jyroxa-<version>-windows-x64-portable.zip (Jyroxa.exe + WebView2Loader.dll)
+# => dist/Fetchlumo-<version>-windows-x64-portable.zip
+# Launch Fetchlumo.exe (Jyroxa.exe is preserved for existing shortcuts).
 ```
 
 Output paths are recorded in [BUILD_OUTPUTS.md](./BUILD_OUTPUTS.md).

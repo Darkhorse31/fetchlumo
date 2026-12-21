@@ -3,14 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Jyroxa</title>
+    <title>Fetchlumo</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
   <header class="hdr">
       <img src="icons/icon-32.png" width="32" height="32" alt="" />
       <div>
-        <strong>Jyroxa</strong>
+        <strong>Fetchlumo</strong>
         <p id="status-text" class="muted">Checking…</p>
         <p id="status-detail" class="muted"></p>
       </div>
@@ -29,6 +29,7 @@
     </label>
     <p class="muted ext-id-row">Extension ID: <code id="ext-id"></code></p>
     <button type="button" id="btn-refresh" class="btn">Refresh connection</button>
+    <p id="capture-recovery" class="muted" role="status" hidden></p>
     <script type="module" src="popup.js"></script>
   </body>
 </html>

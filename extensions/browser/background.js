@@ -4,15 +4,13 @@ import {
   connectionFailureReason,
   probeVideoFormats,
 } from "./native.js";
-import { shouldInterceptDownload, extEnabled } from "./intercept.js";
+import { shouldInterceptDownload } from "./intercept.js";
 import {
   registerContextMenus,
   onContextMenuClick,
 } from "./context-menus.js";
-import {
-  createHandoffTracker,
-  urlHasKnownExtension,
-} from "./handoff-dedupe.js";
+import { urlHasKnownExtension } from "./handoff-dedupe.js";
+import { createDownloadCapture } from "./download-capture.js";
 import {
   recordMedia,
   listMediaForTab,
@@ -27,17 +25,7 @@ registerContextMenus();
 api.contextMenus.onClicked.addListener(onContextMenuClick);
 
 let bypassUntil = 0;
-const handoffTracker = createHandoffTracker();
-const recentMagnetHandoffs = new Map();
-const MAGNET_DEDUPE_MS = 3000;
-
-function claimMagnetUrl(url) {
-  const now = Date.now();
-  const prev = recentMagnetHandoffs.get(url);
-  if (prev && now - prev < MAGNET_DEDUPE_MS) return false;
-  recentMagnetHandoffs.set(url, now);
-  return true;
-}
+const downloadCapture = createDownloadCapture(api, sendNative);
 
 try {
   api.webRequest.onCompleted.addListener(
@@ -51,6 +39,14 @@ try {
 api.tabs.onRemoved.addListener((tabId) => clearTab(tabId));
 
 api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg?.type === "capture-recovery" && sender.url === api.runtime.getURL("popup.html")) {
+    const result = msg.retry ? downloadCapture.reconcile() : downloadCapture.pending();
+    void result.then(
+      (pending) => sendResponse({ pending }),
+      () => sendResponse({ error: true }),
+    );
+    return true;
+  }
   if (msg?.type === "alt-bypass") {
     bypassUntil = Date.now() + 30_000;
     sendResponse({ ok: true });
@@ -92,7 +88,7 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           probeError =
             reason.detail ||
             reason.short ||
-            "Could not find video qualities. Start Jyroxa and try again.";
+            "Could not find video qualities. Start Fetchlumo and try again.";
         } else {
           const title = probe.title || guessFilename(msg.pageUrl);
           const formats = probe.formats || [];
@@ -160,25 +156,6 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       payload.user_agent = navigator.userAgent;
       const res = await sendNative(payload);
       if (!res?.ok) notifyHandoffFailure(res);
-      sendResponse(res);
-    })();
-    return true;
-  }
-  if (msg?.type === "magnet-handoff" && msg.url?.startsWith("magnet:")) {
-    if (!extEnabled() || Date.now() < bypassUntil) {
-      sendResponse({ ok: false, error: "extension disabled" });
-      return false;
-    }
-    if (!claimMagnetUrl(msg.url)) {
-      sendResponse({ ok: true, deduped: true });
-      return false;
-    }
-    void (async () => {
-      const res = await sendNative({
-        type: "handoff",
-        url: msg.url,
-        user_agent: navigator.userAgent,
-      });
       sendResponse(res);
     })();
     return true;
@@ -256,151 +233,43 @@ async function cookiesForUrl(url) {
   }
 }
 
-async function buildHandoffPayload(details) {
-  const url = details.url || details.finalUrl;
-  if (!url) return null;
-  const referer = details.referrer || "";
-  const pageUrl = details.finalUrl || url;
-  const filename = details.filename || details.suggestedFilename || "";
-  const cookies = await cookiesForUrl(url);
-  const userAgent = navigator.userAgent;
+async function interceptDownload(item) {
+  if (Date.now() < bypassUntil || item.incognito || !item.url) return;
+  const url = new URL(item.url);
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password ||
+      url.href.includes("?") || url.href.includes("#") ||
+      (item.finalUrl && item.finalUrl !== item.url)) return;
 
-  return {
-    type: "handoff",
-    url,
-    referrer: referer || undefined,
-    page_url: pageUrl,
-    filename: filename || undefined,
-    cookies: cookies || undefined,
-    user_agent: userAgent,
-  };
-}
-
-async function performHandoff(details) {
-  const payload = await buildHandoffPayload(details);
-  if (!payload) return { ok: false, error: "missing url" };
-  return sendNative(payload);
-}
-
-function notifyHandoffFailure(res) {
-  const reason = connectionFailureReason(res?.error || "handoff failed");
-  const id = `handoff-fail-${Date.now()}`;
-  try {
-    api.notifications.create(id, {
-      type: "basic",
-      iconUrl: "icons/icon-128.png",
-      title: reason.short,
-      message: reason.detail || "Chrome will continue the download.",
-    });
-  } catch {
-  }
-}
-
-function hostFromUrl(url) {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return "";
-  }
-}
-
-async function interceptDownload(item, { viaCreated }) {
-  if (!extEnabled()) return;
-  if (Date.now() < bypassUntil) return;
-  if (item.url?.startsWith("magnet:")) {
-    if (!claimMagnetUrl(item.url)) return;
-    await sendNative({
-      type: "handoff",
-      url: item.url,
-      user_agent: navigator.userAgent,
-    });
-    try {
-      await api.downloads.cancel(item.id);
-    } catch {
-    }
-    return;
-  }
-  if (!item.url?.startsWith("http")) return;
-
+  const filename = item.filename?.split(/[/\\]/).pop() ||
+    (urlHasKnownExtension(item.url) ? decodeURIComponent(url.pathname.split("/").pop()) : "");
+  if (!filename) return;
   const settings = await refreshSettingsFromApp();
-  const host = hostFromUrl(item.url);
-  if (settings.disabledHosts?.includes(host)) return;
+  if (settings.captureProtocol !== 1 || !settings.silentAdd ||
+      !shouldInterceptDownload({ ...item, filename }, settings) ||
+      settings.disabledHosts?.includes(url.hostname)) return;
 
-  if (!shouldInterceptDownload(item, settings)) return;
-
-  if (viaCreated) {
-    if (handoffTracker.isClaimed(item.id)) return;
-    if (!urlHasKnownExtension(item.url)) return;
-    if (!handoffTracker.tryClaim(item.id)) return;
-  } else if (!handoffTracker.tryClaim(item.id)) {
-    return;
-  }
-
-  const res = await performHandoff(item);
-  if (res?.ok) {
-    try {
-      await api.downloads.cancel(item.id);
-    } catch {
-    }
-    return;
-  }
-
-  handoffTracker.release(item.id);
-  if (!viaCreated) {
-    try {
-      await api.downloads.resume(item.id);
-    } catch {
-    }
-  }
-  notifyHandoffFailure(res);
+  // Sources requiring browser credentials stay in the browser. The recovery
+  // ledger can replay a public direct URL without saving cookies or headers.
+  if ((await api.cookies.getAll({ url: item.url })).length) return;
+  const stillEnabled = async () => {
+    const local = await api.storage.local.get("jyroxaEnabled");
+    return local.jyroxaEnabled !== false && Date.now() >= bypassUntil;
+  };
+  await downloadCapture.capture(item, { url: item.url, filename }, stillEnabled);
 }
 
 api.downloads.onCreated.addListener((item) => {
-  void interceptDownload(item, { viaCreated: true });
+  void interceptDownload(item).catch(() => {});
 });
 
-api.downloads.onDeterminingFilename.addListener((item, suggest) => {
-  if (!extEnabled() || Date.now() < bypassUntil) {
-    suggest();
-    return;
-  }
-  void (async () => {
-    const settings = await refreshSettingsFromApp();
-    const host = hostFromUrl(item.url || item.finalUrl || "");
-    if (settings.disabledHosts?.includes(host)) {
-      suggest();
-      return;
-    }
-    if (!shouldInterceptDownload(item, settings)) {
-      suggest();
-      return;
-    }
-    if (handoffTracker.isClaimed(item.id)) {
-      suggest();
-      return;
-    }
-    if (!handoffTracker.tryClaim(item.id)) {
-      suggest();
-      return;
-    }
+api.downloads.onDeterminingFilename?.addListener((item, suggest) => {
+  // Let the browser proceed while the extension negotiates ownership.
+  suggest();
+  void interceptDownload(item).catch(() => {});
+});
 
-    const res = await performHandoff(item);
-    if (res?.ok) {
-      try {
-        await api.downloads.cancel(item.id);
-      } catch {
-      }
-      return;
-    }
-
-    handoffTracker.release(item.id);
-    suggest();
-    try {
-      await api.downloads.resume(item.id);
-    } catch {
-    }
-    notifyHandoffFailure(res);
-  })();
+api.runtime.onStartup?.addListener(() => {
+  void downloadCapture.reconcile().catch(() => {});
 });
 
 api.runtime.onInstalled.addListener(() => {

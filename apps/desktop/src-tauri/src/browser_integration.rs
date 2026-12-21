@@ -57,13 +57,18 @@ fn headers_map(h: &BrowserHandoff) -> HashMap<String, String> {
     handoff_to_headers(h).into_iter().collect::<HashMap<_, _>>()
 }
 
+pub(crate) fn capture_time() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
+
 async fn handle_pipe_message(app: &AppHandle, env: PipeEnvelope) -> serde_json::Value {
-    let Ok(expected) =
-        std::fs::read_to_string(integration::jyroxa_data_dir().join("browser-integration.token"))
-    else {
+    let Some(expected) = integration::read_browser_token() else {
         return serde_json::json!({ "ok": false, "error": "token missing" });
     };
-    if env.token.trim() != expected.trim() {
+    if env.token != expected {
         return serde_json::json!({ "ok": false, "error": "invalid token" });
     }
 
@@ -79,7 +84,31 @@ async fn handle_pipe_message(app: &AppHandle, env: PipeEnvelope) -> serde_json::
             serde_json::json!({
                 "ok": true,
                 "settings": bi,
+                "capture_protocol": 1,
             })
+        }
+        PipeMessage::CaptureV1(request) => {
+            let key = request.request_id.clone();
+            match state.0.decide_capture(request, capture_time()).await {
+                Ok((Some(decision), activated)) => {
+                    if let Some(id) = activated {
+                        state.0.schedule_captured_task(app.clone(), id).await;
+                    }
+                    decision.reply(&key)
+                }
+                Ok((None, _)) => serde_json::json!({
+                    "ok": true,
+                    "protocol": 1,
+                    "request_id": key,
+                    "state": "unknown",
+                }),
+                Err(_) => serde_json::json!({
+                    "ok": false,
+                    "protocol": 1,
+                    "request_id": key,
+                    "error": "capture request could not be saved or accepted",
+                }),
+            }
         }
         PipeMessage::GrabLinks { html, page_url } => {
             crate::bring_main_window_to_front(app);
@@ -106,9 +135,12 @@ async fn handle_pipe_message(app: &AppHandle, env: PipeEnvelope) -> serde_json::
         PipeMessage::SetSilentAdd { silent_add } => {
             let mut settings = state.0.get_settings().await;
             settings.browser_integration.silent_add = silent_add;
-            let name = app.package_info().name.clone();
             let exe = std::env::current_exe().ok();
-            match state.0.set_settings(settings, &name, exe.as_deref()).await {
+            match state
+                .0
+                .set_settings(settings, crate::LEGACY_PRODUCT_NAME, exe.as_deref())
+                .await
+            {
                 Ok(()) => serde_json::json!({ "ok": true, "silent_add": silent_add }),
                 Err(e) => serde_json::json!({ "ok": false, "error": e.to_string() }),
             }
@@ -212,7 +244,7 @@ async fn handle_pipe_message(app: &AppHandle, env: PipeEnvelope) -> serde_json::
                         if settings.notifications {
                             crate::engine::show_native_notification(
                                 app,
-                                "Added to Jyroxa",
+                                "Added to Fetchlumo",
                                 &filename,
                             );
                         }
@@ -240,14 +272,11 @@ async fn handle_pipe_message(app: &AppHandle, env: PipeEnvelope) -> serde_json::
 
 #[cfg(windows)]
 pub async fn run_browser_handoff_server(app: AppHandle) {
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    use tokio::net::windows::named_pipe::ServerOptions;
+    use jyroxa_native_host::pipe_security::create_browser_pipe;
+    use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 
     let pipe_name = jyroxa_native_host::handoff_pipe_name();
-    let mut server = match ServerOptions::new()
-        .first_pipe_instance(true)
-        .create(&pipe_name)
-    {
+    let mut server = match create_browser_pipe(&pipe_name, true) {
         Ok(s) => s,
         Err(e) => {
             tracing::warn!("browser handoff pipe server failed: {e}");
@@ -257,24 +286,32 @@ pub async fn run_browser_handoff_server(app: AppHandle) {
 
     loop {
         if server.connect().await.is_ok() {
-            let mut buf = vec![0u8; 64 * 1024];
-            let n = server.read(&mut buf).await.unwrap_or(0);
-            let text = String::from_utf8_lossy(&buf[..n]);
-            let line = text.lines().next().unwrap_or("").trim();
-
-            let response = if line.is_empty() {
-                serde_json::json!({ "ok": false, "error": "empty" })
-            } else if let Ok(env) = serde_json::from_str::<PipeEnvelope>(line) {
+            let mut line = Vec::new();
+            let limit = jyroxa_native_host::framing::MAX_NATIVE_MESSAGE_BYTES;
+            let mut reader = BufReader::new((&mut server).take(u64::from(limit) + 1));
+            let read = tokio::time::timeout(
+                std::time::Duration::from_secs(5),
+                reader.read_until(b'\n', &mut line),
+            )
+            .await;
+            let envelope = if matches!(read, Ok(Ok(_))) && line.last() == Some(&b'\n') {
+                serde_json::from_slice::<PipeEnvelope>(&line).ok()
+            } else {
+                None
+            };
+            let response = if let Some(env) = envelope {
                 handle_pipe_message(&app, env).await
             } else {
                 serde_json::json!({ "ok": false, "error": "bad json" })
             };
 
             let out = format!("{}\n", serde_json::to_string(&response).unwrap_or_default());
-            let _ = server.write_all(out.as_bytes()).await;
-            let _ = server.flush().await;
-
-            server = match ServerOptions::new().create(&pipe_name) {
+            let _ = tokio::time::timeout(
+                std::time::Duration::from_secs(5),
+                server.write_all(out.as_bytes()),
+            )
+            .await;
+            server = match create_browser_pipe(&pipe_name, false) {
                 Ok(s) => s,
                 Err(_) => break,
             };

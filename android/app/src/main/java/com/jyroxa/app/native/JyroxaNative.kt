@@ -4,8 +4,6 @@ import android.util.Log
 import com.jyroxa.app.JyroxaFfi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Native bridge for the Jyroxa Rust core download engine.
@@ -14,7 +12,6 @@ import java.util.concurrent.atomic.AtomicLong
  * 1. External JNI declarations matching `Java_com_jyroxa_app_JyroxaNative_*`.
  * 2. Delegation to `com.jyroxa.app.JyroxaFfi` (which matches `crates/jyroxa-ffi`'s `Java_com_jyroxa_app_JyroxaFfi_*`).
  * 3. Typed parsing of the engine's JSON status payloads.
- * 4. A graceful fallback simulation engine for development and UI previewing before the Rust cdylib is compiled.
  */
 object JyroxaNative {
     private const val TAG = "JyroxaNative"
@@ -23,8 +20,6 @@ object JyroxaNative {
         ignoreUnknownKeys = true
         isLenient = true
     }
-
-    private var useAppJni = false
 
     init {
         try {
@@ -86,24 +81,6 @@ object JyroxaNative {
     )
 
     // =========================================================================
-    // Fallback Simulation State (used only when native library is absent)
-    // =========================================================================
-
-    private val fallbackIdCounter = AtomicLong(1000)
-    private val fallbackTasks = ConcurrentHashMap<Long, FallbackState>()
-
-    private class FallbackState(
-        val id: Long,
-        val url: String,
-        val output: String,
-        val connections: Int,
-        var state: String = "running",
-        var downloaded: Long = 0L,
-        var total: Long = 250L * 1024L * 1024L, // 250 MB mock
-        var speed: Double = 5.5 * 1024.0 * 1024.0 // 5.5 MB/s mock
-    )
-
-    // =========================================================================
     // Public High-Level Bridge APIs
     // =========================================================================
 
@@ -129,11 +106,8 @@ object JyroxaNative {
         return try {
             nativeStart(url, output, connections)
         } catch (e: UnsatisfiedLinkError) {
-            // 3. Fallback mock simulation for development preview
-            Log.w(TAG, "Native library not available, starting simulated download")
-            val id = fallbackIdCounter.incrementAndGet()
-            fallbackTasks[id] = FallbackState(id, url, output, connections)
-            id
+            Log.w(TAG, "Download engine unavailable", e)
+            0
         }
     }
 
@@ -152,11 +126,7 @@ object JyroxaNative {
         return try {
             nativePause(id)
         } catch (e: UnsatisfiedLinkError) {
-            fallbackTasks[id]?.let {
-                it.state = "paused"
-                it.speed = 0.0
-                true
-            } ?: false
+            false
         }
     }
 
@@ -175,11 +145,7 @@ object JyroxaNative {
         return try {
             nativeResume(id)
         } catch (e: UnsatisfiedLinkError) {
-            fallbackTasks[id]?.let {
-                it.state = "running"
-                it.speed = 4.8 * 1024.0 * 1024.0
-                true
-            } ?: false
+            false
         }
     }
 
@@ -198,7 +164,7 @@ object JyroxaNative {
         return try {
             nativeCancel(id)
         } catch (e: UnsatisfiedLinkError) {
-            fallbackTasks.remove(id) != null
+            false
         }
     }
 
@@ -217,7 +183,8 @@ object JyroxaNative {
         }
 
         return try {
-            jsonParser.decodeFromString<StatusPayload>(rawJson)
+            val decoded = jsonParser.decodeFromString<StatusPayload>(rawJson)
+            if (decoded.id == id) decoded else StatusPayload(id = id, state = "error")
         } catch (e: Exception) {
             StatusPayload(id = id, state = "error")
         }
@@ -227,25 +194,7 @@ object JyroxaNative {
         return try {
             nativeStatus(id)
         } catch (e: UnsatisfiedLinkError) {
-            val task = fallbackTasks[id]
-            if (task == null) {
-                return """{"id":$id,"state":"unknown"}"""
-            }
-
-            if (task.state == "running") {
-                val increment = (task.speed * 0.5).toLong()
-                task.downloaded = (task.downloaded + increment).coerceAtMost(task.total)
-                if (task.downloaded >= task.total) {
-                    task.state = "completed"
-                    task.speed = 0.0
-                }
-            }
-
-            val progressPct = if (task.total > 0) {
-                (task.downloaded.toDouble() / task.total.toDouble() * 100.0).coerceIn(0.0, 100.0)
-            } else 0.0
-
-            """{"id":$id,"state":"${task.state}","downloaded":${task.downloaded},"total":${task.total},"speed_bps":${task.speed},"progress_pct":$progressPct}"""
+            """{"id":$id,"state":"error: download engine unavailable"}"""
         }
     }
 }

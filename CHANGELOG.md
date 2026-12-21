@@ -1,3 +1,40 @@
+## 0.2.0-rc.1
+
+### Fetchlumo release candidate
+
+- Apply the supplied Fetchlumo logo kit to platform icons, installer artwork and the website.
+- Use the Fetchlumo display name in the Android app, desktop interface, browser extension and website. Preserve existing application, storage and browser integration identities for upgrade compatibility.
+- Provide the `fetchlumo` CLI command and branded portable launcher alongside the compatible `jyroxa` commands and launcher.
+
+### Android download results
+
+- Report a failed transfer when the native engine cannot start. Show completion only after the engine succeeds and the output file matches its reported size.
+- Preserve download IDs and checkpoint progress through retries and app upgrades. Use compatible file locking on Android shared storage.
+
+### Desktop queue and browser integration
+
+- Preserve task IDs, terminal history and progress across restarts. Validate destination file names and reject conflicting active output paths.
+- Reconcile repeated browser capture requests and restrict the Windows native messaging credential and pipe to authorized local accounts.
+
+### Security
+
+- Protect signed URLs and credential-bearing source URLs in newly saved Windows checkpoints and queues using account-bound DPAPI encryption. Hide sensitive source fields in transfer diagnostics and desktop details. Existing plain records are readable and their original backups are preserved.
+
+- Update locked JSON, URL, cookie and npm dependencies to versions that address known advisories. Enable private vulnerability reporting through the project's security policy.
+
+### Release information
+
+- Use the current GitHub and Pages URLs. List the published release files and link to the Android build instructions.
+
+### Download recovery
+
+- Stop on checkpoint persistence failures, sync payload bytes before saving progress, and sync checkpoint contents before replacement. Validate interrupted checkpoint candidates before recovery, retaining conflicting or invalid state. Sync single-stream output before completion. Abrupt power-loss recovery still requires qualification.
+- Reject invalid saved download progress before resuming or falling back to a single stream. Invalid versions, incomplete or overlapping ranges, invalid indices and overflowing byte counts now produce an error while preserving the existing file and sidecar.
+- Preserve version-1 inclusive ranges and compatible `.jxstate` / legacy `.sgstate` resume behavior, with regression coverage for partial and completed downloads.
+- Reuse saved bytes only with a matching strong ETag bound to the final response URI, or a caller-supplied trusted SHA-256 verified before completion. Older checkpoints without the URI binding are preserved and require a trusted checksum or an explicit fresh download.
+- Validate conditional range responses, encoding and byte bounds before writing. Refuse uncertain URL refreshes and keep unrelated mirrors out of a transfer unless a trusted checksum can verify their combined output.
+- Use a single stream for fresh sources without a strong ETag or trusted checksum. Checksum-based checkpoints cannot later be trusted through a hashless retry.
+
 ## 0.1.15 — 2026-11-25
 
 ### YouTube download reliability

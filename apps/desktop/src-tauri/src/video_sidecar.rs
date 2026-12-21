@@ -311,11 +311,11 @@ fn extraction_error(stderr: &[u8]) -> String {
         || lower.contains("cookie database")
         || lower.contains("could not copy")
     {
-        "Jyroxa could not read browser cookies. Close that browser and click Retry, or choose another signed-in browser. Chrome may protect cookies from other apps."
+        "Fetchlumo could not read browser cookies. Close that browser and click Retry, or choose another signed-in browser. Chrome may protect cookies from other apps."
     } else if lower.contains("addondisposecallback is not a function") {
-        "YouTube changed its player challenge and Jyroxa's yt-dlp sidecar is outdated. Update Jyroxa to the latest version, then click Retry."
+        "YouTube changed its player challenge and Fetchlumo's yt-dlp sidecar is outdated. Update Fetchlumo to the latest version, then click Retry."
     } else if lower.contains("javascript") || lower.contains("challenge") || lower.contains("ejs") {
-        "YouTube's player challenge could not be solved. Use a current yt-dlp with its EJS scripts and a supported Node or Deno runtime beside Jyroxa, then click Retry."
+        "YouTube's player challenge could not be solved. Use a current yt-dlp with its EJS scripts and a supported Node or Deno runtime beside Fetchlumo, then click Retry."
     } else if lower.contains("403") || lower.contains("429") {
         "YouTube refused this request. Wait a moment, choose your signed-in browser if needed, then click Retry."
     } else {
@@ -337,7 +337,7 @@ async fn probe_page_formats_with_headers(
     let ytdlp = yt_dlp_path();
     if !ytdlp.is_file() {
         return Err(
-            "yt-dlp.exe is missing. Repair Jyroxa's video sidecars, then click Retry.".into(),
+            "yt-dlp.exe is missing. Repair Fetchlumo's video sidecars, then click Retry.".into(),
         );
     }
     let mut cmd = tokio::process::Command::new(&ytdlp);
@@ -349,7 +349,7 @@ async fn probe_page_formats_with_headers(
     )
     .await
     .map_err(|_| "Video fetch timed out. Check your connection, then click Retry.".to_string())?
-    .map_err(|e| format!("Could not start yt-dlp: {e}. Repair Jyroxa, then click Retry."))?;
+    .map_err(|e| format!("Could not start yt-dlp: {e}. Repair Fetchlumo, then click Retry."))?;
     if !out.status.success() {
         return Err(extraction_error(&out.stderr));
     }
@@ -441,7 +441,7 @@ pub async fn download_via_ytdlp_with_headers(
     let ffmpeg = ffmpeg_path();
     if !ffmpeg.is_file() {
         return Err(
-            "ffmpeg.exe is missing. Repair Jyroxa's video sidecars, then click Retry.".into(),
+            "ffmpeg.exe is missing. Repair Fetchlumo's video sidecars, then click Retry.".into(),
         );
     }
     let mut args = vec![
@@ -537,20 +537,60 @@ mod tests {
     use super::*;
 
     #[cfg(windows)]
+    #[test]
+    #[ignore = "invoked as the isolated sidecar progress fixture"]
+    fn progress_child() {
+        use std::io::Write;
+        use std::time::{Duration, Instant};
+
+        let Some(release) = std::env::var_os("FETCHLUMO_TEST_PROGRESS_RELEASE").map(PathBuf::from)
+        else {
+            return;
+        };
+        let mut stdout = std::io::stdout().lock();
+        let mut stderr = std::io::stderr().lock();
+        writeln!(
+            stdout,
+            "\nJX_PROGRESS:{{\"id\":\"18\",\"downloaded\":512,\"total\":1024,\"speed\":256}}"
+        )
+        .unwrap();
+        stdout.flush().unwrap();
+
+        // The parent must observe progress before permitting the child to exit.
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while !release.exists() {
+            assert!(
+                Instant::now() < deadline,
+                "parent did not acknowledge progress"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        for _ in 0..3000 {
+            writeln!(stderr, "diagnostic fixture line draining both pipes").unwrap();
+        }
+        writeln!(stdout, "JX_POST:Merger").unwrap();
+        writeln!(stderr, "fixture terminal failure").unwrap();
+        stdout.flush().unwrap();
+        stderr.flush().unwrap();
+        std::process::exit(7);
+    }
+
+    #[cfg(windows)]
     #[tokio::test]
     async fn download_progress_arrives_before_exit_and_drains_diagnostics() {
+        let directory = tempfile::tempdir().unwrap();
+        let release = directory.path().join("progress-received");
+        let child_release = release.clone();
         let (tx, mut rx) = jyroxa_core::events::channel();
         let task = tokio::spawn(async move {
-            let mut cmd = tokio::process::Command::new("powershell.exe");
-            cmd.args(["-NoProfile", "-NonInteractive", "-Command", r#"
-                [Console]::Out.WriteLine('JX_PROGRESS:{"id":"18","downloaded":512,"total":1024,"speed":256}')
-                [Console]::Out.Flush()
-                Start-Sleep -Seconds 3
-                for ($i=0; $i -lt 3000; $i++) { [Console]::Error.WriteLine('diagnostic fixture line draining both pipes') }
-                [Console]::Out.WriteLine('JX_POST:Merger')
-                [Console]::Error.WriteLine('fixture terminal failure')
-                exit 7
-            "#]);
+            let mut cmd = tokio::process::Command::new(std::env::current_exe().unwrap());
+            cmd.args([
+                "--ignored",
+                "--exact",
+                "video_sidecar::tests::progress_child",
+                "--nocapture",
+            ])
+            .env("FETCHLUMO_TEST_PROGRESS_RELEASE", child_release);
             stream_download(&mut cmd, &tx).await.unwrap()
         });
         let first = tokio::time::timeout(std::time::Duration::from_secs(15), rx.recv())
@@ -565,6 +605,7 @@ mod tests {
             !task.is_finished(),
             "progress must arrive while the child is running"
         );
+        std::fs::write(&release, b"received").unwrap();
         let output = tokio::time::timeout(std::time::Duration::from_secs(20), task)
             .await
             .unwrap()

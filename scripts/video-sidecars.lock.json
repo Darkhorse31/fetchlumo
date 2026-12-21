@@ -2,5 +2,12 @@
   "ytDlp": {
     "version": "2026.11.23",
     "windowsX64Sha256": "622ed48023cac1daa52a3bf3a6ac38f03514de214b5f0fa069389fd0f6d17e5c"
+  },
+  "ffmpeg": {
+    "version": "9.1",
+    "windowsX64ArchiveUrl": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip",
+    "windowsX64ArchiveSha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
+    "windowsX64ArchiveEntry": "ffmpeg-9.1-essentials_build/bin/ffmpeg.exe",
+    "windowsX64Sha256": "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07"
   }
 }

@@ -1,5 +1,3 @@
-import { getCachedSettings } from "./native.js";
-
 const EXT = {
   archives: [
     "zip",
@@ -46,8 +44,4 @@ export function shouldInterceptDownload(item, settings) {
   const min = settings.minSizeBytes ?? 0;
   if (min > 0 && bytes > 0 && bytes < min) return false;
   return true;
-}
-
-export function extEnabled() {
-  return getCachedSettings().enabled !== false;
 }

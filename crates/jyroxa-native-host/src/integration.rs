@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::ext_id::{
-    extension_display_name, packaged_chrome_extension_id, LEGACY_CHROME_EXTENSION_IDS,
+    packaged_chrome_extension_id, recognizes_extension_name, LEGACY_CHROME_EXTENSION_IDS,
     PACKAGED_CHROME_EXTENSION_ID,
 };
 use crate::NATIVE_HOST_NAME;
@@ -70,30 +70,11 @@ pub fn firefox_manifest_path() -> PathBuf {
 }
 
 pub fn read_browser_token() -> Option<String> {
-    std::fs::read_to_string(token_path())
-        .ok()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
+    crate::token::read(&token_path()).ok().flatten()
 }
 
 pub fn ensure_browser_token() -> std::io::Result<String> {
-    let path = token_path();
-    if let Ok(existing) = std::fs::read_to_string(&path) {
-        let t = existing.trim();
-        if !t.is_empty() {
-            return Ok(t.to_string());
-        }
-    }
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let token = format!("{:x}{:x}{:x}", nanos, std::process::id(), line!());
-    std::fs::write(&path, &token)?;
-    Ok(token)
+    crate::token::ensure(&token_path())
 }
 
 fn native_host_exe_beside_desktop(desktop_exe: &Path) -> Option<PathBuf> {
@@ -214,7 +195,7 @@ fn build_manifest(
 ) -> serde_json::Value {
     let mut manifest = serde_json::json!({
         "name": NATIVE_HOST_NAME,
-        "description": "Jyroxa browser download integration",
+        "description": "Fetchlumo browser download integration",
         "path": host_exe.to_string_lossy(),
         "type": "stdio",
     });
@@ -249,7 +230,6 @@ fn collect_ids_from_prefs_value(value: &serde_json::Value, profile: &Path, out: 
     else {
         return;
     };
-    let want = extension_display_name();
     for (id, ext) in settings {
         let name = ext
             .pointer("/manifest/name")
@@ -268,19 +248,19 @@ fn collect_ids_from_prefs_value(value: &serde_json::Value, profile: &Path, out: 
                 .ok()
                 .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
         });
-        if name == Some(want)
+        if name.is_some_and(recognizes_extension_name)
             || disk_manifest
                 .as_ref()
                 .and_then(|m| m.get("name"))
                 .and_then(|n| n.as_str())
-                == Some(want)
+                .is_some_and(recognizes_extension_name)
         {
             push_chrome_id(out, id);
         }
     }
 }
 
-/// Scan Chrome/Edge profiles for unpacked or sideloaded Jyroxa extensions.
+/// Scan Chromium profiles for unpacked or sideloaded extensions using either product name.
 pub fn discover_chromium_extension_ids() -> Vec<String> {
     let mut found = Vec::new();
     for root in chromium_user_data_roots() {
@@ -512,6 +492,9 @@ pub(crate) mod tests {
                     "hehgieooaeknhlodfpkommnhinaahkjf": {
                         "manifest": { "name": "Jyroxa Download Integration" }
                     },
+                    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+                        "manifest": { "name": "Fetchlumo Download Integration" }
+                    },
                     "abcdefghijklmnopabcdefghijklmnop": {
                         "manifest": { "name": "Other Extension" }
                     }
@@ -520,7 +503,13 @@ pub(crate) mod tests {
         });
         let mut ids = Vec::new();
         collect_ids_from_prefs_value(&sample, Path::new("."), &mut ids);
-        assert_eq!(ids, vec!["hehgieooaeknhlodfpkommnhinaahkjf"]);
+        assert_eq!(
+            ids,
+            vec![
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "hehgieooaeknhlodfpkommnhinaahkjf"
+            ]
+        );
     }
 
     #[test]
@@ -528,11 +517,14 @@ pub(crate) mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let unpacked = tmp.path().join("unpacked");
         let relative = tmp.path().join("Extensions/relative/1.0");
-        for path in [&unpacked, &relative] {
+        for (path, name) in [
+            (&unpacked, "Fetchlumo Download Integration"),
+            (&relative, "Jyroxa Download Integration"),
+        ] {
             std::fs::create_dir_all(path).unwrap();
             std::fs::write(
                 path.join("manifest.json"),
-                r#"{"name":"Jyroxa Download Integration"}"#,
+                serde_json::json!({"name": name}).to_string(),
             )
             .unwrap();
         }

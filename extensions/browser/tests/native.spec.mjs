@@ -8,11 +8,11 @@ const cases = [
   },
   {
     in: "desktop pipe not available: Access is denied.",
-    short: "Jyroxa not running",
+    short: "Fetchlumo not running",
   },
   {
     in: "desktop pipe not available: The system cannot find the file specified. (os error 2)",
-    short: "Jyroxa not running",
+    short: "Fetchlumo not running",
   },
   {
     in: "Access to the specified native messaging host is forbidden.",

@@ -18,7 +18,8 @@ const stage = fs.mkdtempSync(path.join(os.tmpdir(), "jyroxa-release-0112-"));
 console.log(`Evidence: ${stage}`);
 const data = path.join(stage, "data");
 fs.mkdirSync(data);
-for (const name of ["jyroxa-release-gate.exe", "jyroxa.exe", "jyroxa-native-host.exe", "WebView2Loader.dll", "yt-dlp.exe", "ffmpeg.exe"]) {
+const stagedBinaries = ["jyroxa-release-gate.exe", "jyroxa.exe", "fetchlumo.exe", "jyroxa-native-host.exe", "WebView2Loader.dll", "yt-dlp.exe", "ffmpeg.exe", "node.exe", "node-LICENSE.txt"];
+for (const name of stagedBinaries) {
   const source = name === "jyroxa-release-gate.exe" ? path.join(target, "release") : sidecars;
   fs.copyFileSync(path.join(source, name), path.join(stage, name));
 }
@@ -131,9 +132,10 @@ async function hashFile(filename) {
   return hash.digest("hex");
 }
 
+assert.equal(await hashFile(path.join(stage, "yt-dlp.exe")), videoSidecarLock.ytDlp.windowsX64Sha256, "release yt-dlp hash must match the lock");
+assert.equal(await hashFile(path.join(stage, "ffmpeg.exe")), videoSidecarLock.ffmpeg.windowsX64Sha256, "release FFmpeg hash must match the lock");
 const bundledYtVersion = (await promisify(execFile)(path.join(stage, "yt-dlp.exe"), ["--version"], { windowsHide: true })).stdout.trim();
 assert.equal(bundledYtVersion, videoSidecarLock.ytDlp.version, "release must use the pinned yt-dlp version");
-assert.equal(await hashFile(path.join(stage, "yt-dlp.exe")), videoSidecarLock.ytDlp.windowsX64Sha256, "release yt-dlp hash must match the lock");
 pass("pinned YouTube sidecar", { version: bundledYtVersion, sha256: videoSidecarLock.ytDlp.windowsX64Sha256 });
 // Capture the raw info dictionary so a magnet has the independently verified hash.
 function metainfo(buffer) {
@@ -184,18 +186,56 @@ await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 let gate;
 try {
   const binaries = {};
-  for (const name of ["jyroxa-release-gate.exe", "jyroxa.exe", "jyroxa-native-host.exe", "WebView2Loader.dll", "yt-dlp.exe", "ffmpeg.exe"]) {
+  for (const name of stagedBinaries) {
     binaries[name] = await hashFile(path.join(stage, name));
   }
   pass("staged release binaries", binaries);
+  const oldCliVersion = await promisify(execFile)(path.join(stage, "jyroxa.exe"), ["--version"], { windowsHide: true });
+  const newCliVersion = await promisify(execFile)(path.join(stage, "fetchlumo.exe"), ["--version"], { windowsHide: true });
+  assert.equal(oldCliVersion.stdout.replace(/^jyroxa /, "fetchlumo "), newCliVersion.stdout);
+  pass("Fetchlumo and legacy CLI commands", newCliVersion.stdout.trim());
   gate = start();
-  await gate.request("settings", { settings: { download_dir: path.join(stage, "downloads"), max_concurrent: 3, clipboard_monitor: false } });
+  const output = path.join(stage, "downloads");
+  fs.mkdirSync(output);
+  await gate.request("settings", { settings: {
+    download_dir: output,
+    max_concurrent: 3,
+    clipboard_monitor: false,
+    browser_integration: { enabled: true, silent_add: true },
+  } });
   await native({ type: "ping" });
   pass("extension native-host connection", "framed ping through real desktop named pipe from isolated stage");
 
   const url = `http://127.0.0.1:${server.address().port}/file`;
-  const output = path.join(stage, "downloads");
+  const requestId = crypto.randomBytes(32).toString("hex");
+  const capture = async (action, body = {}) => {
+    const reply = await native({ type: "capture_v1", request_id: requestId, action, ...body });
+    assert.equal(reply.protocol, 1);
+    assert.equal(reply.request_id, requestId);
+    return reply;
+  };
+  const captureFilename = "browser-capture.bin";
+  assert.equal((await capture("prepare", {
+    source: {
+      url,
+      filename: captureFilename,
+      browser_key: crypto.randomBytes(32).toString("hex"),
+    },
+  })).state, "prepared");
+  assert.equal((await capture("commit")).state, "prepared", "unarmed capture cannot activate");
+  assert.equal((await capture("arm")).state, "armed");
+  assert.equal((await gate.request("list")).length, 0, "armed capture must be inert");
+  await assert.rejects(
+    gate.request("add", { args: args(url, output, "nested/file.bin", digest) }),
+    /invalid destination filename/,
+  );
   const id = await gate.request("add", { args: args(url, output, "normal.bin", digest) });
+  await assert.rejects(
+    gate.request("add", { args: args(url + "-second", output, "NORMAL.BIN", digest) }),
+    /another download already uses this destination/,
+  );
+  assert.equal((await gate.request("list")).length, 1);
+  pass("desktop destination checks", "invalid filename and competing file output rejected");
   await waitFor(gate, id, row => row.downloaded > 0, 10, "HTTP start");
   assert.equal(await gate.request("pause", { id }), true);
   const paused = (await gate.request("list")).find(row => row.id === id);
@@ -204,8 +244,9 @@ try {
   const checkpoint = JSON.parse(fs.readFileSync(path.join(output, "normal.bin.jxstate")));
   assert.ok(checkpoint.segments.reduce((sum, part) => sum + part.downloaded, 0) > 0, "pause must preserve committed resume bytes");
   await gate.request("save");
-  const queue = JSON.parse(fs.readFileSync(path.join(data, "queue.json")));
-  assert.ok(queue.items.some(row => row.status === "paused"));
+  const queue = JSON.parse(fs.readFileSync(path.join(data, "queue.v2.json")));
+  assert.equal(queue.version, 2);
+  assert.ok(queue.items.some(row => row.id === id && row.status === "paused"));
   const old = gate.child;
   old.kill();
   await new Promise(resolve => old.once("exit", resolve));
@@ -213,11 +254,26 @@ try {
   await gate.request("restore");
   const restored = (await gate.request("list")).find(row => row.filename === "normal.bin");
   assert.ok(restored && restored.status === "paused", "paused state must survive restart");
+  assert.equal(restored.id, id, "download ID must survive restart");
   assert.ok(restored.downloaded > 0, "restart must recover saved byte cursors");
   assert.equal(await gate.request("resume", { id: restored.id }), true);
   await waitFor(gate, restored.id, row => row.status === "completed", 90, "HTTP resume");
   assert.equal(await hashFile(path.join(output, "normal.bin")), digest);
-  pass("normal HTTP pause/resume/restart", "32 MiB, SHA-256 verified, paused queue.json survives process restart");
+  pass("normal HTTP pause/resume/restart", "32 MiB, SHA-256 verified, paused queue and task ID survive process restart");
+
+  assert.equal((await capture("status")).state, "armed", "reservation must survive desktop process loss");
+  const committed = await capture("commit");
+  assert.equal(committed.state, "committed");
+  assert.ok(Number.isSafeInteger(committed.task_id) && committed.task_id > 0);
+  for (const action of ["status", "commit", "abort"]) {
+    const replay = await capture(action);
+    assert.equal(replay.state, "committed");
+    assert.equal(replay.task_id, committed.task_id);
+  }
+  await waitFor(gate, committed.task_id, row => row.status === "completed", 90, "browser capture completion");
+  assert.equal((await gate.request("list")).filter(row => row.filename === captureFilename).length, 1);
+  assert.equal(await hashFile(path.join(output, captureFilename)), digest);
+  pass("browser capture protocol restart and replay", "one committed task, stable task ID, verified 32 MiB SHA-256");
 
   const publicUrl = "https://www.gnu.org/licenses/gpl-3.0.txt";
   const publicResponse = await fetch(publicUrl, {

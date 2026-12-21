@@ -1,8 +1,10 @@
-# Jyroxa
+# Fetchlumo (formerly Jyroxa)
 
-<img src="assets/brand/png/jyroxa-icon-light-256.png" width="96" height="96" alt="Jyroxa" />
+<img src="assets/brand/fetchlumo-svg-kit/fetchlumo-app-icon.svg" width="96" height="96" alt="Fetchlumo" />
 
-Jyroxa: a fast, open-source download manager for Windows and Android. Rust engine with adaptive multi-connection downloads, instant pause/resume, smart filename detection, a JDownloader-style LinkGrabber, tray and background downloads, and a modern UI.
+Fetchlumo: a fast, open-source download manager for Windows and Android. Rust engine with adaptive multi-connection downloads, instant pause/resume, smart filename detection, a JDownloader-style LinkGrabber, tray and background downloads, and a modern UI.
+
+[Project website](https://darkhorse31.github.io/fetchlumo/) · [GitHub Releases](https://github.com/Darkhorse31/fetchlumo/releases)
 
 ## Speed
 
@@ -59,14 +61,14 @@ Legal torrent: `https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/debian-
 
 - Material 3 UI with dynamic color
 - Foreground service notification with pause/cancel actions
-- WorkManager resume after reboot, Wi‑Fi-only option in settings
+- Saved download history and a Wi‑Fi-only option in settings
 - JNI bridge to `libjyroxa_ffi.so` built via `cargo-ndk`
 
 ## Screenshots
 
 Main window:
 
-<p><img src="docs/screenshots/main-dark.png" width="49%" alt="Jyroxa main window, dark theme" /> <img src="docs/screenshots/main-light.png" width="49%" alt="Jyroxa main window, light theme" /></p>
+<p><img src="docs/screenshots/main-dark.png" width="49%" alt="Fetchlumo main window, dark theme" /> <img src="docs/screenshots/main-light.png" width="49%" alt="Fetchlumo main window, light theme" /></p>
 
 Add download, with the advanced connection and checksum options:
 
@@ -74,23 +76,26 @@ Add download, with the advanced connection and checksum options:
 
 Settings:
 
-<p><img src="docs/screenshots/settings-dark.png" width="49%" alt="Jyroxa settings panel, dark theme" /> <img src="docs/screenshots/settings-light.png" width="49%" alt="Jyroxa settings panel, light theme" /></p>
+<p><img src="docs/screenshots/settings-dark.png" width="49%" alt="Fetchlumo settings panel, dark theme" /> <img src="docs/screenshots/settings-light.png" width="49%" alt="Fetchlumo settings panel, light theme" /></p>
 
-Video download details:
+Video format selection:
 
-<p><img src="docs/screenshots/video-details-dark.png" width="98%" alt="Video download details and metadata" /></p>
+<p><img src="docs/screenshots/video-preview-dark.png" width="98%" alt="Video format and quality selection" /></p>
 
 ## Download
 
-Pre-built binaries from **GitHub Releases**:
+Download the published Windows and browser packages from [GitHub Releases](https://github.com/Darkhorse31/fetchlumo/releases/latest). The currently published packages carry the Jyroxa name. The [v0.1.15 release](https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.1.15) contains these files.
 
 | Artifact | Description |
 | -------- | ----------- |
-| `Jyroxa_0.1.6_x64-setup.exe` | Windows NSIS installer (includes `jyroxa-native-host.exe`) |
-| `Jyroxa-0.1.6-windows-x64-portable.zip` | Portable `Jyroxa.exe`, `WebView2Loader.dll`, and `jyroxa-native-host.exe` |
+| `Jyroxa_0.1.15_x64-setup.exe` | Windows NSIS installer (includes `jyroxa-native-host.exe`) |
+| `Jyroxa-0.1.15-windows-x64-portable.zip` | Portable `Jyroxa.exe`, `WebView2Loader.dll`, and `jyroxa-native-host.exe` |
 | `jyroxa-browser-extension.zip` | Unpacked WebExtension for Chrome, Edge, and Firefox (load unpacked, then copy the extension ID into Settings → Browser) |
-| `Jyroxa-0.1.6-android-universal.apk` | Signed Android universal APK (arm64-v8a, armeabi-v7a, x86_64) |
-| `SHA256SUMS.txt` | SHA-256 checksums for the files above |
+| `SHA256SUMS-0.1.15.txt` | SHA-256 checksums for the files above |
+
+For Android, see the [build instructions](android/README.md).
+
+Before trying the Fetchlumo v0.2 preview over a previous installation, read the [upgrade and recovery guide](docs/migration/UPGRADE.md).
 
 ## Build from source
 
@@ -111,7 +116,7 @@ cd apps/desktop && npm run build && cd src-tauri && cargo check
 Jyroxa/
 ├── crates/
 │   ├── jyroxa-core/     # download engine + LinkGrabber
-│   ├── jyroxa-cli/      # jyroxa CLI binary
+│   ├── jyroxa-cli/      # fetchlumo and legacy jyroxa CLI commands
 │   └── jyroxa-ffi/      # C ABI + JNI (Android)
 ├── apps/desktop/        # Tauri 2 + TypeScript UI
 ├── android/             # Gradle + Compose app
@@ -121,15 +126,17 @@ Jyroxa/
 
 ## CLI examples
 
+The new CLI command is `fetchlumo`. Existing `jyroxa` commands and flags are supported by the same implementation.
+
 ```bash
 # Download with auto-tuning (up to 16 connections)
-jyroxa get https://example.com/file.zip -c 16 -o ./downloads/
+fetchlumo get https://example.com/file.zip -c 16 -o ./downloads/
 
 # LinkGrabber (JSON output)
-jyroxa grab https://example.com/page -json
+fetchlumo grab https://example.com/page --json
 
 # Benchmark single vs multi-connection throughput
-jyroxa bench https://example.com/100mb.bin -c 16 --modes auto,1,16
+fetchlumo bench https://example.com/100mb.bin -c 16 --modes auto,1,16
 ```
 
 ## License

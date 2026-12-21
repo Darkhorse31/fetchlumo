@@ -20,6 +20,7 @@ $env:JYROXA_VERIFIED_SIDECARS_DIR = Join-Path $env:TEMP "jyroxa-verified-sidecar
 New-Item -ItemType Directory $env:JYROXA_VERIFIED_SIDECARS_DIR | Out-Null
 foreach ($binary in @(
     @('jyroxa-cli', 'jyroxa'),
+    @('jyroxa-cli', 'fetchlumo'),
     @('jyroxa-native-host', 'jyroxa-native-host'),
     @('jyroxa-native-host', 'jyroxa-browser-register')
 )) {
@@ -27,7 +28,7 @@ foreach ($binary in @(
     if ($LASTEXITCODE -ne 0) { throw 'Sidecar build failed' }
     Copy-Item (Join-Path $releaseRoot ($binary[1] + '.exe')) $env:JYROXA_VERIFIED_SIDECARS_DIR
 }
-foreach ($name in @('WebView2Loader.dll', 'yt-dlp.exe', 'ffmpeg.exe')) {
+foreach ($name in @('WebView2Loader.dll', 'yt-dlp.exe', 'ffmpeg.exe', 'node.exe', 'node-LICENSE.txt')) {
     Copy-Item "apps/desktop/src-tauri/$name" $env:JYROXA_VERIFIED_SIDECARS_DIR
 }
 & apps/desktop/prepare-bundle-resources.ps1
@@ -48,7 +49,8 @@ throughput. Its threshold and the separate capped-server requirement are unchang
 
 The session script copies the release harness, native host, CLI, WebView2 loader,
 yt-dlp and ffmpeg into a unique temporary directory. It checks a framed native
-host ping, HTTP pause/resume across a process restart, three distinct official
+host ping, HTTP pause/resume across a process restart, an inert browser capture
+reservation recovered and committed once, three distinct official
 torrents (file URL, HTTPS, tracker-free magnet), deduplication, torrent pause and
 sidecar termination/retry, plus YouTube and Dailymotion qualities and downloads.
 Torrent start deadlines remain ten seconds and completed payloads must match

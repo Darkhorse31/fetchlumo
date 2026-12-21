@@ -1,7 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import { createRequire } from "node:module";
+
+const require = createRequire(new URL("../../apps/desktop/package.json", import.meta.url));
+const { chromium } = require("playwright");
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const siteRoot = path.resolve(__dirname, "..");
@@ -18,7 +21,7 @@ const html = `<!DOCTYPE html>
 <body style="margin:0;width:1200px;height:630px;display:flex;align-items:center;gap:36px;padding:0 48px;box-sizing:border-box;background:#14100d;font-family:Segoe UI,system-ui,sans-serif;color:#f3eadf;">
   <div style="flex:0 0 380px;display:flex;flex-direction:column;align-items:flex-start;">
     <div style="width:96px;height:96px;margin-bottom:24px;">${logo.replace("<svg", '<svg style="width:100%;height:100%"')}</div>
-    <div style="font-size:52px;font-weight:650;letter-spacing:0.02em;margin-bottom:12px;">Jyroxa</div>
+    <div style="font-size:52px;font-weight:650;letter-spacing:0.02em;margin-bottom:12px;">Fetchlumo</div>
     <div style="font-size:24px;color:#b8a898;line-height:1.45;max-width:360px;">Open-source download manager for Windows and Android</div>
   </div>
   <div style="flex:1;display:flex;justify-content:center;align-items:center;">
@@ -27,7 +30,7 @@ const html = `<!DOCTYPE html>
 </body>
 </html>`;
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}) });
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 await page.setContent(html, { waitUntil: "networkidle" });
 await page.screenshot({ path: out });

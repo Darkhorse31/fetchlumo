@@ -1,13 +1,13 @@
-# Jyroxa build outputs
+# Fetchlumo build outputs
 
-Release artifacts are written under `dist/` (git-ignored). Typical names for **0.1.6**:
+Release artifacts are written under `dist/` (git-ignored). Typical names for **0.2.0-rc.1**:
 
 | Platform | Artifact |
 | -------- | -------- |
-| Windows NSIS | `dist/Jyroxa_0.1.6_x64-setup.exe` |
-| Windows portable | `dist/Jyroxa-0.1.6-windows-x64-portable.zip` |
-| Browser extension | `dist/jyroxa-browser-extension.zip` |
-| Android universal APK | `dist/Jyroxa-0.1.6-android-universal.apk` |
+| Windows NSIS | `dist/Fetchlumo_0.2.0-rc.1_x64-setup.exe` |
+| Windows portable | `dist/Fetchlumo-0.2.0-rc.1-windows-x64-portable.zip` |
+| Browser extension | `dist/fetchlumo-browser-extension.zip` |
+| Android universal APK | `dist/Fetchlumo-0.2.0-rc.1-universal.apk` |
 
 Gradle copies the signed release APK via `./gradlew :app:exportReleaseApk`; release staging adds `-android-` to match the published artifact name.
 
@@ -15,7 +15,7 @@ Gradle copies the signed release APK via `./gradlew :app:exportReleaseApk`; rele
 
 | Artifact | Path |
 | -------- | ---- |
-| Copied distribution name | `dist/Jyroxa-<version>-universal.apk` |
+| Copied distribution name | `dist/Fetchlumo-<version>-universal.apk` |
 | Gradle output | `android/app/build/outputs/apk/release/app-release.apk` |
 
 JNI libraries (`libjyroxa_ffi.so`) are built into `android/app/src/main/jniLibs/` by `:app:buildCargoNdk` (git-ignored per `android/.gitignore`).
@@ -27,7 +27,7 @@ JNI libraries (`libjyroxa_ffi.so`) are built into `android/app/src/main/jniLibs/
 | Release executable | `target/release/jyroxa-desktop.exe` |
 | WebView2 loader (required beside exe on GNU) | `target/release/WebView2Loader.dll` |
 | Redistributable copy (tracked) | `apps/desktop/src-tauri/WebView2Loader.dll` |
-| NSIS installer | `target/release/bundle/nsis/Jyroxa_0.1.6_x64-setup.exe` |
+| NSIS installer | `target/release/bundle/nsis/Fetchlumo_0.2.0-rc.1_x64-setup.exe` |
 | Native messaging host | `target/release/jyroxa-native-host.exe` (bundled beside desktop via `tauri.conf.json` resources) |
 | Browser host registration CLI | `target/release/jyroxa-browser-register.exe` (NSIS post-install + verify) |
 

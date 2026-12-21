@@ -6,12 +6,12 @@ export function registerContextMenus() {
   api.contextMenus.removeAll(() => {
     api.contextMenus.create({
       id: "jyroxa-download-link",
-      title: "Download with Jyroxa",
+      title: "Download with Fetchlumo",
       contexts: ["link", "video", "audio"],
     });
     api.contextMenus.create({
       id: "jyroxa-grab-page",
-      title: "Download all links with Jyroxa",
+      title: "Download all links with Fetchlumo",
       contexts: ["page", "frame", "selection"],
     });
   });

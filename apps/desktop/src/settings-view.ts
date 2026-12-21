@@ -389,7 +389,7 @@ export class SettingsView {
         <div class="settings-section ${this.activeTab === "browser" ? "" : "hidden"}" id="sec-browser">
           <div class="settings-card">
             <h4 class="settings-group-title">Browser integration</h4>
-            <p class="setting-desc">Catch downloads from Chrome, Edge, and Firefox via the Jyroxa extension.</p>
+            <p class="setting-desc">Catch downloads from Chrome, Edge, and Firefox via the Fetchlumo extension.</p>
 
             <div class="setting-item">
               <div class="setting-info">
