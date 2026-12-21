@@ -68,7 +68,7 @@ Legal torrent: `https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/debian-
 
 Main window:
 
-<p><img src="docs/screenshots/main-dark.png" width="49%" alt="Jyroxa main window, dark theme" /> <img src="docs/screenshots/main-light.png" width="49%" alt="Jyroxa main window, light theme" /></p>
+<p><img src="docs/screenshots/main-dark.png" width="49%" alt="Fetchlumo main window, dark theme" /> <img src="docs/screenshots/main-light.png" width="49%" alt="Fetchlumo main window, light theme" /></p>
 
 Add download, with the advanced connection and checksum options:
 
@@ -76,11 +76,11 @@ Add download, with the advanced connection and checksum options:
 
 Settings:
 
-<p><img src="docs/screenshots/settings-dark.png" width="49%" alt="Jyroxa settings panel, dark theme" /> <img src="docs/screenshots/settings-light.png" width="49%" alt="Jyroxa settings panel, light theme" /></p>
+<p><img src="docs/screenshots/settings-dark.png" width="49%" alt="Fetchlumo settings panel, dark theme" /> <img src="docs/screenshots/settings-light.png" width="49%" alt="Fetchlumo settings panel, light theme" /></p>
 
-Video download details:
+Video format selection:
 
-<p><img src="docs/screenshots/video-details-dark.png" width="98%" alt="Video download details and metadata" /></p>
+<p><img src="docs/screenshots/video-preview-dark.png" width="98%" alt="Video format and quality selection" /></p>
 
 ## Download
 
@@ -90,10 +90,12 @@ Download the published Windows and browser packages from [GitHub Releases](https
 | -------- | ----------- |
 | `Jyroxa_0.1.15_x64-setup.exe` | Windows NSIS installer (includes `jyroxa-native-host.exe`) |
 | `Jyroxa-0.1.15-windows-x64-portable.zip` | Portable `Jyroxa.exe`, `WebView2Loader.dll`, and `jyroxa-native-host.exe` |
-| `fetchlumo-browser-extension.zip` | Unpacked WebExtension for Chrome, Edge, and Firefox (load unpacked, then copy the extension ID into Settings → Browser) |
+| `jyroxa-browser-extension.zip` | Unpacked WebExtension for Chrome, Edge, and Firefox (load unpacked, then copy the extension ID into Settings → Browser) |
 | `SHA256SUMS-0.1.15.txt` | SHA-256 checksums for the files above |
 
 For Android, see the [build instructions](android/README.md).
+
+Before trying the Fetchlumo v0.2 preview over a previous installation, read the [upgrade and recovery guide](docs/migration/UPGRADE.md).
 
 ## Build from source
 
