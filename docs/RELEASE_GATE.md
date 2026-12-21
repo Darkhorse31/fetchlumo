@@ -48,7 +48,8 @@ throughput. Its threshold and the separate capped-server requirement are unchang
 
 The session script copies the release harness, native host, CLI, WebView2 loader,
 yt-dlp and ffmpeg into a unique temporary directory. It checks a framed native
-host ping, HTTP pause/resume across a process restart, three distinct official
+host ping, HTTP pause/resume across a process restart, an inert browser capture
+reservation recovered and committed once, three distinct official
 torrents (file URL, HTTPS, tracker-free magnet), deduplication, torrent pause and
 sidecar termination/retry, plus YouTube and Dailymotion qualities and downloads.
 Torrent start deadlines remain ten seconds and completed payloads must match

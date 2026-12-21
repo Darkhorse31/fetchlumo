@@ -20,6 +20,18 @@ pub enum Error {
     #[error("JSON error: {0}")]
     Json(#[from] serde_json::Error),
 
+    #[error("download checkpoint could not be persisted; partial data was preserved: {0}")]
+    Checkpoint(#[source] Box<Error>),
+
+    #[error("saved download progress is invalid ({0}); existing file was preserved")]
+    InvalidState(&'static str),
+
+    #[error("cannot safely resume this download ({0}); existing data was preserved")]
+    UnsafeResume(&'static str),
+
+    #[error("unsafe download response ({0}); partial data was preserved")]
+    InvalidResponse(&'static str),
+
     #[error("no usable URL was provided")]
     NoUrl,
 
@@ -45,7 +57,7 @@ pub enum Error {
     #[error("link expired ({status}) and no refresher produced a fresh URL")]
     LinkExpired { status: u16 },
 
-    #[error("remote file changed since the saved state (validator mismatch)")]
+    #[error("download source changed or could not be verified; partial data was preserved")]
     ValidatorChanged,
 
     #[error("server ignored byte ranges; falling back to single-connection download")]

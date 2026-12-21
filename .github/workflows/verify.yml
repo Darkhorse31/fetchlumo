@@ -1,0 +1,75 @@
+name: Verify changes
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  javascript:
+    name: Desktop frontend and browser extension
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm --prefix extensions/browser test
+      - run: npm ci
+        working-directory: apps/desktop
+      - run: npm test
+        working-directory: apps/desktop
+      - run: npm run build
+        working-directory: apps/desktop
+
+  windows:
+    name: Windows engine and native messaging
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      RUSTUP_TOOLCHAIN: stable-x86_64-pc-windows-msvc
+      CARGO_BUILD_JOBS: '3'
+      CARGO_BUILD_RUSTC_WRAPPER: ''
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare the Windows Rust toolchain
+        run: rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal
+      - name: Checkpoint, resource identity and restart tests
+        run: >
+          cargo test --locked -p jyroxa-core --lib
+          --test state_validation --test resource_identity
+          --test checkpoint_durability --test process_restart
+          -- --test-threads=1
+      - name: Native bridge tests
+        run: cargo test --locked -p jyroxa-native-host -p jyroxa-ffi -- --test-threads=1
+      - name: Desktop queue and application tests
+        env:
+          TAURI_CONFIG: '{"bundle":{"resources":null}}'
+        run: cargo test --locked -p jyroxa-desktop --features release-gate --lib -- --test-threads=1
+
+  android:
+    name: Android JVM tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run Android logic tests with Java 17
+        run: JAVA_HOME="$JAVA_HOME_17_X64" bash gradlew --no-daemon :app:testDebugUnitTest -x :app:buildCargoNdk

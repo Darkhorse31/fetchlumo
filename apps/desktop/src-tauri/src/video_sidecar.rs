@@ -311,11 +311,11 @@ fn extraction_error(stderr: &[u8]) -> String {
         || lower.contains("cookie database")
         || lower.contains("could not copy")
     {
-        "Jyroxa could not read browser cookies. Close that browser and click Retry, or choose another signed-in browser. Chrome may protect cookies from other apps."
+        "Fetchlumo could not read browser cookies. Close that browser and click Retry, or choose another signed-in browser. Chrome may protect cookies from other apps."
     } else if lower.contains("addondisposecallback is not a function") {
-        "YouTube changed its player challenge and Jyroxa's yt-dlp sidecar is outdated. Update Jyroxa to the latest version, then click Retry."
+        "YouTube changed its player challenge and Fetchlumo's yt-dlp sidecar is outdated. Update Fetchlumo to the latest version, then click Retry."
     } else if lower.contains("javascript") || lower.contains("challenge") || lower.contains("ejs") {
-        "YouTube's player challenge could not be solved. Use a current yt-dlp with its EJS scripts and a supported Node or Deno runtime beside Jyroxa, then click Retry."
+        "YouTube's player challenge could not be solved. Use a current yt-dlp with its EJS scripts and a supported Node or Deno runtime beside Fetchlumo, then click Retry."
     } else if lower.contains("403") || lower.contains("429") {
         "YouTube refused this request. Wait a moment, choose your signed-in browser if needed, then click Retry."
     } else {
@@ -337,7 +337,7 @@ async fn probe_page_formats_with_headers(
     let ytdlp = yt_dlp_path();
     if !ytdlp.is_file() {
         return Err(
-            "yt-dlp.exe is missing. Repair Jyroxa's video sidecars, then click Retry.".into(),
+            "yt-dlp.exe is missing. Repair Fetchlumo's video sidecars, then click Retry.".into(),
         );
     }
     let mut cmd = tokio::process::Command::new(&ytdlp);
@@ -349,7 +349,7 @@ async fn probe_page_formats_with_headers(
     )
     .await
     .map_err(|_| "Video fetch timed out. Check your connection, then click Retry.".to_string())?
-    .map_err(|e| format!("Could not start yt-dlp: {e}. Repair Jyroxa, then click Retry."))?;
+    .map_err(|e| format!("Could not start yt-dlp: {e}. Repair Fetchlumo, then click Retry."))?;
     if !out.status.success() {
         return Err(extraction_error(&out.stderr));
     }
@@ -441,7 +441,7 @@ pub async fn download_via_ytdlp_with_headers(
     let ffmpeg = ffmpeg_path();
     if !ffmpeg.is_file() {
         return Err(
-            "ffmpeg.exe is missing. Repair Jyroxa's video sidecars, then click Retry.".into(),
+            "ffmpeg.exe is missing. Repair Fetchlumo's video sidecars, then click Retry.".into(),
         );
     }
     let mut args = vec![

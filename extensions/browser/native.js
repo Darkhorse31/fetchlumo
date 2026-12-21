@@ -13,6 +13,7 @@ const DEFAULT_SETTINGS = {
     iso: true,
   },
   silentAdd: false,
+  captureProtocol: 0,
   disabledHosts: [],
   videoGrabEnabled: true,
 };
@@ -35,6 +36,7 @@ function mapSettings(raw) {
       iso: ft.iso !== false,
     },
     silentAdd: Boolean(raw.silent_add ?? raw.silentAdd),
+    captureProtocol: raw.capture_protocol === 1 ? 1 : 0,
     disabledHosts: raw.disabled_hosts || raw.disabledHosts || [],
     videoGrabEnabled: raw.video_grab_enabled ?? raw.videoGrabEnabled ?? true,
   };
@@ -45,14 +47,14 @@ export function connectionFailureReason(errText) {
   const m = raw.toLowerCase();
   if (!m) {
     return {
-      short: "Jyroxa not reachable",
+      short: "Fetchlumo not reachable",
       detail: "No response from the native messaging host.",
     };
   }
   if (m.includes("pipe not available")) {
     return {
-      short: "Jyroxa not running",
-      detail: "The native host started, but Jyroxa is not responding. Start Jyroxa, then click Refresh connection.",
+      short: "Fetchlumo not running",
+      detail: "The native host started, but Fetchlumo is not responding. Start Fetchlumo, then click Refresh connection.",
     };
   }
   if (
@@ -61,13 +63,13 @@ export function connectionFailureReason(errText) {
   ) {
     return {
       short: "Host failed to start",
-      detail: "The browser could not start or communicate with Jyroxa's native host. Repair Jyroxa's installation, then click Refresh connection. " + raw,
+      detail: "The browser could not start or communicate with Fetchlumo's native host. Repair Fetchlumo's installation, then click Refresh connection. " + raw,
     };
   }
   if (m.includes("error when communicating") || m.includes("native host has exited")) {
     return {
       short: "Host connection failed",
-      detail: "Jyroxa's native host exited or sent an invalid response. Repair Jyroxa's installation, then click Refresh connection. " + raw,
+      detail: "Fetchlumo's native host exited or sent an invalid response. Repair Fetchlumo's installation, then click Refresh connection. " + raw,
     };
   }
   if (
@@ -78,26 +80,26 @@ export function connectionFailureReason(errText) {
     return {
       short: "Host unavailable",
       detail:
-        "The browser could not load com.jyroxa.browser. Its registration, manifest, or host file may be missing or invalid. In Jyroxa Settings > Browser, click Install / update host, then Refresh connection. Repair the installation if it still fails.",
+        "The browser could not load com.jyroxa.browser. Its registration, manifest, or host file may be missing or invalid. In Fetchlumo Settings > Browser, click Install / update host, then Refresh connection. Repair the installation if it still fails.",
     };
   }
   if (m.includes("forbidden") || m.includes("access to the specified native messaging host")) {
     return {
       short: "Extension not allowed",
       detail:
-        "The native host rejected this extension ID. Load the official Jyroxa extension or add your ID in Jyroxa settings.",
+        "The native host rejected this extension ID. Load the official Fetchlumo extension or add your ID in Fetchlumo settings.",
     };
   }
   if (m.includes("native host not installed") || m.includes("integration token missing")) {
     return {
       short: "Host not configured",
-      detail: "The host started, but Jyroxa's pairing token is missing. Repair browser integration in Jyroxa Settings > Browser, then click Refresh connection.",
+      detail: "The host started, but Fetchlumo's pairing token is missing. Repair browser integration in Fetchlumo Settings > Browser, then click Refresh connection.",
     };
   }
   if (m.includes("timeout")) {
     return {
       short: "No response",
-      detail: "The native host did not answer in time. Jyroxa may not be running.",
+      detail: "The native host did not answer in time. Fetchlumo may not be running.",
     };
   }
   if (
@@ -106,26 +108,26 @@ export function connectionFailureReason(errText) {
     m.includes("unavailable")
   ) {
     return {
-      short: "Jyroxa not running",
+      short: "Fetchlumo not running",
       detail:
-        "The native host is registered but Jyroxa is not responding. Start Jyroxa, then click Refresh connection.",
+        "The native host is registered but Fetchlumo is not responding. Start Fetchlumo, then click Refresh connection.",
     };
   }
   if (m === "disconnected" || m.includes("disconnected from port")) {
     return {
       short: "Connection lost",
       detail:
-        "The native host closed the connection. Restart Jyroxa and fully quit Chrome if you just updated.",
+        "The native host closed the connection. Restart Fetchlumo and fully quit Chrome if you just updated.",
     };
   }
   if (m.includes("chrome") || m.includes("reload")) {
     return {
-      short: "Jyroxa not reachable",
+      short: "Fetchlumo not reachable",
       detail: m,
     };
   }
   return {
-    short: "Jyroxa not reachable",
+    short: "Fetchlumo not reachable",
     detail: errText,
   };
 }
@@ -167,8 +169,9 @@ export async function refreshSettingsFromApp() {
   }
   const res = await sendNative({ type: "get_settings" });
   if (res?.ok && res.settings) {
-    cachedSettings = mapSettings(res.settings);
-    await api.storage.local.set({ jyroxaSettings: res.settings });
+    const settings = { ...res.settings, capture_protocol: res.capture_protocol };
+    cachedSettings = mapSettings(settings);
+    await api.storage.local.set({ jyroxaSettings: settings });
     lastSettingsFetch = Date.now();
   }
   if (local.jyroxaEnabled === false) {

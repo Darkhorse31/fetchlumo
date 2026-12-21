@@ -1,8 +1,10 @@
-# Jyroxa
+# Fetchlumo (formerly Jyroxa)
 
-<img src="assets/brand/png/jyroxa-icon-light-256.png" width="96" height="96" alt="Jyroxa" />
+<img src="assets/brand/png/jyroxa-icon-light-256.png" width="96" height="96" alt="Fetchlumo" />
 
-Jyroxa: a fast, open-source download manager for Windows and Android. Rust engine with adaptive multi-connection downloads, instant pause/resume, smart filename detection, a JDownloader-style LinkGrabber, tray and background downloads, and a modern UI.
+Fetchlumo: a fast, open-source download manager for Windows and Android. Rust engine with adaptive multi-connection downloads, instant pause/resume, smart filename detection, a JDownloader-style LinkGrabber, tray and background downloads, and a modern UI.
+
+[Project website](https://darkhorse31.github.io/fetchlumo/) · [GitHub Releases](https://github.com/Darkhorse31/fetchlumo/releases)
 
 ## Speed
 
@@ -59,7 +61,7 @@ Legal torrent: `https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/debian-
 
 - Material 3 UI with dynamic color
 - Foreground service notification with pause/cancel actions
-- WorkManager resume after reboot, Wi‑Fi-only option in settings
+- Saved download history and a Wi‑Fi-only option in settings
 - JNI bridge to `libjyroxa_ffi.so` built via `cargo-ndk`
 
 ## Screenshots
@@ -82,15 +84,16 @@ Video download details:
 
 ## Download
 
-Pre-built binaries from **GitHub Releases**:
+Download the published Windows and browser packages from [GitHub Releases](https://github.com/Darkhorse31/fetchlumo/releases/latest). The currently published packages carry the Jyroxa name. The [v0.1.15 release](https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.1.15) contains these files.
 
 | Artifact | Description |
 | -------- | ----------- |
-| `Jyroxa_0.1.6_x64-setup.exe` | Windows NSIS installer (includes `jyroxa-native-host.exe`) |
-| `Jyroxa-0.1.6-windows-x64-portable.zip` | Portable `Jyroxa.exe`, `WebView2Loader.dll`, and `jyroxa-native-host.exe` |
+| `Jyroxa_0.1.15_x64-setup.exe` | Windows NSIS installer (includes `jyroxa-native-host.exe`) |
+| `Jyroxa-0.1.15-windows-x64-portable.zip` | Portable `Jyroxa.exe`, `WebView2Loader.dll`, and `jyroxa-native-host.exe` |
 | `jyroxa-browser-extension.zip` | Unpacked WebExtension for Chrome, Edge, and Firefox (load unpacked, then copy the extension ID into Settings → Browser) |
-| `Jyroxa-0.1.6-android-universal.apk` | Signed Android universal APK (arm64-v8a, armeabi-v7a, x86_64) |
-| `SHA256SUMS.txt` | SHA-256 checksums for the files above |
+| `SHA256SUMS-0.1.15.txt` | SHA-256 checksums for the files above |
+
+For Android, see the [build instructions](android/README.md).
 
 ## Build from source
 

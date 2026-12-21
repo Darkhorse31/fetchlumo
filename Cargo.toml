@@ -19,7 +19,7 @@ version = "0.1.15"
 edition = "2021"
 license = "MIT"
 authors = ["Prateek Kumar"]
-repository = "https://github.com/jyroxa/jyroxa"
+repository = "https://github.com/Darkhorse31/fetchlumo"
 rust-version = "1.75"
 
 [workspace.dependencies]

@@ -5,6 +5,7 @@ mod launch_args;
 mod launch_dedupe;
 mod platform;
 mod process_spawn;
+mod queue_store;
 #[cfg(feature = "release-gate")]
 pub mod release_gate;
 mod shell_paths;
@@ -236,7 +237,9 @@ pub fn run() {
             Some(g) => g,
             None => {
                 platform::send_to_first_instance(maybe_url.as_deref());
-                platform::focus_existing_window("Jyroxa");
+                if !platform::focus_existing_window("Fetchlumo") {
+                    platform::focus_existing_window("Jyroxa");
+                }
                 return;
             }
         };
@@ -286,12 +289,12 @@ pub fn run() {
             tauri::async_runtime::spawn(run_tray_updater(handle.clone()));
 
             let product = app.package_info().name.clone();
-            let show_i = MenuItem::with_id(app, "show", "Open Jyroxa", true, None::<&str>)?;
+            let show_i = MenuItem::with_id(app, "show", "Open Fetchlumo", true, None::<&str>)?;
             let pause_i = MenuItem::with_id(app, "pause_all", "Pause all", true, None::<&str>)?;
             let resume_i = MenuItem::with_id(app, "resume_all", "Resume all", true, None::<&str>)?;
             let settings_i = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
             let separator = PredefinedMenuItem::separator(app)?;
-            let quit_i = MenuItem::with_id(app, "quit", "Exit Jyroxa", true, None::<&str>)?;
+            let quit_i = MenuItem::with_id(app, "quit", "Exit Fetchlumo", true, None::<&str>)?;
             let menu = Menu::with_items(
                 app,
                 &[

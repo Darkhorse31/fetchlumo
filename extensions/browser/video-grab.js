@@ -158,7 +158,7 @@
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "jx-vgrab-btn";
-    btn.title = "Download with Jyroxa";
+    btn.title = "Download with Fetchlumo";
     btn.textContent = "↓";
     btn.style.background = TEAL;
     btn.setAttribute("aria-haspopup", "true");

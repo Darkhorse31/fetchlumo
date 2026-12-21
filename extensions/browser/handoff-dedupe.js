@@ -1,4 +1,4 @@
-/** Dedupe Chrome download handoffs (onCreated vs onDeterminingFilename). */
+/** File extensions used by the download capture policy. */
 
 export function extOf(nameOrUrl) {
   let base = (nameOrUrl || "").split(/[?#]/)[0];
@@ -18,21 +18,4 @@ export function extOf(nameOrUrl) {
 
 export function urlHasKnownExtension(url) {
   return extOf(url) !== "";
-}
-
-export function createHandoffTracker() {
-  const claimed = new Set();
-  return {
-    tryClaim(downloadId) {
-      if (claimed.has(downloadId)) return false;
-      claimed.add(downloadId);
-      return true;
-    },
-    isClaimed(downloadId) {
-      return claimed.has(downloadId);
-    },
-    release(downloadId) {
-      claimed.delete(downloadId);
-    },
-  };
 }

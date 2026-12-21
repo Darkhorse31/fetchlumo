@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Jyroxa — open-source download manager for Windows and Android</title>
-  <meta name="description" content="Jyroxa is a fast, open-source download manager with multi-connection HTTP, BitTorrent, browser integration, and a polished desktop UI.">
+  <title>Fetchlumo — open-source download manager for Windows and Android</title>
+  <meta name="description" content="Fetchlumo is a fast, open-source download manager with multi-connection HTTP, BitTorrent, browser integration, and a polished desktop UI.">
   <meta name="author" content="Prateek Kumar">
-  <link rel="canonical" href="https://darkhorse31.github.io/Jyroxa/">
+  <link rel="canonical" href="https://darkhorse31.github.io/fetchlumo/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Jyroxa — download manager">
+  <meta property="og:title" content="Fetchlumo — download manager">
   <meta property="og:description" content="Rust engine, adaptive multi-connection downloads, torrents, browser extension, Windows and Android.">
-  <meta property="og:url" content="https://darkhorse31.github.io/Jyroxa/">
-  <meta property="og:image" content="https://darkhorse31.github.io/Jyroxa/assets/og-image.png">
+  <meta property="og:url" content="https://darkhorse31.github.io/fetchlumo/">
+  <meta property="og:image" content="https://darkhorse31.github.io/fetchlumo/assets/og-image.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
   <script>
@@ -34,7 +34,7 @@
     <div class="header-inner">
       <a class="brand" href="index.html">
         <img src="assets/logo.svg" width="36" height="36" alt="">
-        <span>Jyroxa</span>
+        <span>Fetchlumo</span>
       </a>
       <nav class="site-nav" id="site-nav" data-site-nav aria-label="Primary">
         <ul>
@@ -56,14 +56,14 @@
   <main id="main">
     <section class="hero">
       <div>
-        <h1>Downloads that stay under your control</h1>
+        <h1>Fetchlumo — downloads that stay under your control</h1>
         <p class="lead">
-          Jyroxa is an open-source download manager for Windows and Android. The Rust engine runs adaptive HTTP segments, BitTorrent and magnets, LinkGrabber extraction, tray and single-instance behavior, plus optional Telegram and browser handoff when you enable them.
+          Fetchlumo (formerly Jyroxa) is an open-source download manager for Windows and Android. The Rust engine runs adaptive HTTP segments, BitTorrent and magnets, LinkGrabber extraction, tray and single-instance behavior, plus optional Telegram and browser handoff when you enable them.
         </p>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="https://github.com/Darkhorse31/Jyroxa/releases/latest">Download for Windows</a>
-          <a class="btn btn-ghost" href="https://github.com/Darkhorse31/Jyroxa/releases/latest">Android APK</a>
-          <a class="btn btn-ghost" href="https://github.com/Darkhorse31/Jyroxa">View on GitHub</a>
+          <a class="btn btn-primary" href="https://github.com/Darkhorse31/fetchlumo/releases/latest">Download for Windows</a>
+          <a class="btn btn-ghost" href="install.html#android">Build for Android</a>
+          <a class="btn btn-ghost" href="https://github.com/Darkhorse31/fetchlumo">View on GitHub</a>
         </div>
         <p class="stat-line">BitTorrent (Debian 13.7.0 netinst ISO, same host): Jyroxa median ~50&nbsp;MiB/s vs tuned aria2c ~15&nbsp;MiB/s — see <a href="features.html#torrent">method</a>.</p>
       </div>
@@ -76,7 +76,7 @@
     <section class="section" id="media-platforms" aria-labelledby="media-platforms-title">
       <p class="performance-kicker">Video and audio downloads</p>
       <h2 id="media-platforms-title">Download media from popular sites</h2>
-      <p class="prose-muted">Paste a supported media page URL into Jyroxa, or use the browser extension’s video button to send it to the desktop app. Choose an available quality before downloading.</p>
+      <p class="prose-muted">Paste a supported media page URL into Fetchlumo, or use the browser extension’s video button to send it to the desktop app. Choose an available quality before downloading.</p>
       <div class="grid-2">
         <article class="card">
           <h3>Examples</h3>
@@ -84,7 +84,7 @@
         </article>
         <article class="card">
           <h3>Direct media and streams</h3>
-          <p>Jyroxa can also download direct media links such as MP4 and WebM, plus HLS and DASH streams when the page or URL exposes a supported source.</p>
+          <p>Fetchlumo can also download direct media links such as MP4 and WebM, plus HLS and DASH streams when the page or URL exposes a supported source.</p>
         </article>
       </div>
       <p class="stat-line">These are examples from the bundled yt-dlp extractors, not a guarantee that every video is available. Login, region restrictions, and website changes can affect a download. See the <a href="https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md">full yt-dlp supported-sites list</a>.</p>
@@ -93,7 +93,7 @@
     <section class="section performance-section" id="performance" aria-labelledby="performance-title">
       <p class="performance-kicker">Measured comparisons · named versions · same Windows PC</p>
       <h2 id="performance-title">Built for speed. Checked against IDM and aria2c.</h2>
-      <p class="prose-muted">In the published test runs below, Jyroxa delivered higher median throughput than the listed IDM and aria2c references. These are specific historical measurements, not a claim that Jyroxa beats every download manager or torrent client on every network.</p>
+      <p class="prose-muted">In the published test runs below, Jyroxa delivered higher median throughput than the listed IDM and aria2c references. These are specific historical measurements, not a claim that Fetchlumo beats every download manager or torrent client on every network.</p>
 
       <div class="table-scroll" role="region" aria-label="Jyroxa speed benchmark results" tabindex="0">
         <table class="spec-table performance-table">
@@ -111,7 +111,7 @@
       <div class="grid-2 performance-details">
         <article class="card">
           <h3>How HTTP acceleration works</h3>
-          <p>Jyroxa uses HTTP range requests and adaptive parallel connections. It keeps a wider connection count only when total throughput improves, and lets idle workers take over remaining segments.</p>
+          <p>Fetchlumo uses HTTP range requests and adaptive parallel connections. It keeps a wider connection count only when total throughput improves, and lets idle workers take over remaining segments.</p>
           <p class="prose-muted">There is no third-party speed-up API or proxy. The server must support range requests, and the result depends on the route and server load.</p>
         </article>
         <article class="card">
@@ -121,7 +121,7 @@
         </article>
       </div>
 
-      <p class="stat-line">The HTTP comparison is historical v0.1.3 data; the torrent comparison is v0.1.8 data. Both are published with their methodology in the <a href="https://github.com/Darkhorse31/Jyroxa#speed">README benchmark section</a> and <a href="https://github.com/Darkhorse31/Jyroxa/blob/main/docs/BENCHMARK.md">HTTP benchmark notes</a>.</p>
+      <p class="stat-line">The HTTP comparison is historical v0.1.3 data; the torrent comparison is v0.1.8 data. Both are published with their methodology in the <a href="https://github.com/Darkhorse31/fetchlumo#speed">README benchmark section</a> and <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/docs/BENCHMARK.md">HTTP benchmark notes</a>.</p>
     </section>
 
     <section class="section" id="highlights">
@@ -137,11 +137,11 @@
         <dt>Desktop</dt>
         <dd>LinkGrabber, scheduler windows, category filters including Video, clipboard monitoring, Settings tabs for paths, speed, and theme.</dd>
         <dt>Android</dt>
-        <dd>Material 3 shell, foreground service, WorkManager resume after reboot, Wi‑Fi-only toggle.</dd>
+        <dd>Material 3 interface, foreground download service, saved history and a Wi‑Fi-only option.</dd>
         <dt>CLI</dt>
         <dd><code>jyroxa-cli</code> for headless adds and engine control—same core crate as the GUI.</dd>
       </dl>
-      <p style="margin-top:1.25rem"><a href="features.html">Full feature list</a> · <a href="install.html">Install steps</a> · <a href="https://github.com/Darkhorse31/Jyroxa/releases">Release notes</a></p>
+      <p style="margin-top:1.25rem"><a href="features.html">Full feature list</a> · <a href="install.html">Install steps</a> · <a href="https://github.com/Darkhorse31/fetchlumo/releases">Release notes</a></p>
     </section>
 
     <section class="section sponsor-box" id="sponsor">
@@ -154,13 +154,13 @@
 
   <footer class="site-footer">
     <nav class="footer-links" aria-label="Project">
-      <a href="https://github.com/Darkhorse31/Jyroxa/releases">Releases</a>
-      <a href="https://github.com/Darkhorse31/Jyroxa/blob/main/CONTRIBUTING.md">Contributing</a>
-      <a href="https://github.com/Darkhorse31/Jyroxa/issues">Issues</a>
-      <a href="https://github.com/Darkhorse31/Jyroxa/blob/main/LICENSE">License</a>
+      <a href="https://github.com/Darkhorse31/fetchlumo/releases">Releases</a>
+      <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/CONTRIBUTING.md">Contributing</a>
+      <a href="https://github.com/Darkhorse31/fetchlumo/issues">Issues</a>
+      <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/LICENSE">License</a>
     </nav>
     <p>© 2026 Prateek Kumar · MIT License</p>
-    <p><a href="https://github.com/Darkhorse31/Jyroxa">github.com/Darkhorse31/Jyroxa</a></p>
+    <p><a href="https://github.com/Darkhorse31/fetchlumo">github.com/Darkhorse31/fetchlumo</a></p>
   </footer>
   <script src="js/main.js" defer></script>
 </body>

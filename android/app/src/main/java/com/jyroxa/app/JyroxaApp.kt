@@ -69,14 +69,15 @@ class JyroxaApp : Application() {
             }
         }
 
+        // The directory name is a storage identity shared with older installations.
         val baseDownloadDir = try {
             val publicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-            val appSub = File(publicDir, getString(R.string.app_name))
+            val appSub = File(publicDir, DOWNLOAD_DIRECTORY_NAME)
             if (!appSub.exists()) appSub.mkdirs()
             appSub.absolutePath
         } catch (_: Exception) {
-            getExternalFilesDir(null)?.resolve(getString(R.string.app_name))?.absolutePath
-                ?: "/storage/emulated/0/Download/${getString(R.string.app_name)}"
+            getExternalFilesDir(null)?.resolve(DOWNLOAD_DIRECTORY_NAME)?.absolutePath
+                ?: "/storage/emulated/0/Download/$DOWNLOAD_DIRECTORY_NAME"
         }
 
         _settings.value = (loaded ?: AppSettings()).copy(
@@ -97,6 +98,7 @@ class JyroxaApp : Application() {
     }
 
     companion object {
+        private const val DOWNLOAD_DIRECTORY_NAME = "Jyroxa"
         lateinit var instance: JyroxaApp
             private set
     }

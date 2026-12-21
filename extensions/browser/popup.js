@@ -12,6 +12,7 @@ const toggle = document.getElementById("toggle-enabled");
 const toggleSilent = document.getElementById("toggle-silent");
 const toggleVideoGrab = document.getElementById("toggle-video-grab");
 const refreshBtn = document.getElementById("btn-refresh");
+const captureRecovery = document.getElementById("capture-recovery");
 const extIdEl = document.getElementById("ext-id");
 
 if (extIdEl) {
@@ -43,15 +44,15 @@ async function refreshStatus() {
   const res = await pingWithRetry();
   const ok = Boolean(res?.ok && res.connected);
   if (ok) {
-    statusEl.textContent = "Connected to Jyroxa";
+    statusEl.textContent = "Connected to Fetchlumo";
     statusEl.className = "muted connected";
     if (statusDetailEl) statusDetailEl.textContent = "";
   } else {
     const reason = pingFailureFromResponse(res);
-    statusEl.textContent = reason?.short ?? "Jyroxa not reachable";
+    statusEl.textContent = reason?.short ?? "Fetchlumo not reachable";
     statusEl.className = "muted disconnected";
     if (statusDetailEl) {
-      statusDetailEl.textContent = reason?.detail || "Jyroxa did not answer. Click Refresh connection to retry.";
+      statusDetailEl.textContent = reason?.detail || "Fetchlumo did not answer. Click Refresh connection to retry.";
       statusDetailEl.className = "muted disconnected";
     }
   }
@@ -94,7 +95,7 @@ toggleSilent?.addEventListener("change", async () => {
   if (!res?.ok) {
     toggleSilent.checked = !silent_add;
     if (statusDetailEl) {
-      statusDetailEl.textContent = res?.error || "Could not update Jyroxa setting.";
+      statusDetailEl.textContent = res?.error || "Could not update Fetchlumo setting.";
       statusDetailEl.className = "muted disconnected";
     }
     return;
@@ -104,8 +105,30 @@ toggleSilent?.addEventListener("change", async () => {
   await api.storage.local.set({ jyroxaSettings: merged });
 });
 
+async function refreshCapture(retry = false) {
+  try {
+    const response = await api.runtime.sendMessage({ type: "capture-recovery", retry });
+    if (!Array.isArray(response?.pending)) throw new Error("Missing recovery status");
+    const { pending } = response;
+    const messages = [];
+    if (pending.includes("cancelled")) {
+      messages.push("A handoff is waiting for Fetchlumo. Start Fetchlumo and refresh the connection. Starting the download again could create a duplicate.");
+    }
+    if (pending.includes("cancelling")) {
+      messages.push("Browser cancellation could not be confirmed. Check the browser downloads and the Fetchlumo queue before restarting the download.");
+    }
+    captureRecovery.textContent = messages.join(" ");
+    captureRecovery.hidden = messages.length === 0;
+  } catch {
+    captureRecovery.textContent = "Handoff recovery status is unavailable. Refresh the connection to check again.";
+    captureRecovery.hidden = false;
+  }
+}
+
 refreshBtn.addEventListener("click", () => {
   void refreshStatus();
+  void refreshCapture(true);
 });
 
 void refreshStatus();
+void refreshCapture();

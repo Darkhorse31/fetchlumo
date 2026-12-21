@@ -2,7 +2,8 @@
 
 use crate::handoff::{PipeEnvelope, PipeMessage};
 use serde_json::Value;
-use std::io::{Read, Write};
+#[cfg(windows)]
+use std::io::{BufRead, BufReader, Read, Write};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -34,13 +35,17 @@ pub fn forward_to_desktop(token: &str, message: PipeMessage) -> Result<Value, Pi
         file.write_all(b"\n")?;
         file.flush()?;
 
-        let mut resp = String::new();
-        file.read_to_string(&mut resp)?;
-        let line = resp.lines().next().unwrap_or("").trim();
-        if line.is_empty() {
-            return Ok(serde_json::json!({ "ok": true }));
+        let mut response = Vec::new();
+        BufReader::new(file.take(u64::from(crate::framing::MAX_NATIVE_MESSAGE_BYTES) + 1))
+            .read_until(b'\n', &mut response)?;
+        if response.last() != Some(&b'\n') {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::UnexpectedEof,
+                "desktop response missing or incomplete",
+            )
+            .into());
         }
-        Ok(serde_json::from_str(line)?)
+        Ok(serde_json::from_slice(&response)?)
     }
 
     #[cfg(not(windows))]

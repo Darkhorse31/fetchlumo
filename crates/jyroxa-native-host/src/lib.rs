@@ -5,6 +5,9 @@ pub mod framing;
 pub mod handoff;
 pub mod integration;
 pub mod pipe_client;
+#[cfg(windows)]
+pub mod pipe_security;
+mod token;
 pub mod torrent_associations;
 
 pub const NATIVE_HOST_NAME: &str = "com.jyroxa.browser";

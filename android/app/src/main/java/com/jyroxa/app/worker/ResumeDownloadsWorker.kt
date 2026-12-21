@@ -5,7 +5,7 @@ import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.jyroxa.app.JyroxaApp
-import com.jyroxa.app.data.model.DownloadState
+import com.jyroxa.app.data.repository.interruptedDownloadIds
 import com.jyroxa.app.service.DownloadService
 
 /**
@@ -33,21 +33,19 @@ class ResumeDownloadsWorker(
             return Result.retry()
         }
 
-        // Find downloads that were running or starting when the process stopped
-        val interrupted = repo.downloads.value.filter {
-            it.state == DownloadState.RUNNING || it.state == DownloadState.STARTING
-        }
+        if (interruptedDownloadIds(repo.downloads.value).isEmpty()) return Result.success()
 
-        if (interrupted.isNotEmpty()) {
-            Log.i(TAG, "Resuming ${interrupted.size} interrupted downloads")
+        try {
             DownloadService.start(applicationContext)
-            interrupted.forEach { item ->
-                repo.resumeDownload(item.id)
-            }
-        } else {
-            Log.i(TAG, "No interrupted downloads found to resume")
+        } catch (e: IllegalStateException) {
+            Log.i(TAG, "Background service start unavailable. Downloads can be resumed in the app.", e)
+            return Result.success()
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Download service could not start. Records remain paused.", e)
+            return Result.success()
         }
 
+        repo.resumeInterruptedDownloads()
         return Result.success()
     }
 }

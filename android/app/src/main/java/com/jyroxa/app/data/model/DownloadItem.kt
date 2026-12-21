@@ -21,7 +21,8 @@ data class DownloadItem(
     val speedHistory: List<SpeedSample> = emptyList(),
     val errorMessage: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
-    val completedAt: Long? = null
+    val completedAt: Long? = null,
+    val interrupted: Boolean = false
 ) {
     val formattedSpeed: String
         get() = formatBytesSpeed(speedBps)

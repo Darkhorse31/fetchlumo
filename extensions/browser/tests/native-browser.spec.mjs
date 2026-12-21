@@ -14,7 +14,8 @@ const hostName = `com.jyroxa.test.p${process.pid}`;
 const keys = ["Google\\Chrome", "Chromium"].map(vendor => `HKCU\\Software\\${vendor}\\NativeMessagingHosts\\${hostName}`);
 const manifestPath = path.join(stage, "host.json");
 const data = path.join(stage, "data"); fs.mkdirSync(data);
-fs.writeFileSync(path.join(data, "browser-integration.token"), "isolated-browser-test");
+const testToken = "v2." + "a".repeat(64);
+fs.writeFileSync(path.join(data, "browser-integration.token"), testToken);
 const pipe = String.raw`\\.\pipe\jyroxa-test-browser-${process.pid}`;
 const env = { ...process.env, JYROXA_DATA_DIR: data, JYROXA_HANDOFF_PIPE: pipe, JYROXA_NATIVE_HOST_NO_LAUNCH: "1" };
 const extension = path.join(stage, "extension"); fs.mkdirSync(extension);
@@ -31,7 +32,7 @@ const server = net.createServer(socket => {
     buffer += chunk;
     if (!buffer.includes("\n")) return;
     const message = JSON.parse(buffer.trim());
-    assert.equal(message.token, "isolated-browser-test"); assert.equal(message.type, "ping");
+    assert.equal(message.token, testToken); assert.equal(message.type, "ping");
     socket.end(JSON.stringify({ok:true,connected:true}) + "\n");
   });
 });

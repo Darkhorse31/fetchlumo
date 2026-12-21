@@ -15,7 +15,7 @@ use crate::events::{progress_tick, EventSender, ProgressEvent};
 use crate::hoststats::HostStats;
 use crate::limiter::RateLimiter;
 use crate::segment::{split_initial, Segment, SegmentTable};
-use crate::state::DownloadState;
+use crate::state::{resource_scope, strong_etag, DownloadState};
 use crate::trace::Trace;
 use crate::tuner::{parse_retry_after, Tuner, TunerInput};
 
@@ -296,6 +296,21 @@ fn header_str(h: &reqwest::header::HeaderMap, name: reqwest::header::HeaderName)
         .map(|s| s.to_string())
 }
 
+fn require_identity_encoding(headers: &reqwest::header::HeaderMap) -> Result<()> {
+    if headers
+        .get_all(reqwest::header::CONTENT_ENCODING)
+        .iter()
+        .any(|value| {
+            !value
+                .to_str()
+                .is_ok_and(|v| v.eq_ignore_ascii_case("identity"))
+        })
+    {
+        return Err(Error::InvalidResponse("unexpected content encoding"));
+    }
+    Ok(())
+}
+
 /// Parse `Content-Disposition` for a filename.
 pub fn filename_from_disposition(value: &str) -> Option<String> {
     crate::naming::filename_from_disposition(value).map(|s| crate::naming::sanitize_filename(&s))
@@ -344,14 +359,17 @@ fn meta_from_lead_response(resp: &reqwest::Response) -> Result<Meta> {
         return Err(Error::Status(status.as_u16()));
     }
     let headers = resp.headers();
+    require_identity_encoding(headers)?;
     let supports_ranges = status == reqwest::StatusCode::PARTIAL_CONTENT;
     let size = if supports_ranges {
-        let (first, _last, total) = header_str(headers, h::CONTENT_RANGE)
+        let (first, last, total) = header_str(headers, h::CONTENT_RANGE)
             .as_deref()
             .and_then(parse_content_range)
             .ok_or_else(|| Error::other("invalid metadata Content-Range"))?;
-        if first != 0 {
-            return Err(Error::other("lead range does not start at byte 0"));
+        if first != 0 || last != total - 1 {
+            return Err(Error::InvalidResponse(
+                "lead range does not cover the representation",
+            ));
         }
         Some(total)
     } else {
@@ -476,6 +494,7 @@ async fn probe_metadata(
         return Err(Error::Status(status.as_u16()));
     }
     let headers = resp.headers();
+    require_identity_encoding(headers)?;
     let supports_ranges = status == reqwest::StatusCode::PARTIAL_CONTENT;
     let size = if supports_ranges {
         let (first, last, total) = header_str(headers, h::CONTENT_RANGE)
@@ -521,6 +540,7 @@ async fn probe_streaming_fallback(
         return Err(Error::Status(resp.status().as_u16()));
     }
     let headers = resp.headers().clone();
+    require_identity_encoding(&headers)?;
     let mut meta = Meta {
         final_url: resp.url().to_string(),
         supports_ranges: false,
@@ -720,6 +740,10 @@ struct Ctx {
     last_progress_emit: Mutex<Instant>,
     trace: Mutex<Trace>,
     extra_headers: Option<ExtraHeaders>,
+    resource_scope: String,
+    etag: Option<String>,
+    trusted_sha256: bool,
+    resumed: bool,
 }
 
 fn spawn_disk_writer(
@@ -829,6 +853,9 @@ impl Downloader {
         })
     }
 
+    /// Use a custom client for probes and single-stream transfers. Disable its
+    /// automatic content decoders, as in `crate::build_client`, so prefetched
+    /// range bodies and headers retain their original byte representation.
     pub fn with_client(mut self, client: reqwest::Client) -> Self {
         self.probe_client = client.clone();
         self.client = client;
@@ -868,6 +895,15 @@ impl Downloader {
     ) -> Result<DownloadOutcome> {
         if req.urls.is_empty() {
             return Err(Error::NoUrl);
+        }
+        let trusted_sha256 = req
+            .sha256
+            .as_deref()
+            .is_some_and(|hash| hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()));
+        if req.sha256.is_some() && !trusted_sha256 {
+            return Err(Error::other(
+                "expected SHA-256 must contain 64 hexadecimal digits",
+            ));
         }
 
         // Race a bounded number of mirrors. A silent primary must not delay
@@ -937,6 +973,46 @@ impl Downloader {
             }
         }
         let state_path = DownloadState::state_path(&output);
+        // Invalid checkpoints must fail before even the non-range fallback can
+        // remove the sidecar or replace the user's existing partial file.
+        let saved_state = DownloadState::load_for_output(&output)?;
+        let scope = resource_scope(&meta.final_url)
+            .ok_or(Error::UnsafeResume("invalid download address"))?;
+        let existing_payload = match std::fs::metadata(&output) {
+            Ok(info) => Some(info),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e.into()),
+        };
+        let can_resume = saved_state.is_some() && existing_payload.is_some();
+        if let (Some(state), Some(file)) = (&saved_state, &existing_payload) {
+            if Some(file.len()) != state.total_size {
+                return Err(Error::InvalidState(
+                    "payload length differs from saved progress",
+                ));
+            }
+            if state.total_size != meta.size {
+                return Err(Error::ValidatorChanged);
+            }
+            if !meta.supports_ranges {
+                return Err(Error::UnsafeResume("server no longer supports safe resume"));
+            }
+            if !trusted_sha256
+                && (state.resource_scope.as_deref() != Some(scope.as_str())
+                    || !state.validators_match(
+                        meta.size,
+                        meta.etag.as_deref(),
+                        meta.last_modified.as_deref(),
+                    ))
+            {
+                return Err(Error::UnsafeResume(
+                    "the source cannot be confirmed as the same file",
+                ));
+            }
+        }
+
+        #[cfg(any(unix, windows))]
+        DownloadState::recover_interrupted_save(&state_path)
+            .map_err(|err| Error::Checkpoint(Box::new(err)))?;
 
         let mut max_conn = req.connections.clamp(
             1,
@@ -944,7 +1020,7 @@ impl Downloader {
         );
         let supports = meta.supports_ranges && meta.size.map(|s| s > 0).unwrap_or(false);
 
-        if !supports {
+        if !supports || (!trusted_sha256 && strong_etag(meta.etag.as_deref()).is_none()) {
             return self
                 .download_single(&req, &output, &state_path, events, control)
                 .await;
@@ -981,24 +1057,14 @@ impl Downloader {
 
         // Load resume state if validators still match.
         let mut resumed = false;
-        let table = match DownloadState::load_for_output(&output)? {
-            Some(st)
-                if !st.segments.is_empty()
-                    && std::fs::metadata(&output)
-                        .map(|m| m.len() == total)
-                        .unwrap_or(false)
-                    && st.validators_match(
-                        Some(total),
-                        meta.etag.as_deref(),
-                        meta.last_modified.as_deref(),
-                    ) =>
-            {
+        let table = match saved_state {
+            Some(st) if can_resume => {
                 resumed = true;
                 SegmentTable::from_state(&st.segments, self.config.min_segment_size, steal_cap)
             }
             other => {
                 if other.is_some() {
-                    // Validators changed: start over.
+                    // There is no payload to reuse; discard only its journal.
                     DownloadState::remove(&state_path)?;
                 }
                 let ranges = split_initial(total, initial_conn);
@@ -1035,7 +1101,16 @@ impl Downloader {
             writer: Mutex::new(Some(writer)),
             buffers,
             workers: Mutex::new(Vec::new()),
-            pool: MirrorPool::new(&transfer_urls, events.clone()),
+            // An opaque ETag cannot prove equivalence across different URLs.
+            // Without a trusted digest, retain the chosen resource only.
+            pool: MirrorPool::new(
+                if trusted_sha256 {
+                    &transfer_urls
+                } else {
+                    std::slice::from_ref(&transfer_urls[reference_index])
+                },
+                events.clone(),
+            ),
             path: output.clone(),
             total,
             table,
@@ -1064,7 +1139,19 @@ impl Downloader {
             last_progress_emit: Mutex::new(Instant::now()),
             trace: Mutex::new(Trace::new()),
             extra_headers: req.extra_headers.clone(),
+            resource_scope: scope,
+            etag: strong_etag(meta.etag.as_deref()).map(str::to_owned),
+            trusted_sha256,
+            resumed,
         });
+
+        // Establish a recoverable record before any worker can write data.
+        // Join the idle writer on failure instead of leaving a blocking task.
+        if let Err(err) = persist_state(&ctx, &req, &meta, &state_path, initial_conn) {
+            *ctx.writer.lock().unwrap() = None;
+            disk_writer.await.map_err(Error::other)?;
+            return Err(err);
+        }
 
         ctx.emit(ProgressEvent::Started {
             total_size: Some(total),
@@ -1074,9 +1161,6 @@ impl Downloader {
         });
 
         let start = Instant::now();
-
-        // Persist initial state so a crash before the first checkpoint resumes.
-        persist_state(&ctx, &req, &meta, &state_path, initial_conn);
 
         let lead = lead_response.and_then(|resp| {
             // Claim ownership before spawning any workers. Merely finding the
@@ -1147,7 +1231,10 @@ impl Downloader {
         *ctx.writer.lock().unwrap() = None;
         disk_writer.await.map_err(Error::other)?;
 
-        if ctx.range_fallback.load(Ordering::Acquire) && !control.is_cancelled() {
+        if ctx.range_fallback.load(Ordering::Acquire)
+            && !control.is_cancelled()
+            && ctx.fatal.lock().unwrap().is_none()
+        {
             DownloadState::remove(&state_path)?;
             return self
                 .download_single(&req, &output, &state_path, events, control)
@@ -1155,8 +1242,13 @@ impl Downloader {
         }
 
         // Surface any fatal error or cancellation.
-        if let Some(err) = ctx.fatal.lock().unwrap().take() {
-            persist_state(&ctx, &req, &meta, &state_path, initial_conn);
+        let fatal = ctx.fatal.lock().unwrap().take();
+        if let Some(err) = fatal {
+            // A failed checkpoint must not be retried over its previous
+            // generation during cleanup. Other failures may checkpoint writes.
+            if !matches!(err, Error::Checkpoint(_)) {
+                persist_state(&ctx, &req, &meta, &state_path, initial_conn)?;
+            }
             return Err(err);
         }
         if control.is_cancelled() {
@@ -1168,12 +1260,16 @@ impl Downloader {
             return Err(Error::Cancelled);
         }
         if !ctx.table.all_done() {
-            persist_state(&ctx, &req, &meta, &state_path, initial_conn);
+            persist_state(&ctx, &req, &meta, &state_path, initial_conn)?;
             return Err(Error::other("download ended with incomplete segments"));
         }
 
         drain_disk_writes(&ctx).await?;
         *ctx.writer.lock().unwrap() = None;
+
+        // Persist all payload bytes and a complete recoverable checkpoint
+        // before verification, sidecar removal or the Completed event.
+        persist_state(&ctx, &req, &meta, &state_path, initial_conn)?;
 
         let elapsed = start.elapsed();
         let connections_used = ctx.final_connections.load(Ordering::Relaxed).max(1);
@@ -1391,6 +1487,7 @@ impl Downloader {
             }
         }
         file.flush().await?;
+        file.get_ref().sync_all().await?;
         Ok(written)
     }
 }
@@ -1460,6 +1557,14 @@ fn spawn_worker_with_lead(ctx: Arc<Ctx>, lead: Option<(reqwest::Response, Arc<Se
                     ctx.global_fail_streak.store(0, Ordering::Release);
                 }
                 Err(Error::Cancelled) => break,
+                Err(
+                    e @ (Error::UnsafeResume(_)
+                    | Error::InvalidResponse(_)
+                    | Error::ValidatorChanged),
+                ) => {
+                    ctx.set_fatal(e);
+                    break;
+                }
                 Err(e @ Error::LinkExpired { .. }) => {
                     ctx.set_fatal(e);
                     break;
@@ -1620,14 +1725,20 @@ async fn run_segment(
 
         let mirror = ctx.pool.pick();
         let url = ctx.pool.url_of(&mirror);
+        let from_lead = prefetched.is_some();
         let resp = if let Some(resp) = prefetched.take() {
             resp
         } else {
             let range = format!("bytes={}-{}", begin, end);
 
-            let req_builder = apply_extra_headers(client.get(&url), &ctx.extra_headers)
+            let mut req_builder = apply_extra_headers(client.get(&url), &ctx.extra_headers)
                 .header(reqwest::header::RANGE, range)
                 .header(reqwest::header::ACCEPT_ENCODING, "identity");
+            if resource_scope(&url).as_deref() == Some(ctx.resource_scope.as_str()) {
+                if let Some(etag) = &ctx.etag {
+                    req_builder = req_builder.header(reqwest::header::IF_RANGE, etag);
+                }
+            }
 
             let resp = tokio::select! {
                 res = async {
@@ -1661,7 +1772,10 @@ async fn run_segment(
         };
 
         let status = resp.status();
-        if status == reqwest::StatusCode::OK && (begin > 0 || end < ctx.total.saturating_sub(1)) {
+        if status == reqwest::StatusCode::OK && (ctx.resumed || ctx.etag.is_some()) {
+            return Err(Error::ValidatorChanged);
+        }
+        if status == reqwest::StatusCode::OK {
             return Err(Error::RangeIgnored);
         }
         if status == reqwest::StatusCode::FORBIDDEN || status == reqwest::StatusCode::GONE {
@@ -1674,6 +1788,15 @@ async fn run_segment(
                         tokio::time::timeout(ctx.config.request_timeout, refresher(url.clone()))
                             .await
                     {
+                        if !ctx.trusted_sha256
+                            && resource_scope(&fresh) != resource_scope(&url)
+                            && resource_scope(&fresh).as_deref()
+                                != Some(ctx.resource_scope.as_str())
+                        {
+                            return Err(Error::UnsafeResume(
+                                "refreshed address could refer to a different file",
+                            ));
+                        }
                         ctx.pool.refresh(&mirror, fresh);
                         interruptible_sleep(ctrl_rx, backoff_delay(attempt)).await?;
                         continue;
@@ -1739,25 +1862,40 @@ async fn run_segment(
             continue;
         }
 
-        if status == reqwest::StatusCode::PARTIAL_CONTENT {
+        if status != reqwest::StatusCode::PARTIAL_CONTENT {
+            return Err(Error::InvalidResponse(
+                "range request did not return partial content",
+            ));
+        }
+        {
+            require_identity_encoding(resp.headers())?;
+            if !ctx.trusted_sha256
+                && (resource_scope(resp.url().as_str()).as_deref()
+                    != Some(ctx.resource_scope.as_str())
+                    || strong_etag(header_str(resp.headers(), reqwest::header::ETAG).as_deref())
+                        != ctx.etag.as_deref())
+            {
+                return Err(Error::ValidatorChanged);
+            }
             let actual = resp
                 .headers()
                 .get(reqwest::header::CONTENT_RANGE)
                 .and_then(|v| v.to_str().ok())
                 .and_then(parse_content_range);
-            if !matches!(actual, Some((first, _last, total)) if first == begin && total == ctx.total)
+            let expected_end = if from_lead { ctx.total - 1 } else { end };
+            if !matches!(actual, Some((first, last, total)) if first == begin && last == expected_end && total == ctx.total)
             {
-                ctx.recent_errors.fetch_add(1, Ordering::Relaxed);
-                let attempt = seg.failures.fetch_add(1, Ordering::Relaxed) + 1;
-                if attempt > ctx.config.max_retries {
-                    return Err(Error::other(
-                        "response Content-Range does not match requested range",
-                    ));
-                }
-                emit_retry(ctx, attempt, "invalid Content-Range");
-                drop(resp);
-                interruptible_sleep(ctrl_rx, backoff_delay(attempt)).await?;
-                continue;
+                return Err(Error::InvalidResponse(
+                    "Content-Range does not match requested range",
+                ));
+            }
+            if resp
+                .content_length()
+                .is_some_and(|length| length != expected_end - begin + 1)
+            {
+                return Err(Error::InvalidResponse(
+                    "Content-Length does not match range",
+                ));
             }
         }
 
@@ -2084,7 +2222,11 @@ async fn supervise(
         // Checkpoint on connection changes or ~1s — not every 50ms tune tick
         // (disk sync dominated short loopback autotune runs).
         if target != last_persisted_target || last_persist.elapsed() >= Duration::from_secs(1) {
-            persist_state(&ctx, &req, &meta, &state_path, target);
+            if let Err(err) = persist_state(&ctx, &req, &meta, &state_path, target) {
+                ctx.set_fatal(err);
+                ctx.notify.notify_waiters();
+                break;
+            }
             last_persist = Instant::now();
             last_persisted_target = target;
         }
@@ -2114,19 +2256,38 @@ fn persist_state(
     meta: &Meta,
     state_path: &std::path::Path,
     connections: usize,
-) {
+) -> Result<()> {
     let st = DownloadState {
         version: crate::state::STATE_VERSION,
         urls: req.urls.clone(),
         output: ctx.path.clone(),
         total_size: Some(ctx.total),
-        etag: meta.etag.clone(),
+        // Digest-based transfers may use mirrors with unrelated validators.
+        // Never let a later hashless retry treat their unverified checkpoint
+        // bytes as if every response had passed the reference ETag check.
+        etag: if ctx.trusted_sha256 {
+            None
+        } else {
+            meta.etag.clone()
+        },
+        resource_scope: resource_scope(&meta.final_url),
         last_modified: meta.last_modified.clone(),
         supports_ranges: true,
         connections,
         segments: ctx.table.committed_snapshot(),
     };
-    let _ = st.save(state_path);
+    persist_checkpoint(&st, state_path).map_err(|err| Error::Checkpoint(Box::new(err)))
+}
+
+fn persist_checkpoint(st: &DownloadState, state_path: &std::path::Path) -> Result<()> {
+    // The snapshot was captured before this persistence barrier. Concurrent
+    // later writes may be synced too, but can never advance this saved cursor.
+    // sync_all includes the preallocated length metadata as well as data.
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&st.output)?
+        .sync_all()?;
+    st.save(state_path)
 }
 
 // ---------------------------------------------------------------------------
@@ -2205,5 +2366,27 @@ mod tests {
         // Idempotent.
         preallocate(&p, 4096).unwrap();
         assert_eq!(std::fs::metadata(&p).unwrap().len(), 4096);
+    }
+
+    #[test]
+    fn payload_persistence_failure_cannot_advance_checkpoint() {
+        let dir = tempfile::tempdir().unwrap();
+        let output = dir.path().join("missing-payload.bin");
+        let path = DownloadState::state_path(&output);
+        let mut st: DownloadState = serde_json::from_value(serde_json::json!({
+            "version": 1, "urls": [], "output": output,
+            "total_size": 100, "etag": null, "last_modified": null,
+            "supports_ranges": true, "connections": 1,
+            "segments": [{"index": 0, "start": 0, "end": 99, "downloaded": 20}]
+        }))
+        .unwrap();
+        st.save(&path).unwrap();
+        let previous = std::fs::read(&path).unwrap();
+        st.segments[0].downloaded = 80;
+        assert!(
+            matches!(persist_checkpoint(&st, &path), Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::NotFound)
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), previous);
+        assert!(!dir.path().join("missing-payload.bin.jxstate.tmp").exists());
     }
 }

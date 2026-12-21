@@ -143,7 +143,7 @@ mod win {
         }
     }
 
-    pub fn focus_existing_window(title: &str) {
+    pub fn focus_existing_window(title: &str) -> bool {
         use std::ffi::OsStr;
         use std::os::windows::ffi::OsStrExt;
 
@@ -156,7 +156,9 @@ mod win {
             if !hwnd.is_null() {
                 ShowWindow(hwnd, SW_RESTORE);
                 SetForegroundWindow(hwnd);
+                return true;
             }
+            false
         }
     }
 
@@ -236,7 +238,9 @@ mod win {
     pub fn try_acquire_single_instance(_name: &str) -> Option<SingleInstanceGuard> {
         Some(SingleInstanceGuard)
     }
-    pub fn focus_existing_window(_title: &str) {}
+    pub fn focus_existing_window(_title: &str) -> bool {
+        false
+    }
     pub fn send_to_first_instance(_url: Option<&str>) -> bool {
         false
     }

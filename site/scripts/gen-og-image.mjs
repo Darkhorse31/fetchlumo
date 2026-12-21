@@ -18,7 +18,7 @@ const html = `<!DOCTYPE html>
 <body style="margin:0;width:1200px;height:630px;display:flex;align-items:center;gap:36px;padding:0 48px;box-sizing:border-box;background:#14100d;font-family:Segoe UI,system-ui,sans-serif;color:#f3eadf;">
   <div style="flex:0 0 380px;display:flex;flex-direction:column;align-items:flex-start;">
     <div style="width:96px;height:96px;margin-bottom:24px;">${logo.replace("<svg", '<svg style="width:100%;height:100%"')}</div>
-    <div style="font-size:52px;font-weight:650;letter-spacing:0.02em;margin-bottom:12px;">Jyroxa</div>
+    <div style="font-size:52px;font-weight:650;letter-spacing:0.02em;margin-bottom:12px;">Fetchlumo</div>
     <div style="font-size:24px;color:#b8a898;line-height:1.45;max-width:360px;">Open-source download manager for Windows and Android</div>
   </div>
   <div style="flex:1;display:flex;justify-content:center;align-items:center;">

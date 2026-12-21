@@ -44,6 +44,7 @@ fn extension_to_pipe(msg: ExtensionMessage) -> PipeMessage {
             PipeMessage::ProbeVideoFormats { page_url }
         }
         ExtensionMessage::Handoff(h) | ExtensionMessage::DownloadUrl(h) => PipeMessage::Handoff(h),
+        ExtensionMessage::CaptureV1(request) => PipeMessage::CaptureV1(request),
     }
 }
 

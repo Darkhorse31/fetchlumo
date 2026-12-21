@@ -8,6 +8,7 @@ use thiserror::Error;
 pub enum ExtensionMessage {
     Ping,
     Handoff(BrowserHandoff),
+    CaptureV1(CaptureRequest),
     GetSettings,
     SetSilentAdd { silent_add: bool },
     GrabLinks { html: String, page_url: String },
@@ -46,11 +47,44 @@ pub struct PipeEnvelope {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum PipeMessage {
     Handoff(BrowserHandoff),
+    CaptureV1(CaptureRequest),
     Ping,
     GetSettings,
     SetSilentAdd { silent_add: bool },
     GrabLinks { html: String, page_url: String },
     ProbeVideoFormats { page_url: String },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CaptureRequest {
+    pub request_id: String,
+    #[serde(flatten)]
+    pub action: CaptureAction,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "action", rename_all = "snake_case")]
+pub enum CaptureAction {
+    Prepare { source: CaptureSource },
+    Status,
+    Arm,
+    Commit,
+    Abort,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct CaptureSource {
+    pub url: String,
+    pub filename: String,
+    pub browser_key: String,
+}
+
+pub fn is_capture_id(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 #[derive(Debug, Error)]

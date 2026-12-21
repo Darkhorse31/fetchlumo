@@ -18,7 +18,7 @@ New-Item -ItemType Directory -Force -Path $Stage | Out-Null
 try {
     # Never recurse through the development node_modules junction or package tests.
     $RuntimeFiles = @(
-        'background.js', 'content.js', 'context-menus.js', 'handoff-dedupe.js',
+        'background.js', 'content.js', 'context-menus.js', 'handoff-dedupe.js', 'download-capture.js',
         'intercept.js', 'manifest.json', 'media-monitor.js', 'native.js',
         'popup.css', 'popup.html', 'popup.js', 'video-grab.css', 'video-grab.js'
     )
