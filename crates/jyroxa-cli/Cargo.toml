@@ -1,6 +1,7 @@
 [package]
 name = "jyroxa-cli"
-description = "Jyroxa command-line interface."
+description = "Fetchlumo command-line interface."
+default-run = "jyroxa"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,6 +12,10 @@ rust-version.workspace = true
 [[bin]]
 name = "jyroxa"
 path = "src/main.rs"
+
+[[bin]]
+name = "fetchlumo"
+path = "src/bin/fetchlumo.rs"
 
 [dependencies]
 jyroxa-core = { path = "../jyroxa-core" }

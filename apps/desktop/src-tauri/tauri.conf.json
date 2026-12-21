@@ -34,6 +34,7 @@
       "jyroxa-native-host.exe": "./jyroxa-native-host.exe",
       "jyroxa-browser-register.exe": "./jyroxa-browser-register.exe",
       "jyroxa.exe": "./jyroxa.exe",
+      "fetchlumo.exe": "./fetchlumo.exe",
       "yt-dlp.exe": "./yt-dlp.exe",
       "ffmpeg.exe": "./ffmpeg.exe",
       "node.exe": "./node.exe",

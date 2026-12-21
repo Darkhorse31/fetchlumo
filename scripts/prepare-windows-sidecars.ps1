@@ -15,7 +15,7 @@ try {
     if ($env:CARGO_BUILD_TARGET) { $Target = Join-Path $Target $env:CARGO_BUILD_TARGET }
     $Release = Join-Path $Target 'release'
     $Destination = Join-Path $Workspace 'apps/desktop/src-tauri'
-    foreach ($Name in @('jyroxa-native-host.exe', 'jyroxa-browser-register.exe', 'jyroxa.exe')) {
+    foreach ($Name in @('jyroxa-native-host.exe', 'jyroxa-browser-register.exe', 'jyroxa.exe', 'fetchlumo.exe')) {
         Copy-Item -LiteralPath (Join-Path $Release $Name) -Destination (Join-Path $Destination $Name) -Force
     }
     & (Join-Path $PSScriptRoot 'fetch-video-sidecars.ps1')

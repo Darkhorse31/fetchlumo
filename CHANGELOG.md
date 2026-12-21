@@ -3,6 +3,7 @@
 ### Fetchlumo preview
 
 - Use the Fetchlumo display name in the Android app, desktop interface, browser extension and website. Preserve existing application, storage and browser integration identities for upgrade compatibility.
+- Provide the `fetchlumo` CLI command and branded portable launcher alongside the compatible `jyroxa` commands and launcher.
 
 ### Android download results
 

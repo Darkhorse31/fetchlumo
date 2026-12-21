@@ -15,6 +15,7 @@ $map = @(
     @{ Name = "jyroxa-native-host.exe" },
     @{ Name = "jyroxa-browser-register.exe" },
     @{ Name = "jyroxa.exe" },
+    @{ Name = "fetchlumo.exe" },
     @{ Name = "WebView2Loader.dll" },
     @{ Name = "yt-dlp.exe" },
     @{ Name = "ffmpeg.exe" }

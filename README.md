@@ -114,7 +114,7 @@ cd apps/desktop && npm run build && cd src-tauri && cargo check
 Jyroxa/
 ├── crates/
 │   ├── jyroxa-core/     # download engine + LinkGrabber
-│   ├── jyroxa-cli/      # jyroxa CLI binary
+│   ├── jyroxa-cli/      # fetchlumo and legacy jyroxa CLI commands
 │   └── jyroxa-ffi/      # C ABI + JNI (Android)
 ├── apps/desktop/        # Tauri 2 + TypeScript UI
 ├── android/             # Gradle + Compose app
@@ -124,15 +124,17 @@ Jyroxa/
 
 ## CLI examples
 
+The new CLI command is `fetchlumo`. Existing `jyroxa` commands and flags are supported by the same implementation.
+
 ```bash
 # Download with auto-tuning (up to 16 connections)
-jyroxa get https://example.com/file.zip -c 16 -o ./downloads/
+fetchlumo get https://example.com/file.zip -c 16 -o ./downloads/
 
 # LinkGrabber (JSON output)
-jyroxa grab https://example.com/page -json
+fetchlumo grab https://example.com/page --json
 
 # Benchmark single vs multi-connection throughput
-jyroxa bench https://example.com/100mb.bin -c 16 --modes auto,1,16
+fetchlumo bench https://example.com/100mb.bin -c 16 --modes auto,1,16
 ```
 
 ## License

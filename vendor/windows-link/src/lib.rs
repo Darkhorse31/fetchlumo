@@ -17,7 +17,7 @@
 macro_rules! link {
     ($library:literal $abi:literal $($link_name:literal)? fn $($function:tt)*) => (
         #[cfg_attr(target_env = "gnu", link(name = $library, kind = "dylib", modifiers = "+verbatim"))]
-        #[cfg_attr(not(target_env = "gnu"), link(name = $library, kind = "raw-dylib", import_name_type = "undecorated"))]
+        #[cfg_attr(not(target_env = "gnu"), link(name = $library, kind = "raw-dylib", modifiers = "+verbatim", import_name_type = "undecorated"))]
         extern $abi {
             $(#[link_name=$link_name])?
             pub fn $($function)*;
@@ -31,7 +31,7 @@ macro_rules! link {
 macro_rules! link {
     ($library:literal $abi:literal $($link_name:literal)? fn $($function:tt)*) => (
         #[cfg_attr(target_env = "gnu", link(name = $library, kind = "dylib", modifiers = "+verbatim"))]
-        #[cfg_attr(not(target_env = "gnu"), link(name = $library, kind = "raw-dylib"))]
+        #[cfg_attr(not(target_env = "gnu"), link(name = $library, kind = "raw-dylib", modifiers = "+verbatim"))]
         extern $abi {
             $(#[link_name=$link_name])?
             pub fn $($function)*;

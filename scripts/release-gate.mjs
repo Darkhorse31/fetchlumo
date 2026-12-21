@@ -18,7 +18,8 @@ const stage = fs.mkdtempSync(path.join(os.tmpdir(), "jyroxa-release-0112-"));
 console.log(`Evidence: ${stage}`);
 const data = path.join(stage, "data");
 fs.mkdirSync(data);
-for (const name of ["jyroxa-release-gate.exe", "jyroxa.exe", "jyroxa-native-host.exe", "WebView2Loader.dll", "yt-dlp.exe", "ffmpeg.exe"]) {
+const stagedBinaries = ["jyroxa-release-gate.exe", "jyroxa.exe", "fetchlumo.exe", "jyroxa-native-host.exe", "WebView2Loader.dll", "yt-dlp.exe", "ffmpeg.exe", "node.exe", "node-LICENSE.txt"];
+for (const name of stagedBinaries) {
   const source = name === "jyroxa-release-gate.exe" ? path.join(target, "release") : sidecars;
   fs.copyFileSync(path.join(source, name), path.join(stage, name));
 }
@@ -185,10 +186,14 @@ await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 let gate;
 try {
   const binaries = {};
-  for (const name of ["jyroxa-release-gate.exe", "jyroxa.exe", "jyroxa-native-host.exe", "WebView2Loader.dll", "yt-dlp.exe", "ffmpeg.exe"]) {
+  for (const name of stagedBinaries) {
     binaries[name] = await hashFile(path.join(stage, name));
   }
   pass("staged release binaries", binaries);
+  const oldCliVersion = await promisify(execFile)(path.join(stage, "jyroxa.exe"), ["--version"], { windowsHide: true });
+  const newCliVersion = await promisify(execFile)(path.join(stage, "fetchlumo.exe"), ["--version"], { windowsHide: true });
+  assert.equal(oldCliVersion.stdout.replace(/^jyroxa /, "fetchlumo "), newCliVersion.stdout);
+  pass("Fetchlumo and legacy CLI commands", newCliVersion.stdout.trim());
   gate = start();
   const output = path.join(stage, "downloads");
   fs.mkdirSync(output);

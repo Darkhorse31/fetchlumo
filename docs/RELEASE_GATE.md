@@ -20,6 +20,7 @@ $env:JYROXA_VERIFIED_SIDECARS_DIR = Join-Path $env:TEMP "jyroxa-verified-sidecar
 New-Item -ItemType Directory $env:JYROXA_VERIFIED_SIDECARS_DIR | Out-Null
 foreach ($binary in @(
     @('jyroxa-cli', 'jyroxa'),
+    @('jyroxa-cli', 'fetchlumo'),
     @('jyroxa-native-host', 'jyroxa-native-host'),
     @('jyroxa-native-host', 'jyroxa-browser-register')
 )) {
@@ -27,7 +28,7 @@ foreach ($binary in @(
     if ($LASTEXITCODE -ne 0) { throw 'Sidecar build failed' }
     Copy-Item (Join-Path $releaseRoot ($binary[1] + '.exe')) $env:JYROXA_VERIFIED_SIDECARS_DIR
 }
-foreach ($name in @('WebView2Loader.dll', 'yt-dlp.exe', 'ffmpeg.exe')) {
+foreach ($name in @('WebView2Loader.dll', 'yt-dlp.exe', 'ffmpeg.exe', 'node.exe', 'node-LICENSE.txt')) {
     Copy-Item "apps/desktop/src-tauri/$name" $env:JYROXA_VERIFIED_SIDECARS_DIR
 }
 & apps/desktop/prepare-bundle-resources.ps1

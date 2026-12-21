@@ -13,6 +13,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  dependencies:
+    name: Locked dependency advisories
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check-locked-advisories.py
+
   javascript:
     name: Desktop frontend and browser extension
     runs-on: ubuntu-24.04
@@ -55,10 +65,24 @@ jobs:
           -- --test-threads=1
       - name: Native bridge tests
         run: cargo test --locked -p jyroxa-native-host -p jyroxa-ffi -- --test-threads=1
+      - name: CLI compatibility tests
+        run: cargo test --locked -p jyroxa-cli -- --test-threads=1
       - name: Desktop queue and application tests
         env:
           TAURI_CONFIG: '{"bundle":{"resources":null}}'
         run: cargo test --locked -p jyroxa-desktop --features release-gate --lib -- --test-threads=1
+      - name: Inspect linked test executables on failure
+        if: failure()
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $dumpbin = Get-ChildItem "$vs/VC/Tools/MSVC/*/bin/Hostx64/x64/dumpbin.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$dumpbin) { throw 'MSVC dumpbin not found' }
+          Get-ChildItem target -Filter '*.exe' -Recurse | Where-Object { $_.Name -match '^(jyroxa_core|jyroxa_desktop_lib|jyroxa_native_host|jyroxa_ffi|jyroxa_cli|commands)-' } | ForEach-Object {
+            Write-Host $_.FullName
+            & $dumpbin.FullName /DEPENDENTS $_.FullName
+          }
 
   android:
     name: Android JVM tests

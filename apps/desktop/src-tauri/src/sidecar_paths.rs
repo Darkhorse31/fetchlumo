@@ -23,6 +23,9 @@ pub fn jyroxa_cli_exe() -> PathBuf {
 
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
+            if is_portable_launcher(&exe) {
+                return portable_cli(dir);
+            }
             collect_sidecar_candidates(dir, &mut candidates);
         }
     }
@@ -37,6 +40,23 @@ pub fn jyroxa_cli_exe() -> PathBuf {
     }
 
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../target/release/jyroxa.exe")
+}
+
+fn is_portable_launcher(exe: &Path) -> bool {
+    exe.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| {
+            name.eq_ignore_ascii_case("Fetchlumo.exe") || name.eq_ignore_ascii_case("Jyroxa.exe")
+        })
+}
+
+fn portable_cli(dir: &Path) -> PathBuf {
+    let sidecars = dir.join("sidecars");
+    CLI_CANDIDATE_NAMES
+        .iter()
+        .map(|name| sidecars.join(name))
+        .find(|path| path.is_file())
+        .unwrap_or_else(|| sidecars.join("jyroxa.exe"))
 }
 
 fn collect_sidecar_candidates(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -146,6 +166,12 @@ mod tests {
         let mut candidates = Vec::new();
         collect_sidecar_candidates(&root, &mut candidates);
         assert_eq!(candidates.first(), Some(&cli));
+        assert!(is_portable_launcher(&root.join("Fetchlumo.exe")));
+        assert!(is_portable_launcher(&root.join("Jyroxa.exe")));
+        assert_eq!(portable_cli(&root), cli);
+        std::fs::remove_file(&cli).unwrap();
+        assert_eq!(portable_cli(&root), cli);
+        assert!(!portable_cli(&root).exists());
         let resolved = std::fs::canonicalize(&root).unwrap();
         assert!(resolved.starts_with(std::fs::canonicalize(temp).unwrap()));
         std::fs::remove_dir_all(resolved).unwrap();
