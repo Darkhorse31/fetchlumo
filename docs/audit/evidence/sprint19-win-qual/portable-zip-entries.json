@@ -1,0 +1,82 @@
+[
+    {
+        "FullName":  "licenses/Fetchlumo-LICENSE.txt",
+        "Length":  1091,
+        "CompressedLength":  655
+    },
+    {
+        "FullName":  "licenses/ffmpeg-build-README.txt",
+        "Length":  43845,
+        "CompressedLength":  10308
+    },
+    {
+        "FullName":  "licenses/ffmpeg-LICENSE.txt",
+        "Length":  35821,
+        "CompressedLength":  12379
+    },
+    {
+        "FullName":  "licenses/THIRD-PARTY.md",
+        "Length":  1204,
+        "CompressedLength":  602
+    },
+    {
+        "FullName":  "licenses/yt-dlp-LICENSE.txt",
+        "Length":  1235,
+        "CompressedLength":  716
+    },
+    {
+        "FullName":  "licenses/yt-dlp-THIRD-PARTY-LICENSES.txt",
+        "Length":  249743,
+        "CompressedLength":  59396
+    },
+    {
+        "FullName":  "sidecars/fetchlumo.exe",
+        "Length":  11449856,
+        "CompressedLength":  4514760
+    },
+    {
+        "FullName":  "sidecars/ffmpeg.exe",
+        "Length":  110590976,
+        "CompressedLength":  41630549
+    },
+    {
+        "FullName":  "sidecars/jyroxa.exe",
+        "Length":  11450880,
+        "CompressedLength":  4515345
+    },
+    {
+        "FullName":  "sidecars/node-LICENSE.txt",
+        "Length":  157609,
+        "CompressedLength":  24847
+    },
+    {
+        "FullName":  "sidecars/node.exe",
+        "Length":  91081032,
+        "CompressedLength":  36256857
+    },
+    {
+        "FullName":  "sidecars/yt-dlp.exe",
+        "Length":  23627865,
+        "CompressedLength":  23401347
+    },
+    {
+        "FullName":  "Fetchlumo.exe",
+        "Length":  20471808,
+        "CompressedLength":  7133964
+    },
+    {
+        "FullName":  "jyroxa-native-host.exe",
+        "Length":  725504,
+        "CompressedLength":  343840
+    },
+    {
+        "FullName":  "Jyroxa.exe",
+        "Length":  20471808,
+        "CompressedLength":  7133964
+    },
+    {
+        "FullName":  "WebView2Loader.dll",
+        "Length":  160880,
+        "CompressedLength":  82693
+    }
+]

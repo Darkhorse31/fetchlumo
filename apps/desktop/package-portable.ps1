@@ -35,6 +35,12 @@ try {
     } else {
         throw "Missing required portable resource $hostSrc"
     }
+    $registerSrc = Join-Path $resourceDir "jyroxa-browser-register.exe"
+    if (Test-Path $registerSrc) {
+        Copy-Item $registerSrc (Join-Path $stage "jyroxa-browser-register.exe") -Force
+    } else {
+        throw "Missing required portable resource $registerSrc"
+    }
     $sidecarStage = Join-Path $stage "sidecars"
     New-Item -ItemType Directory -Path $sidecarStage -Force | Out-Null
     $sidecarDir = $resourceDir
@@ -46,6 +52,21 @@ try {
 
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "src-tauri/licenses") -Destination (Join-Path $stage "licenses") -Recurse
     Copy-Item -LiteralPath (Join-Path $repoRoot "LICENSE") -Destination (Join-Path $stage "licenses/Fetchlumo-LICENSE.txt")
+    foreach ($requiredLicense in @(
+        "Fetchlumo-LICENSE.txt",
+        "ffmpeg-LICENSE.txt",
+        "ffmpeg-build-README.txt",
+        "yt-dlp-LICENSE.txt",
+        "yt-dlp-THIRD-PARTY-LICENSES.txt",
+        "THIRD-PARTY.md",
+        "FLUENT-ICONS-LICENSE.txt",
+        "tauri-template-LICENSE-MIT.md"
+    )) {
+        $licensePath = Join-Path $stage "licenses/$requiredLicense"
+        if (-not (Test-Path -LiteralPath $licensePath -PathType Leaf)) {
+            throw "Missing required portable license $licensePath"
+        }
+    }
 
     New-Item -ItemType Directory -Path $distDir -Force | Out-Null
     $zipPath = Join-Path $distDir "Fetchlumo-$version-windows-x64-portable.zip"

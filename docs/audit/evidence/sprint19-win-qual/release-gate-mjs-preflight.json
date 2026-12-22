@@ -1,0 +1,9 @@
+{
+    "reason":  "scripts/release-gate.mjs copies jyroxa-release-gate.exe from CARGO_TARGET_DIR/target/release and sidecars from JYROXA_VERIFIED_SIDECARS_DIR or target/release; this worktree has no Cargo outputs and Cargo builds are forbidden",
+    "missing":  [
+                    "target\\release\\jyroxa-release-gate.exe",
+                    "target\\release\\jyroxa.exe",
+                    "apps\\desktop\\src-tauri\\yt-dlp.exe"
+                ],
+    "release_gate_mjs_can_run":  false
+}

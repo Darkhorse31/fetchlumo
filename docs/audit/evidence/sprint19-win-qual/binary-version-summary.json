@@ -1,0 +1,11 @@
+{
+    "fetchlumo_version":  "fetchlumo 0.2.0-rc.1",
+    "jyroxa_version":  "jyroxa 0.2.0-rc.1",
+    "ytdlp":  "2026.11.23",
+    "ytdlp_lock":  "2026.11.23",
+    "ytdlp_match":  true,
+    "ffmpeg_first_line":  "ffmpeg version 9.1-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers\r",
+    "ffmpeg_lock":  "9.1",
+    "ffmpeg_mentions_lock":  true,
+    "node":  "v24.24.0"
+}

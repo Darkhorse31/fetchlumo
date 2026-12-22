@@ -40,6 +40,9 @@ android/keystore.properties
 # Task specs (local only)
 .tasks/
 
+# Local Windows qualification extracts (never commit candidate payloads)
+.qual-tmp/
+
 # Local verification captures (not site content)
 reports/
 

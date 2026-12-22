@@ -33,9 +33,9 @@ JNI libraries (`libjyroxa_ffi.so`) are built into `android/app/src/main/jniLibs/
 
 Build native host binaries before the Tauri bundle: `cargo build --release -p jyroxa-native-host --bins`, then copy `target/release/jyroxa-native-host.exe` and `target/release/jyroxa-browser-register.exe` to `apps/desktop/src-tauri/` for `bundle.resources`.
 
-Portable zip: run `apps/desktop/package-portable.ps1` after `build-gnu.ps1` (includes `jyroxa-native-host.exe` when present).
+Portable zip: run `apps/desktop/package-portable.ps1` after `build-gnu.ps1`. The archive includes `jyroxa-native-host.exe`, `jyroxa-browser-register.exe`, the CLI sidecars, Node/yt-dlp/FFmpeg, and the `licenses/` notices listed in `apps/desktop/src-tauri/tauri.conf.json`.
 
-Browser extension zip: `scripts/package-browser-ext.ps1`.
+Browser extension zip: `scripts/package-browser-ext.ps1`. The archive includes the extension runtime files plus `LICENSE` and `FLUENT-ICONS-LICENSE.txt`.
 
 **Note:** On GNU builds, `jyroxa-desktop.exe` requires `WebView2Loader.dll` beside it (installer, portable zip, or NSIS bundle).
 
