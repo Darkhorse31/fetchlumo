@@ -2,7 +2,7 @@
 
 <img src="assets/brand/fetchlumo-svg-kit/fetchlumo-app-icon.svg" width="96" height="96" alt="Fetchlumo" />
 
-Fetchlumo: a fast, open-source download manager for Windows and Android. Rust engine with adaptive multi-connection downloads, instant pause/resume, smart filename detection, a JDownloader-style LinkGrabber, tray and background downloads, and a modern UI.
+Fetchlumo is the display name used for the unpublished v0.2 Windows candidate (formerly Jyroxa). Name and domain clearance is still pending, so this is not a cleared public brand. The currently published stable packages remain **Jyroxa v0.1.15** for Windows. The Rust engine provides adaptive multi-connection downloads, pause/resume, filename detection, LinkGrabber, tray and background downloads, and a desktop UI. Android exists in the source tree; the latest public release does not attach an APK, and v0.2 Android qualification is incomplete. There are no Linux or macOS packages in v0.2.
 
 [Project website](https://darkhorse31.github.io/fetchlumo/) · [GitHub Releases](https://github.com/Darkhorse31/fetchlumo/releases)
 
@@ -19,7 +19,7 @@ Measured **2026-11-13**, same Windows PC, same Hetzner 100 MB files (100 MiB / 1
 
 IDM’s supplied **10.08 / 6.72** references use MiB/s; decimal equivalents are shown above. Ratios and chart bars use matching decimal MB/s. These results describe two internet paths on this date. **Ghost Downloader could not be benchmarked headlessly yet**; no numbers are claimed.
 
-[Method, ranges and source data](docs/BENCHMARK.md) · [Raw confirmation output](reports/release-0.1.3-bench.log).
+[Method, ranges and source data](docs/BENCHMARK.md). The raw confirmation log previously stored under `reports/` is not present in the current tree.
 
 ### BitTorrent (Debian 13.7.0 amd64 netinst, v0.1.8)
 
@@ -34,7 +34,7 @@ Legal torrent: `https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/debian-
 | aria2c | 2 | — | 49.9 | 15.15 |
 | aria2c | 3 | — | 50.4 | 14.99 |
 
-**Summary:** Jyroxa **median ~16.4 s / ~50 MiB/s**, metadata **~282 ms**. aria2c **~50 s / ~15 MiB/s** (tuned flags). Raw TSV: [reports/torrent-bench-0.1.8.tsv](reports/torrent-bench-0.1.8.tsv).
+**Summary:** Jyroxa **median ~16.4 s / ~50 MiB/s**, metadata **~282 ms**. aria2c **~50 s / ~15 MiB/s** (tuned flags). The raw TSV previously stored at `reports/torrent-bench-0.1.8.tsv` is not present in the current tree. The same figures are recorded in the [v0.1.8 GitHub release notes](https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.1.8).
 
 **Not in v0.1.8:** BEP-19 web seeds via the multi-connection HTTP engine (librqbit peers/DHT only for now).
 
@@ -59,12 +59,16 @@ Legal torrent: `https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/debian-
 
 ### Android
 
+Android source is in this repository. It is not a published package on the current stable release, and v0.2 Android qualification is incomplete.
+
 - Material 3 UI with dynamic color
 - Foreground service notification with pause/cancel actions
 - Saved download history and a Wi‑Fi-only option in settings
 - JNI bridge to `libjyroxa_ffi.so` built via `cargo-ndk`
 
 ## Screenshots
+
+These captures use example/fixture download data. Speeds, remaining times, and task states are illustrative, not benchmarks.
 
 Main window:
 
@@ -95,7 +99,7 @@ Download the published Windows and browser packages from [GitHub Releases](https
 
 For Android, see the [build instructions](android/README.md).
 
-Before trying the Fetchlumo v0.2 preview over a previous installation, read the [upgrade and recovery guide](docs/migration/UPGRADE.md).
+Fetchlumo v0.2.0-rc.1 is an unpublished draft prerelease for qualification. It is not the public latest release, the Windows candidate installer is unsigned, and the HTTP throughput gate versus v0.1.15 has not passed. Before trying a v0.2 candidate over a previous installation, read the [upgrade and recovery guide](docs/migration/UPGRADE.md).
 
 ## Build from source
 

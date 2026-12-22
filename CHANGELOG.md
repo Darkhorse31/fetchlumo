@@ -1,5 +1,7 @@
 ## 0.2.0-rc.1
 
+Draft prerelease / release candidate. This is not the public stable release. The published stable packages remain Jyroxa v0.1.15. The Windows candidate installer is unsigned. Fetchlumo name and domain clearance is pending. HTTP throughput versus the v0.1.15 baseline has not passed the release gate. Android qualification remains incomplete.
+
 ### Fetchlumo release candidate
 
 - Apply the supplied Fetchlumo logo kit to platform icons, installer artwork and the website.
@@ -9,7 +11,7 @@
 ### Android download results
 
 - Report a failed transfer when the native engine cannot start. Show completion only after the engine succeeds and the output file matches its reported size.
-- Preserve download IDs and checkpoint progress through retries and app upgrades. Use compatible file locking on Android shared storage.
+- Preserve download IDs and checkpoint progress through retries in earlier verified emulator checks. Compatible file locking is used on Android shared storage. Full v0.2 Android retry, lifecycle, device, and release-signing qualification remains open.
 
 ### Desktop queue and browser integration
 

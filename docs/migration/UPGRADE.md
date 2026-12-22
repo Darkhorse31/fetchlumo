@@ -1,6 +1,6 @@
 # Upgrading from Jyroxa to Fetchlumo
 
-Fetchlumo v0.2 introduces durable queue IDs, validated resume checkpoints and new branding. The v0.2 release candidate is intended for qualification. The published v0.1.15 release remains the stable baseline.
+Fetchlumo v0.2 introduces durable queue IDs, validated resume checkpoints and a display-name rebrand. Name and domain clearance is still pending. The v0.2.0-rc.1 candidate is an unpublished draft prerelease intended for qualification: the Windows installer is unsigned, the HTTP throughput gate versus v0.1.15 has not passed, and Android qualification is incomplete. The published v0.1.15 release remains the stable baseline.
 
 ## Installation identities
 

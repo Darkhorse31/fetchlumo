@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Features — Fetchlumo</title>
-  <meta name="description" content="Multi-connection HTTP, BitTorrent, browser extension, Telegram downloads, scheduler, settings, shortcuts, and Android builds in Fetchlumo.">
+  <meta name="description" content="Multi-connection HTTP, BitTorrent, browser extension, Telegram downloads, scheduler, settings, shortcuts, and Android source builds.">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
   <link rel="canonical" href="https://darkhorse31.github.io/fetchlumo/features.html">
   <script>
@@ -63,7 +63,7 @@
     <section class="feature-block" id="torrent">
       <h2>BitTorrent and magnets</h2>
       <p>Add torrent files or magnet URIs from the main window or CLI. Peers, DHT, LPD, and PEX go through embedded librqbit. BEP-19 web seeds via the HTTP multi-connection path are not in v0.1.8.</p>
-      <p class="stat-line">Measured on Debian 13.7.0 amd64 netinst (~756&nbsp;MiB): Jyroxa median ~16.4&nbsp;s / ~50&nbsp;MiB/s; aria2c 1.37.0 with tuned flags ~50&nbsp;s / ~15&nbsp;MiB/s (three runs each, same Windows host). Source: <code>reports/torrent-bench-0.1.8.tsv</code>.</p>
+      <p class="stat-line">Measured on Debian 13.7.0 amd64 netinst (~756&nbsp;MiB): Jyroxa median ~16.4&nbsp;s / ~50&nbsp;MiB/s; aria2c 1.37.0 with tuned flags ~50&nbsp;s / ~15&nbsp;MiB/s (three runs each, same Windows host). The same figures are listed in the <a href="https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.1.8">v0.1.8 release notes</a> and the README benchmark section. The raw TSV is not in the current repository tree.</p>
     </section>
 
     <section class="feature-block" id="media-downloads">
@@ -88,7 +88,7 @@
       <p>Settings → opens an in-app panel with persisted engine options.</p>
       <table class="spec-table">
         <tbody>
-          <tr><th>General</th><td>Download and temp directories, hide tray when minimized, start with Windows, language</td></tr>
+          <tr><th>General</th><td>Default save folder, category subfolders, close to tray, start with Windows, start minimized, notifications, prevent sleep, auto-resume</td></tr>
           <tr><th>Connections</th><td>Default segment count, connection timeout, user agent</td></tr>
           <tr><th>Speed</th><td>Global speed limit, per-download caps</td></tr>
           <tr><th>Scheduler</th><td>Start/stop times and days of week (<code>scheduler_start</code>, <code>scheduler_stop</code>, <code>scheduler_days</code>)</td></tr>
@@ -120,9 +120,9 @@
     <section class="feature-block" id="extension">
       <h2>Browser extension</h2>
       <ul class="feature-inline-list">
-        <li>Chrome, Edge, Brave (Chromium WebExtension), and Firefox packages in releases</li>
+        <li>Unpacked Chromium and Firefox extension ZIP on GitHub Releases, loaded manually. Current published zip name: <code>jyroxa-browser-extension.zip</code></li>
         <li>Intercepts downloads and sends them to <code>com.jyroxa.browser</code> via native messaging</li>
-        <li>Official Chromium extension ID <code>njgbdpacpmohafoefmcmnmhdjpjmjipe</code></li>
+        <li>Chromium extension ID used by the shipped key: <code>njgbdpacpmohafoefmcmnmhdjpjmjipe</code></li>
         <li>Optional video grab and file-type filters (<code>videoGrabEnabled</code>)</li>
         <li>Hold <kbd>Alt</kbd> when clicking a link to skip interception for about 30 seconds</li>
       </ul>
@@ -135,6 +135,7 @@
 
     <section class="feature-block" id="android">
       <h2>Android</h2>
+      <p>Android source is in the repository. The latest public release does not attach an APK, and v0.2 Android qualification is incomplete.</p>
       <ul class="feature-inline-list">
         <li>Material 3 UI with dynamic color</li>
         <li>Foreground download service with pause/cancel actions in the notification</li>
@@ -145,7 +146,7 @@
 
     <section class="feature-block" id="opensource">
       <h2>Open source and releases</h2>
-      <p>MIT License. Build from source with the GNU toolchain flow in <code>docs/BUILD_WINDOWS_GNU.md</code> or Gradle for Android. GitHub Releases provides the Windows installer, portable ZIP, browser extension and checksum file.</p>
+      <p>MIT License. Build from source with the GNU toolchain flow in <code>docs/BUILD_WINDOWS_GNU.md</code> or Gradle for Android. The current public latest release, Jyroxa v0.1.15, provides the Windows installer, portable ZIP, browser extension and checksum file. Fetchlumo name and domain clearance is pending.</p>
       <p><a href="https://github.com/Darkhorse31/fetchlumo/releases">Changelog and assets</a> · <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/CONTRIBUTING.md">Contributing guide</a></p>
     </section>
   </main>

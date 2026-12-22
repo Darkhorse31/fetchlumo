@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Install — Fetchlumo</title>
-  <meta name="description" content="Install Fetchlumo on Windows, set up the browser extension, or build the Android app from source.">
+  <meta name="description" content="Install the published Jyroxa v0.1.15 Windows packages, set up the browser extension, or build the Android app from source.">
   <link rel="canonical" href="https://darkhorse31.github.io/fetchlumo/install.html">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
   <script>
@@ -45,7 +45,7 @@
 
   <main id="main" class="steps">
     <h1 class="page-title">Install guide</h1>
-    <p class="page-intro">Get Windows and browser packages from <a href="https://github.com/Darkhorse31/fetchlumo/releases/latest">GitHub Releases</a>. Verify the download using the checksum file attached to the release.</p>
+    <p class="page-intro">The current public latest release is <a href="https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.1.15">Jyroxa v0.1.15</a>. Get those Windows and browser packages from <a href="https://github.com/Darkhorse31/fetchlumo/releases/latest">GitHub Releases</a>. Verify the download using the checksum file attached to that release. Fetchlumo v0.2.0-rc.1 is not published as the latest release.</p>
 
     <section class="section">
       <h2>Windows installer</h2>
@@ -59,20 +59,20 @@
     <section class="section">
       <h2>Portable ZIP</h2>
       <ol>
-        <li>Extract the portable ZIP to a folder you control. Published Jyroxa packages use <code>Jyroxa-*-windows-x64-portable.zip</code>, and new Fetchlumo builds use the Fetchlumo name.</li>
+        <li>Extract the portable ZIP to a folder you control. Published Jyroxa packages use <code>Jyroxa-*-windows-x64-portable.zip</code>. Unpublished Fetchlumo candidate builds use the Fetchlumo name.</li>
         <li>Keep the application, <code>WebView2Loader.dll</code>, <code>jyroxa-native-host.exe</code>, and <code>sidecars</code> directory together.</li>
-        <li>Run <code>Fetchlumo.exe</code> in the new build, or <code>Jyroxa.exe</code> in an existing package, once so the host manifest is written under your user profile.</li>
+        <li>Run <code>Jyroxa.exe</code> from a published package, or <code>Fetchlumo.exe</code> from a candidate build, once so the host manifest is written under your user profile.</li>
       </ol>
     </section>
 
     <section class="section">
       <h2>Browser extension</h2>
       <ol>
-        <li>Download <code>fetchlumo-browser-extension.zip</code> (or <code>jyroxa-browser-extension.zip</code> for an existing release) and extract it, or clone <code>extensions/browser</code>.</li>
+        <li>Download <code>jyroxa-browser-extension.zip</code> from the current published release and extract it, or clone <code>extensions/browser</code>. Candidate builds may name the zip <code>fetchlumo-browser-extension.zip</code>; that file is not attached to the public latest release.</li>
         <li>Build or install the desktop app first; start it once so <code>com.jyroxa.browser</code> is registered.</li>
         <li><strong>Chrome / Edge / Brave:</strong> open <code>chrome://extensions</code> or <code>edge://extensions</code> → Developer mode → Load unpacked → select the extension folder.</li>
         <li><strong>Firefox:</strong> <code>about:debugging</code> → This Firefox → Load Temporary Add-on → <code>manifest.json</code>.</li>
-        <li>In Fetchlumo → Settings → Browser, paste the extension ID if you use a custom unpacked build. Official Chromium ID: <code>njgbdpacpmohafoefmcmnmhdjpjmjipe</code>.</li>
+        <li>In the desktop app Settings → Browser, paste the extension ID if you use a custom unpacked build. Chromium extension ID used by the shipped key: <code>njgbdpacpmohafoefmcmnmhdjpjmjipe</code>.</li>
         <li>Hold <kbd>Alt</kbd> while clicking a link to skip interception for about 30 seconds.</li>
       </ol>
     </section>
@@ -84,9 +84,9 @@
         <strong>“Host not registered”</strong> in the extension popup means Chromium cannot find <code>com.jyroxa.browser</code>.
       </div>
       <ol>
-        <li>Install or update the desktop build and <strong>launch Fetchlumo once</strong> (portable: run from the folder that contains <code>jyroxa-native-host.exe</code>).</li>
+        <li>Install or update the desktop build and <strong>launch the desktop app once</strong> (published packages: Jyroxa; candidate builds: Fetchlumo). Portable: run from the folder that contains <code>jyroxa-native-host.exe</code>.</li>
         <li>Quit and reopen the browser completely—not only the tab—so it reloads native messaging manifests.</li>
-        <li>If you moved the portable folder, run Fetchlumo again from the new path to rewrite the host registration.</li>
+        <li>If you moved the portable folder, run the desktop app again from the new path to rewrite the host registration.</li>
         <li>Check that Settings → Browser lists your extension ID when using a non-default unpacked build.</li>
       </ol>
 
@@ -95,7 +95,7 @@
 
     <section class="section" id="android">
       <h2>Android</h2>
-      <p>Follow the <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/android/README.md">Android build instructions</a> to build the app from source.</p>
+      <p>The latest public release does not attach an Android APK. v0.2 Android qualification is incomplete. Follow the <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/android/README.md">Android build instructions</a> to build the app from source.</p>
     </section>
   </main>
 
