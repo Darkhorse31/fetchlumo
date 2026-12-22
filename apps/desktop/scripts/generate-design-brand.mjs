@@ -40,6 +40,7 @@ const write = (file, data) => fs.writeFileSync(file, data);
 write(path.join(brand, "fetchlumo-tray.png"), png(appIcon, 32));
 write(path.join(root, "apps/desktop/src/assets/logo.svg"), light);
 write(path.join(root, "apps/desktop/src/assets/logo-dark.svg"), dark);
+write(path.join(root, "apps/desktop/src/assets/app-icon.svg"), appIcon);
 write(path.join(root, "site/assets/logo.svg"), appIcon);
 write(path.join(desktop, "icon.ico"), icon);
 for (const [name, size] of [["32x32.png",32],["64x64.png",64],["128x128.png",128],["128x128@2x.png",256],["icon.png",512],["tray.png",32]]) {
