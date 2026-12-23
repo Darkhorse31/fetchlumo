@@ -24,6 +24,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.ConcurrentHashMap
 
 private const val START_FAILED = "The download engine could not start the transfer."
@@ -130,9 +131,10 @@ class DownloadRepository(
     }
 
     private fun loadPersistedDownloads() {
-        if (storageFile != null && storageFile.exists()) {
+        val file = storageFile ?: return
+        if (file.exists()) {
             try {
-                val raw = storageFile.readText()
+                val raw = file.readText()
                 if (raw.isNotBlank()) {
                     val loaded = json.decodeFromString<List<DownloadItem>>(raw)
                     // Nothing is transferring after a restart, so RUNNING/STARTING becomes PAUSED.
@@ -140,7 +142,10 @@ class DownloadRepository(
                     Log.i(TAG, "Loaded ${loaded.size} downloads from cache")
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "Failed loading cached downloads: ${e.message}")
+                // Parser messages quote the input, which holds signed URLs: log only the type.
+                Log.w(TAG, "Failed loading cached downloads: ${e.javaClass.simpleName}")
+                // The next save replaces the cache, so keep the unreadable copy for recovery.
+                runCatching { file.copyTo(File(file.path + ".corrupt"), overwrite = true) }
             }
         }
     }
@@ -152,7 +157,11 @@ class DownloadRepository(
                 try {
                     val data = json.encodeToString(_downloads.value)
                     val tempFile = File(file.parentFile, "${file.name}.tmp")
-                    tempFile.writeText(data)
+                    FileOutputStream(tempFile).use { out ->
+                        out.write(data.toByteArray())
+                        // Reach storage before the rename, so a power cut cannot leave an empty list.
+                        out.fd.sync()
+                    }
                     if (!tempFile.renameTo(file)) {
                         Log.w(TAG, "Could not replace the download cache")
                     }

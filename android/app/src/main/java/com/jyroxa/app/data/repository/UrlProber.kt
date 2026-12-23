@@ -29,6 +29,14 @@ data class ProbeResult(
     val responseCode: Int
 )
 
+/** Scheme, host and port only: user info, path and query can all carry credentials. */
+internal fun redactUrlForLog(url: String): String {
+    val uri = runCatching { URI(url.trim()) }.getOrNull()
+    val host = uri?.host ?: return "<unparseable url>"
+    val port = if (uri.port >= 0) ":${uri.port}" else ""
+    return "${uri.scheme}://$host$port"
+}
+
 /**
  * Probes HTTP/HTTPS URLs (HEAD followed by GET Range: bytes=0-0)
  * and extracts/sanitizes filenames according to RFC 5987 / URL heuristics.
@@ -138,7 +146,8 @@ object UrlProber {
             acceptRanges = connection?.getHeaderField("Accept-Ranges")
 
         } catch (e: Exception) {
-            Log.w(TAG, "HEAD probe failed for $trimmed: ${e.message}")
+            // Exception messages often repeat the full URL, so log only the type.
+            Log.w(TAG, "HEAD probe failed for ${redactUrlForLog(trimmed)}: ${e.javaClass.simpleName}")
         } finally {
             try {
                 connection?.disconnect()
@@ -203,7 +212,7 @@ object UrlProber {
                 }
 
             } catch (e: Exception) {
-                Log.w(TAG, "GET Range probe failed for $currentUrl: ${e.message}")
+                Log.w(TAG, "GET Range probe failed for ${redactUrlForLog(currentUrl)}: ${e.javaClass.simpleName}")
             } finally {
                 try {
                     connection?.inputStream?.close()

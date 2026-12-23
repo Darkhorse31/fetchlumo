@@ -1,0 +1,124 @@
+# Android v0.2 qualification audit (FL-013)
+
+23 December 2026. Branch `qual/android-v0.2`, base `9d48492`. Changes are uncommitted.
+
+**Android v0.2 is not qualified.** This audit covers code reading, JVM unit tests and Gradle dry runs. No emulator or device was started, no APK was built, and no cargo or `cargo ndk` command was run.
+
+Requirements source: `FETCHLUMO_HANDOVER_GROK.md` (FL-013, Priority 4, resume list) and `docs/audit/SPRINT18_LOGO_WINDOWS_RELEASE.md`. Neither file is in this worktree; both were read from the root checkout without modification.
+
+Paths below are relative to `android/app/src/main/java/com/jyroxa/app/` unless they start with `android/` or `crates/`.
+
+## Unit tests
+
+```powershell
+# JAVA_HOME, ANDROID_HOME and GRADLE_USER_HOME point into %USERPROFILE%\.jyroxa-tools
+cd android
+.\gradlew.bat testDebugUnitTest -x buildCargoNdk --offline --no-daemon --max-workers=2 --rerun-tasks
+```
+
+| Run | Result |
+| --- | --- |
+| Baseline, before changes (without `--rerun-tasks`) | 24 tests, 0 failures, 0 errors, 0 skipped |
+| Final | **28 tests, 0 failures, 0 errors, 0 skipped** (`BUILD SUCCESSFUL`) |
+
+Final per class: `DataModelTest` 6, `DownloadCompletionTest` 3, `DownloadIdsTest` 5, `JyroxaNativeTest` 3, `QualificationRegressionTest` 4 (new), `UrlProberTest` 7.
+
+These run on the host JVM without `libjyroxa_ffi.so`. They do not exercise Android services, permissions, WorkManager or the native engine.
+
+## Passed
+
+Checked by reading code, plus a test where one is named. None of these is a device result.
+
+| Item | Evidence |
+| --- | --- |
+| Foreground service declaration | `android/app/src/main/AndroidManifest.xml`: `DownloadService` is `exported="false"`, type `dataSync`, with both foreground-service permissions. |
+| Notification intents | `service/DownloadService.kt` lines 252 and 264 use `FLAG_IMMUTABLE`. |
+| Boot and package-replaced recovery wiring | `receiver/BootReceiver.kt` enqueues unique work (`worker/WorkManagerHelper.kt`) with a network constraint. `worker/ResumeDownloadsWorker.kt` retries on metered networks under Wi-Fi only, and leaves records paused if the service cannot start. |
+| Process-death state | `data/repository/DownloadRepository.kt`: `sanitizeLoaded` turns running rows into paused and interrupted; manual pauses are not revived. Tested in `DownloadIdsTest`. |
+| No false completion | `resolveTransferState` requires engine completion and a matching file size. Tested in `DownloadCompletionTest`. |
+| Retry keeps the task ID | `retryDownload`. Tested in `DownloadIdsTest.failedRetryKeepsOriginalIdWhenEngineCannotStart`. |
+| Missing checkpoint keeps the payload | `hasRestartCandidate`. Tested in `DownloadIdsTest`. |
+| JNI signatures (source level) | The five externals in `JyroxaFfi.kt` match the `Java_com_jyroxa_app_JyroxaFfi_*` exports in `crates/jyroxa-ffi/src/lib.rs` (lines 298-351), which wrap work in `catch_unwind`. Symbol presence in a built `.so` was not checked. |
+| ABI list consistency | `android/app/build.gradle.kts`: `abiFilters` and the `cargo ndk -t` list are both `armeabi-v7a`, `arm64-v8a`, `x86_64`. |
+| Upgrade identity | `applicationId` is unchanged; `versionCode` is 16, v0.1.15 had 15. |
+| Minification | Release has `isMinifyEnabled = false`; `android/app/proguard-rules.pro` keeps native methods and app classes. |
+| Preferences | App code uses no `SharedPreferences`. No password, cookie or token fields exist. |
+| Keystores not tracked | `git ls-files android` lists no `keystore.properties` or keystore. `git check-ignore` matches `keystore.properties`, `*.jks`, `*.keystore`, and now `*.p12` and `*.pfx`. |
+| Preview APK untouched | `Fetchlumo-preview-debug.apk`: 45,162,198 bytes, SHA-256 `9a92afb0a5796ece4b06168f5f46ed551084b000d15bc0fa23843e57cfcf9307`, matching the handover. This worktree has no `jniLibs`. |
+
+## Fixed
+
+"Test" means a JVM test covers it. **"Unverified"** means it compiles but has not run on Android.
+
+| # | Problem | Fix | Verification |
+| --- | --- | --- | --- |
+| 1 | Resume, Retry and Resume All in the UI never started the foreground service, so after an app restart those transfers had no foreground protection. | `ui/screens/DownloadsScreen.kt` calls `DownloadService.start` (lines 132, 191, 196). | Unverified |
+| 2 | `ACTION_START` did not call `startForeground` when the service instance already existed and had left the foreground. Android kills an app that misses that call. | `service/DownloadService.kt` `onStartCommand` (line 274) promotes, then renders current state. | Unverified |
+| 3 | A `START_STICKY` restart after process death resumed nothing. | The null-intent path calls `resumeInterruptedDownloads()`. Manual pauses stay paused. | Unverified |
+| 4 | A refused foreground promotion would crash the service. | `startForegroundInternal` (line 97) catches `IllegalStateException`. | Unverified |
+| 5 | "All queued transfers finished successfully" appeared after Pause All or a failure if any old row was completed. The progress notification also stayed behind when idle. | `batchCompletedSuccessfully` (line 27) judges only the transfers that just ran. Idle removes the progress notification; success uses a separate ID. | Decision: test. Notification behaviour: unverified |
+| 6 | An unreadable download list was silently replaced by an empty one on the next save. | A `.corrupt` copy is kept (`DownloadRepository.kt` line 148). | Test |
+| 7 | The temp file was renamed without being synced. | `fd.sync()` before the rename (line 163). | Unverified (power loss not testable here) |
+| 8 | Full source URLs, including query strings and user info, went to logcat from the prober. The cache parser error could also quote them. | `redactUrlForLog` (`data/repository/UrlProber.kt` line 33) logs scheme, host and port; only exception class names are logged. | Redaction: test |
+| 9 | The plaintext download list, which may hold signed URLs, was included in backups. | Excluded from cloud backup and legacy full backup in `android/app/src/main/res/xml/backup_rules.xml` and `data_extraction_rules.xml`. Side effect: history is not restored from those backups, including device transfer on Android 11 and lower. Android 12+ device transfer still copies it. | Rule text: test. `bmgr` run: not done |
+| 10 | On Android 7-10, writing to public `Downloads/Jyroxa` had no runtime permission request, and Android 10 lacked legacy storage mode. | `AndroidManifest.xml`: `WRITE_EXTERNAL_STORAGE` `maxSdkVersion` 29 and `requestLegacyExternalStorage`. `MainActivity.kt` requests it on API 29 and lower. | Unverified |
+| 11 | Release builds without signing config would produce `app-release-unsigned.apk` and succeed; `exportReleaseApk` would then copy nothing. An incomplete properties file broke even debug configuration. | `android/app/build.gradle.kts`: environment fallback when `keystore.properties` is absent, and `packageRelease` / `packageReleaseBundle` fail if signing is incomplete. | Dry runs below |
+| 12 | `.p12` / `.pfx` keystores were not ignored. | `android/.gitignore`. | `git check-ignore` |
+| 13 | Signing docs did not describe the above; the APK name was outdated. | `android/README.md`. | Read |
+
+### Signing guard dry runs
+
+`gradlew.bat :app:packageRelease -x buildCargoNdk --dry-run --offline` resolves the task graph without executing tasks. Nothing was built or signed, and no key or properties file was created. Placeholder process variables pointed `storeFile` at the tracked `settings.gradle.kts`, then were removed.
+
+| Configuration | Result |
+| --- | --- |
+| No properties file, no variables | Fails: "Release signing is not configured" |
+| Key password missing | Fails with the same message |
+| All four set, file exists | Graph resolves (`BUILD SUCCESSFUL`) |
+| All four set, file missing | Fails with the same message |
+
+Not exercised: the `keystore.properties` path (no such file was written), wrong passwords or aliases, and real signing.
+
+Environment variables: `JYROXA_ANDROID_KEYSTORE_FILE`, `JYROXA_ANDROID_KEYSTORE_PASSWORD`, `JYROXA_ANDROID_KEY_ALIAS`, `JYROXA_ANDROID_KEY_PASSWORD`.
+
+## Still-Blocked
+
+### Needs an emulator or physical device (none run)
+
+| Scenario | What to check |
+| --- | --- |
+| Emulator reboot | Interrupted downloads resume and match checksums. Earlier sprints passed this; the code has changed since. |
+| Force-stop | Records stay intact and paused; manual resume works and starts the service. |
+| Process kill / low memory | Sticky restart resumes (fix 3). Android 12+ may refuse the promotion, leaving rows paused. |
+| Background and screen off / Doze | Transfer and notification survive, including Wi-Fi-only pause and automatic resume in the background. |
+| Notification controls | Pause All, Resume All, Cancel, completion and idle removal, with `POST_NOTIFICATIONS` granted and denied. |
+| Retry harness | The Sprint 18 fixture never issued a request. Still unqualified. |
+| API coverage | API 24-29 storage grant (fix 10), 30-33, and 34. |
+| Physical devices | `arm64-v8a` and `armeabi-v7a` have not been run. |
+| Backup and restore | `bmgr` backup/restore and device transfer (fix 9). |
+
+### Needs the owner or a build step
+
+| Item | State |
+| --- | --- |
+| Release signing key | Owner must supply the existing production identity. None was generated or changed. |
+| APK signing verification | No release APK exists. Run `apksigner verify --print-certs` and compare with the v0.1.15 certificate. |
+| Production upgrade | Install the signed v0.2 APK over signed v0.1.15 and check history. The `.debug` package cannot prove this. |
+| Native and APK build | Not built from this tree (`cargo` was out of bounds). |
+
+### Open findings, not changed
+
+| Finding | Evidence | Why left |
+| --- | --- | --- |
+| The checksum and speed-limit inputs are silently ignored, so a user may believe a file was verified. **Fix or hide before release.** | `ui/screens/AddDownloadScreen.kt` lines 80-81 are never passed on; `crates/jyroxa-ffi/src/lib.rs` lines 135-136 pass `None`. | Needs a Rust change or an owner UI decision. |
+| LinkGrabber invents sizes (100 MB or 75 MB) and marks failed probes online. | `data/repository/LinkProbeRepository.kt` lines 59 and 64-69. | Outside this audit's areas; small follow-up. |
+| Per-segment progress is simulated. | `generateSegments` in `DownloadRepository.kt`. | Needs engine data. |
+| "Default Threads" has no reader outside Settings; the auto-categorize setting likewise. | `ui/screens/SettingsScreen.kt`, `data/model/AppSettings.kt`. | Product behaviour. |
+| Download URLs are stored unencrypted in app-private `downloads_cache.json`. No Keystore protection. | `JyroxaApp.kt`, `DownloadRepository.kt`. | Needs a design and migration decision. |
+| No Storage Access Framework. A custom folder typed in Settings may not be writable on Android 11+. | `ui/screens/SettingsScreen.kt`, `JyroxaApp.kt`. | Feature work. |
+| Checkpoint lock uses `F_OFD_SETLK` (Linux 3.15+). Older Android kernels may fail it. Risk inferred, not reproduced. | `crates/jyroxa-core/src/state.rs` lines 52-69. | Rust; test on an old-kernel device. |
+| HTTP link probing is likely blocked by the default cleartext policy, while the Rust engine is not subject to it. Inferred. | `UrlProber.kt`; no `usesCleartextTraffic` in the manifest. | Security policy decision. |
+| The notification "Cancel" action pauses all transfers and stops the service. | `DownloadService.kt` `ACTION_STOP`. | Label or behaviour is an owner choice. |
+| `BootReceiver` is exported. | `AndroidManifest.xml`. | Kept to avoid changing the previously verified reboot path. |
+| `JyroxaNative`'s own externals have no matching native exports. The fallback is caught and unused. | `native/JyroxaNative.kt`. | Harmless dead code. |
+| `dataSync` time limits arrive with `targetSdk` 35. | `targetSdk` is 34. | Plan before raising it. |

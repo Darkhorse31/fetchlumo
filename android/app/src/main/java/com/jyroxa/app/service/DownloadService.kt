@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.jyroxa.app.MainActivity
 import com.jyroxa.app.R
@@ -22,6 +23,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
+/** True when every transfer seen running since the service was last idle ended as completed. */
+internal fun batchCompletedSuccessfully(batch: Set<Long>, downloads: List<DownloadItem>): Boolean {
+    if (batch.isEmpty()) return false
+    val states = downloads.associate { it.id to it.state }
+    return batch.all { states[it] == DownloadState.COMPLETED }
+}
+
 /**
  * Foreground service of type "dataSync" running downloads reliably in the background
  * with ongoing rich notifications displaying real-time progress, speed, ETA, and quick
@@ -31,10 +39,14 @@ class DownloadService : Service() {
 
     private val serviceScope = CoroutineScope(Dispatchers.Main + Job())
     private lateinit var notificationManager: NotificationManager
+    private val activeBatch = mutableSetOf<Long>()
 
     companion object {
+        private const val TAG = "DownloadService"
         const val CHANNEL_ID = "jyroxa_downloads_channel"
         const val NOTIFICATION_ID = 1001
+        // Separate from the foreground notification, which is removed when idle.
+        private const val COMPLETED_NOTIFICATION_ID = 1002
 
         const val ACTION_START = "com.jyroxa.app.action.START_SERVICE"
         const val ACTION_PAUSE_ALL = "com.jyroxa.app.action.PAUSE_ALL"
@@ -82,15 +94,22 @@ class DownloadService : Service() {
         }
     }
 
-    private fun startForegroundInternal(notification: Notification) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+    private fun startForegroundInternal(notification: Notification): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            true
+        } catch (e: IllegalStateException) {
+            // Android 12+ can refuse a promotion from the background; do not crash on it.
+            Log.w(TAG, "Could not enter the foreground", e)
+            false
         }
     }
 
@@ -106,105 +125,110 @@ class DownloadService : Service() {
     }
 
     private fun observeDownloads() {
-        val app = application as JyroxaApp
-        val repo = app.downloadRepository
-
+        val repo = (application as JyroxaApp).downloadRepository
         serviceScope.launch {
-            repo.downloads.collect { downloads ->
-                val activeDownloads = downloads.filter { it.state.isRunning }
-                val isWifiOnlyActive = app.settings.value.wifiOnly && app.networkMonitor.checkIsUnmetered().not()
-                val isPausedForWifi = isWifiOnlyActive && downloads.any { it.state == DownloadState.PAUSED }
+            repo.downloads.collect { render(it) }
+        }
+    }
 
-                if (activeDownloads.isEmpty()) {
-                    if (isPausedForWifi) {
-                        // Show Wi-Fi paused notification with Resume & Cancel
-                        val wifiPausedNotification = NotificationCompat.Builder(this@DownloadService, CHANNEL_ID)
-                            .setContentTitle(getString(R.string.app_name))
-                            .setContentText(getString(R.string.notification_paused_wifi_only))
-                            .setSmallIcon(R.drawable.ic_notification)
-                            .setOngoing(true)
-                            .setOnlyAlertOnce(true)
-                            .setContentIntent(createContentIntent())
-                            .addAction(
-                                R.drawable.ic_play,
-                                getString(R.string.notification_action_resume),
-                                createActionPendingIntent(ACTION_RESUME_ALL)
-                            )
-                            .addAction(
-                                R.drawable.ic_cancel,
-                                getString(R.string.notification_action_cancel),
-                                createActionPendingIntent(ACTION_STOP)
-                            )
-                            .build()
-                        startForegroundInternal(wifiPausedNotification)
-                        return@collect
-                    }
+    private fun render(downloads: List<DownloadItem>) {
+        val app = application as JyroxaApp
+        val activeDownloads = downloads.filter { it.state.isRunning }
+        val isWifiOnlyActive = app.settings.value.wifiOnly && app.networkMonitor.checkIsUnmetered().not()
+        val isPausedForWifi = isWifiOnlyActive && downloads.any { it.state == DownloadState.PAUSED }
 
-                    // Detach or complete when no tasks running
-                    val hasCompleted = downloads.any { it.state == DownloadState.COMPLETED }
-                    if (hasCompleted) {
-                        notificationManager.notify(
-                            NOTIFICATION_ID,
-                            buildIdleNotification(getString(R.string.notification_all_completed))
-                        )
-                    }
-                    stopForeground(STOP_FOREGROUND_DETACH)
-                    return@collect
-                }
-
-                val totalSpeed = activeDownloads.sumOf { it.speedBps }
-                val totalBytes = activeDownloads.sumOf { it.totalBytes }
-                val downloadedBytes = activeDownloads.sumOf { it.downloadedBytes }
-                val overallProgress = if (totalBytes > 0) {
-                    ((downloadedBytes.toDouble() / totalBytes) * 100).toInt().coerceIn(0, 100)
-                } else 0
-
-                val title: String
-                val text: String
-
-                if (activeDownloads.size == 1) {
-                    val single = activeDownloads.first()
-                    title = single.fileName
-                    text = "$overallProgress% • ${single.formattedSpeedAndAvg} • ${single.formattedEta}"
-                } else {
-                    title = resources.getQuantityString(
-                        R.plurals.active_downloads_count,
-                        activeDownloads.size,
-                        activeDownloads.size
-                    )
-                    val activeEtas = activeDownloads.mapNotNull { it.etaSeconds }.filter { it > 0 }
-                    val maxEta = activeEtas.maxOrNull()
-                    val etaFormatted = if (maxEta != null) {
-                        if (maxEta < 60) "${maxEta}s left"
-                        else if (maxEta < 3600) "${maxEta / 60}m ${maxEta % 60}s left"
-                        else "${maxEta / 3600}h ${(maxEta % 3600) / 60}m left"
-                    } else "--:--"
-
-                    text = "$overallProgress% • ${DownloadItem.formatBytesSpeed(totalSpeed)} • $etaFormatted"
-                }
-
-                val notificationBuilder = NotificationCompat.Builder(this@DownloadService, CHANNEL_ID)
-                    .setContentTitle(title)
-                    .setContentText(text)
+        if (activeDownloads.isEmpty()) {
+            if (isPausedForWifi) {
+                // Show Wi-Fi paused notification with Resume & Cancel
+                val wifiPausedNotification = NotificationCompat.Builder(this, CHANNEL_ID)
+                    .setContentTitle(getString(R.string.app_name))
+                    .setContentText(getString(R.string.notification_paused_wifi_only))
                     .setSmallIcon(R.drawable.ic_notification)
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
-                    .setProgress(100, overallProgress, totalBytes <= 0)
                     .setContentIntent(createContentIntent())
                     .addAction(
-                        R.drawable.ic_pause,
-                        getString(R.string.notification_action_pause),
-                        createActionPendingIntent(ACTION_PAUSE_ALL)
+                        R.drawable.ic_play,
+                        getString(R.string.notification_action_resume),
+                        createActionPendingIntent(ACTION_RESUME_ALL)
                     )
                     .addAction(
                         R.drawable.ic_cancel,
                         getString(R.string.notification_action_cancel),
                         createActionPendingIntent(ACTION_STOP)
                     )
-
-                startForegroundInternal(notificationBuilder.build())
+                    .build()
+                startForegroundInternal(wifiPausedNotification)
+                return
             }
+
+            // Nothing is running: drop the progress notification, and announce success only for
+            // the transfers that just ran.
+            val completed = batchCompletedSuccessfully(activeBatch, downloads)
+            activeBatch.clear()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            if (completed) {
+                notificationManager.notify(
+                    COMPLETED_NOTIFICATION_ID,
+                    buildIdleNotification(getString(R.string.notification_all_completed))
+                )
+            }
+            return
         }
+
+        activeBatch.addAll(activeDownloads.map { it.id })
+
+        val totalSpeed = activeDownloads.sumOf { it.speedBps }
+        val totalBytes = activeDownloads.sumOf { it.totalBytes }
+        val downloadedBytes = activeDownloads.sumOf { it.downloadedBytes }
+        val overallProgress = if (totalBytes > 0) {
+            ((downloadedBytes.toDouble() / totalBytes) * 100).toInt().coerceIn(0, 100)
+        } else 0
+
+        val title: String
+        val text: String
+
+        if (activeDownloads.size == 1) {
+            val single = activeDownloads.first()
+            title = single.fileName
+            text = "$overallProgress% • ${single.formattedSpeedAndAvg} • ${single.formattedEta}"
+        } else {
+            title = resources.getQuantityString(
+                R.plurals.active_downloads_count,
+                activeDownloads.size,
+                activeDownloads.size
+            )
+            val activeEtas = activeDownloads.mapNotNull { it.etaSeconds }.filter { it > 0 }
+            val maxEta = activeEtas.maxOrNull()
+            val etaFormatted = if (maxEta != null) {
+                if (maxEta < 60) "${maxEta}s left"
+                else if (maxEta < 3600) "${maxEta / 60}m ${maxEta % 60}s left"
+                else "${maxEta / 3600}h ${(maxEta % 3600) / 60}m left"
+            } else "--:--"
+
+            text = "$overallProgress% • ${DownloadItem.formatBytesSpeed(totalSpeed)} • $etaFormatted"
+        }
+
+        val notificationBuilder = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setProgress(100, overallProgress, totalBytes <= 0)
+            .setContentIntent(createContentIntent())
+            .addAction(
+                R.drawable.ic_pause,
+                getString(R.string.notification_action_pause),
+                createActionPendingIntent(ACTION_PAUSE_ALL)
+            )
+            .addAction(
+                R.drawable.ic_cancel,
+                getString(R.string.notification_action_cancel),
+                createActionPendingIntent(ACTION_STOP)
+            )
+
+        startForegroundInternal(notificationBuilder.build())
     }
 
     private fun buildIdleNotification(message: String): Notification {
@@ -244,6 +268,15 @@ class DownloadService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val app = application as JyroxaApp
         when (intent?.action) {
+            // Each startForegroundService() must be answered by startForeground(), even if this
+            // instance already left the foreground. A null intent is a START_STICKY restart
+            // after the process was killed, so pick the interrupted transfers back up.
+            ACTION_START, null -> {
+                if (startForegroundInternal(buildInitialNotification())) {
+                    if (intent == null) app.downloadRepository.resumeInterruptedDownloads()
+                    render(app.downloadRepository.downloads.value)
+                }
+            }
             ACTION_PAUSE_ALL -> app.downloadRepository.pauseAll()
             ACTION_RESUME_ALL -> app.downloadRepository.resumeAll()
             ACTION_STOP -> {

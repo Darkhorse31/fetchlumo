@@ -26,13 +26,13 @@ Outputs under `app/src/main/jniLibs/{armeabi-v7a,arm64-v8a,x86_64}/libjyroxa_ffi
 
 ## Build signed release APK
 
-Configure signing in git-ignored `android/keystore.properties` (see template in this file’s history). Then:
+Configure signing in git-ignored `android/keystore.properties` (template below). When that file is absent, Gradle reads `JYROXA_ANDROID_KEYSTORE_FILE`, `JYROXA_ANDROID_KEYSTORE_PASSWORD`, `JYROXA_ANDROID_KEY_ALIAS` and `JYROXA_ANDROID_KEY_PASSWORD` from the environment. Release packaging fails if neither source is complete. Then:
 
 ```bash
 ./gradlew :app:assembleRelease :app:exportReleaseApk
 ```
 
-Distribution copy: `../dist/Jyroxa-<version>-universal.apk`.
+Distribution copy: `../dist/Fetchlumo-<version>-universal.apk`.
 
 ## Debug
 

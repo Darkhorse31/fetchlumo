@@ -14,6 +14,39 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+// Release signing comes from android/keystore.properties when it exists, otherwise from the
+// environment. Values are never printed.
+val releaseSigning: Map<String, String?> = mapOf(
+    "storeFile" to "JYROXA_ANDROID_KEYSTORE_FILE",
+    "storePassword" to "JYROXA_ANDROID_KEYSTORE_PASSWORD",
+    "keyAlias" to "JYROXA_ANDROID_KEY_ALIAS",
+    "keyPassword" to "JYROXA_ANDROID_KEY_PASSWORD"
+).mapValues { (property, variable) ->
+    val value = if (keystorePropertiesFile.exists()) {
+        keystoreProperties.getProperty(property)
+    } else {
+        providers.environmentVariable(variable).orNull
+    }
+    value?.takeIf { it.isNotBlank() }
+}
+val releaseStoreFile = releaseSigning["storeFile"]?.let { rootProject.file(it) }
+val releaseSigningReady = releaseSigning.values.none { it == null } && releaseStoreFile?.isFile == true
+
+// Fail closed: without signing, Gradle would write app-release-unsigned.apk and report success.
+gradle.taskGraph.whenReady {
+    val packagesRelease = allTasks.any {
+        it.project == project && (it.name == "packageRelease" || it.name == "packageReleaseBundle")
+    }
+    if (packagesRelease && !releaseSigningReady) {
+        throw GradleException(
+            "Release signing is not configured: provide android/keystore.properties " +
+                "(storeFile, storePassword, keyAlias, keyPassword) or the JYROXA_ANDROID_KEYSTORE_FILE, " +
+                "JYROXA_ANDROID_KEYSTORE_PASSWORD, JYROXA_ANDROID_KEY_ALIAS and JYROXA_ANDROID_KEY_PASSWORD " +
+                "environment variables. The keystore file must exist."
+        )
+    }
+}
+
 android {
     namespace = "com.jyroxa.app"
     compileSdk = 34
@@ -41,11 +74,11 @@ android {
 
     signingConfigs {
         create("release") {
-            if (keystorePropertiesFile.exists()) {
-                keyAlias = keystoreProperties["keyAlias"] as String
-                keyPassword = keystoreProperties["keyPassword"] as String
-                storeFile = rootProject.file(keystoreProperties["storeFile"] as String)
-                storePassword = keystoreProperties["storePassword"] as String
+            if (releaseSigningReady) {
+                keyAlias = releaseSigning["keyAlias"]
+                keyPassword = releaseSigning["keyPassword"]
+                storeFile = releaseStoreFile
+                storePassword = releaseSigning["storePassword"]
             }
         }
     }
@@ -57,7 +90,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            if (keystorePropertiesFile.exists()) {
+            if (releaseSigningReady) {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
