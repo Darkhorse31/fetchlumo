@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -77,8 +76,6 @@ fun AddDownloadScreen(
     var fileName by remember { mutableStateOf("") }
     var outputDir by remember { mutableStateOf(defaultDirectory) }
     var connections by remember { mutableFloatStateOf(8f) }
-    var speedLimitKb by remember { mutableStateOf("") }
-    var sha256Checksum by remember { mutableStateOf("") }
 
     var isProbing by remember { mutableStateOf(false) }
     var probeResult by remember { mutableStateOf<ProbeResult?>(null) }
@@ -352,47 +349,6 @@ fun AddDownloadScreen(
                         onValueChange = { connections = it },
                         valueRange = 1f..32f,
                         steps = 30
-                    )
-                }
-            }
-
-            // Optional Speed Limit & Checksums Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                ),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = "Advanced Options (Optional)",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-
-                    OutlinedTextField(
-                        value = speedLimitKb,
-                        onValueChange = { speedLimitKb = it },
-                        label = { Text("Speed Limit (KB/s, leave empty for max)") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        leadingIcon = {
-                            Icon(Icons.Default.Speed, contentDescription = null)
-                        }
-                    )
-
-                    OutlinedTextField(
-                        value = sha256Checksum,
-                        onValueChange = { sha256Checksum = it },
-                        label = { Text("SHA-256 / MD5 Checksum Verification") },
-                        placeholder = { Text("e.g. 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
                     )
                 }
             }

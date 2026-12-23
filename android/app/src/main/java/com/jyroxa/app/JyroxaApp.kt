@@ -4,8 +4,10 @@ import android.app.Application
 import android.os.Environment
 import android.util.Log
 import com.jyroxa.app.data.model.AppSettings
+import com.jyroxa.app.data.repository.AesGcmStorageCipher
 import com.jyroxa.app.data.repository.DownloadRepository
 import com.jyroxa.app.data.repository.LinkProbeRepository
+import com.jyroxa.app.data.repository.androidKeystoreKey
 import com.jyroxa.app.util.NetworkMonitor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,7 +51,8 @@ class JyroxaApp : Application() {
         downloadRepository = DownloadRepository(
             scope = appScope,
             storageFile = cacheFile,
-            networkMonitor = networkMonitor
+            networkMonitor = networkMonitor,
+            cipher = AesGcmStorageCipher(::androidKeystoreKey)
         )
         downloadRepository.setWifiOnlyEnforced(_settings.value.wifiOnly)
 

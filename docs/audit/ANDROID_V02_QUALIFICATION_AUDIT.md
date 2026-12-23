@@ -1,12 +1,50 @@
 # Android v0.2 qualification audit (FL-013)
 
-23 December 2026. Branch `qual/android-v0.2`, base `9d48492`. Changes are uncommitted.
+23 December 2026. Branch `qual/android-v0.2`, base `9d48492`. First pass: `6581d29`. A second pass fixed the findings listed under "Second pass".
 
 **Android v0.2 is not qualified.** This audit covers code reading, JVM unit tests and Gradle dry runs. No emulator or device was started, no APK was built, and no cargo or `cargo ndk` command was run.
 
 Requirements source: `FETCHLUMO_HANDOVER_GROK.md` (FL-013, Priority 4, resume list) and `docs/audit/SPRINT18_LOGO_WINDOWS_RELEASE.md`. Neither file is in this worktree; both were read from the root checkout without modification.
 
 Paths below are relative to `android/app/src/main/java/com/jyroxa/app/` unless they start with `android/` or `crates/`.
+
+## Second pass: status
+
+"Fixed" means changed and covered as stated by host JVM tests. Nothing here has run on Android.
+
+| Item | Status | Reason |
+| --- | --- | --- |
+| 1. No-op checksum and speed-limit inputs | **Fixed** | Removed from Add Download. The JNI bridge accepts only URL, output and connections, and `crates/jyroxa-ffi/src/lib.rs` passes `None` for both, so real support stays blocked on a Rust change. No UI test (no Compose test on the JVM). |
+| 2. Notification "Cancel" only paused | **Fixed** | The button is gone from the running notification, which already had Pause All; the Wi-Fi-waiting notification offers Resume All and Pause All. `ACTION_STOP` was removed. Test: `AuditFindingsTest`. |
+| 3. `BootReceiver` hardening | **Fixed** | `onReceive` accepts only `BOOT_COMPLETED`, `LOCKED_BOOT_COMPLETED` and `MY_PACKAGE_REPLACED` (kept for upgrade recovery). The unprotected `QUICKBOOT_POWERON` was dropped. See the note below. Test: `AuditFindingsTest`. |
+| 4. Invented LinkGrabber sizes | **Fixed** | Size is shown only for a successful probe that reported one, otherwise "Unknown"; a failed probe is Offline. Test: `AuditFindingsTest`. |
+| 5. Plaintext persisted URLs | **Fixed** | AES-256-GCM with an Android Keystore key (`data/repository/StorageCipher.kt`); plaintext lists are encrypted on first load. Test: `StorageCipherTest` with a software key. The Keystore itself is unverified. |
+| Pause / Resume, per item and all | **Fixed** | See below. Test: `PauseResumeTest` with a fake engine and network. |
+
+### Boot receiver requirement
+
+Android 12+ requires `android:exported` to be **declared** on a component with an intent filter; it does not require `true`. The [receiver documentation](https://developer.android.com/guide/topics/manifest/receiver-element) says a receiver with `exported="false"` still receives system broadcasts. `true` was kept so the reboot path is unchanged; switching to `false` is worth doing once a reboot can be tested. No `android:permission` was added: `RECEIVE_BOOT_COMPLETED` is a normal permission any app can hold, so it would not restrict senders. The protection is that the three accepted actions are protected broadcasts, plus the action check. `LOCKED_BOOT_COMPLETED` is accepted but not registered, because the app is not direct-boot aware and cannot read its list before unlock.
+
+### Pause / Resume changes
+
+- Pause All also clears pending Wi-Fi and recovery resumes, so nothing restarts by itself afterwards.
+- Resume applies only to paused or failed rows. A transfer that finished while being paused is verified as completed, not marked failed; one the engine has dropped is started again.
+- A manually paused row with saved bytes but no checkpoint is no longer overwritten after a restart. It stays paused with a message.
+- Resume and Resume All on a metered network with Wi-Fi only now wait for Wi-Fi and survive process death. Turning Wi-Fi only off resumes them.
+- Downloads shows Pause All and Resume All together when both apply.
+
+### Encryption limits
+
+- If the Keystore cannot encrypt, the list is saved in plaintext in app-private storage (logged) rather than lost.
+- If it cannot decrypt, the file is kept as `downloads_cache.json.corrupt` and the list starts empty. It is not restored automatically.
+- The list is now excluded from Android 12+ device transfer too, because the key does not move. Android 12+ users therefore lose history on a device transfer.
+- The list is re-encrypted on each save (about once a second while downloading). Cost on a real Keystore is unmeasured.
+
+### Noted, not changed
+
+- LinkGrabber category chips: the selected category survives Clear and a new analysis. If the new links have none of it, its chip is hidden and the list looks empty until "All" is tapped.
+- LinkGrabber batch: names are de-duplicated against files on disk only, so two links with the same file name in one batch can get the same output path.
+- A source without range support has no checkpoint, so its partial transfer cannot resume after process death.
 
 ## Unit tests
 
@@ -19,9 +57,10 @@ cd android
 | Run | Result |
 | --- | --- |
 | Baseline, before changes (without `--rerun-tasks`) | 24 tests, 0 failures, 0 errors, 0 skipped |
-| Final | **28 tests, 0 failures, 0 errors, 0 skipped** (`BUILD SUCCESSFUL`) |
+| First pass | 28 tests, 0 failures, 0 errors, 0 skipped |
+| Second pass (without `--rerun-tasks`; the test task ran) | **47 tests, 0 failures, 0 errors, 0 skipped** (`BUILD SUCCESSFUL`) |
 
-Final per class: `DataModelTest` 6, `DownloadCompletionTest` 3, `DownloadIdsTest` 5, `JyroxaNativeTest` 3, `QualificationRegressionTest` 4 (new), `UrlProberTest` 7.
+Per class: `AuditFindingsTest` 4, `DataModelTest` 6, `DownloadCompletionTest` 3, `DownloadIdsTest` 5, `JyroxaNativeTest` 3, `PauseResumeTest` 11, `QualificationRegressionTest` 4, `StorageCipherTest` 4, `UrlProberTest` 7.
 
 These run on the host JVM without `libjyroxa_ffi.so`. They do not exercise Android services, permissions, WorkManager or the native engine.
 
@@ -32,7 +71,7 @@ Checked by reading code, plus a test where one is named. None of these is a devi
 | Item | Evidence |
 | --- | --- |
 | Foreground service declaration | `android/app/src/main/AndroidManifest.xml`: `DownloadService` is `exported="false"`, type `dataSync`, with both foreground-service permissions. |
-| Notification intents | `service/DownloadService.kt` lines 252 and 264 use `FLAG_IMMUTABLE`. |
+| Notification intents | `service/DownloadService.kt` uses `FLAG_IMMUTABLE`. |
 | Boot and package-replaced recovery wiring | `receiver/BootReceiver.kt` enqueues unique work (`worker/WorkManagerHelper.kt`) with a network constraint. `worker/ResumeDownloadsWorker.kt` retries on metered networks under Wi-Fi only, and leaves records paused if the service cannot start. |
 | Process-death state | `data/repository/DownloadRepository.kt`: `sanitizeLoaded` turns running rows into paused and interrupted; manual pauses are not revived. Tested in `DownloadIdsTest`. |
 | No false completion | `resolveTransferState` requires engine completion and a matching file size. Tested in `DownloadCompletionTest`. |
@@ -60,7 +99,7 @@ Checked by reading code, plus a test where one is named. None of these is a devi
 | 6 | An unreadable download list was silently replaced by an empty one on the next save. | A `.corrupt` copy is kept (`DownloadRepository.kt` line 148). | Test |
 | 7 | The temp file was renamed without being synced. | `fd.sync()` before the rename (line 163). | Unverified (power loss not testable here) |
 | 8 | Full source URLs, including query strings and user info, went to logcat from the prober. The cache parser error could also quote them. | `redactUrlForLog` (`data/repository/UrlProber.kt` line 33) logs scheme, host and port; only exception class names are logged. | Redaction: test |
-| 9 | The plaintext download list, which may hold signed URLs, was included in backups. | Excluded from cloud backup and legacy full backup in `android/app/src/main/res/xml/backup_rules.xml` and `data_extraction_rules.xml`. Side effect: history is not restored from those backups, including device transfer on Android 11 and lower. Android 12+ device transfer still copies it. | Rule text: test. `bmgr` run: not done |
+| 9 | The plaintext download list, which may hold signed URLs, was included in backups. | Excluded from cloud backup and legacy full backup in `android/app/src/main/res/xml/backup_rules.xml` and `data_extraction_rules.xml`. Side effect: history is not restored from those backups, including device transfer on Android 11 and lower. The second pass also excluded it from Android 12+ device transfer. | Rule text: test. `bmgr` run: not done |
 | 10 | On Android 7-10, writing to public `Downloads/Jyroxa` had no runtime permission request, and Android 10 lacked legacy storage mode. | `AndroidManifest.xml`: `WRITE_EXTERNAL_STORAGE` `maxSdkVersion` 29 and `requestLegacyExternalStorage`. `MainActivity.kt` requests it on API 29 and lower. | Unverified |
 | 11 | Release builds without signing config would produce `app-release-unsigned.apk` and succeed; `exportReleaseApk` would then copy nothing. An incomplete properties file broke even debug configuration. | `android/app/build.gradle.kts`: environment fallback when `keystore.properties` is absent, and `packageRelease` / `packageReleaseBundle` fail if signing is incomplete. | Dry runs below |
 | 12 | `.p12` / `.pfx` keystores were not ignored. | `android/.gitignore`. | `git check-ignore` |
@@ -91,11 +130,12 @@ Environment variables: `JYROXA_ANDROID_KEYSTORE_FILE`, `JYROXA_ANDROID_KEYSTORE_
 | Force-stop | Records stay intact and paused; manual resume works and starts the service. |
 | Process kill / low memory | Sticky restart resumes (fix 3). Android 12+ may refuse the promotion, leaving rows paused. |
 | Background and screen off / Doze | Transfer and notification survive, including Wi-Fi-only pause and automatic resume in the background. |
-| Notification controls | Pause All, Resume All, Cancel, completion and idle removal, with `POST_NOTIFICATIONS` granted and denied. |
+| Notification controls | Pause All, Resume All, per-item Pause/Resume, completion and idle removal, with `POST_NOTIFICATIONS` granted and denied. |
 | Retry harness | The Sprint 18 fixture never issued a request. Still unqualified. |
 | API coverage | API 24-29 storage grant (fix 10), 30-33, and 34. |
 | Physical devices | `arm64-v8a` and `armeabi-v7a` have not been run. |
 | Backup and restore | `bmgr` backup/restore and device transfer (fix 9). |
+| Keystore encryption | Upgrade from a plaintext list, restart and reboot, then check history. |
 
 ### Needs the owner or a build step
 
@@ -110,15 +150,10 @@ Environment variables: `JYROXA_ANDROID_KEYSTORE_FILE`, `JYROXA_ANDROID_KEYSTORE_
 
 | Finding | Evidence | Why left |
 | --- | --- | --- |
-| The checksum and speed-limit inputs are silently ignored, so a user may believe a file was verified. **Fix or hide before release.** | `ui/screens/AddDownloadScreen.kt` lines 80-81 are never passed on; `crates/jyroxa-ffi/src/lib.rs` lines 135-136 pass `None`. | Needs a Rust change or an owner UI decision. |
-| LinkGrabber invents sizes (100 MB or 75 MB) and marks failed probes online. | `data/repository/LinkProbeRepository.kt` lines 59 and 64-69. | Outside this audit's areas; small follow-up. |
 | Per-segment progress is simulated. | `generateSegments` in `DownloadRepository.kt`. | Needs engine data. |
 | "Default Threads" has no reader outside Settings; the auto-categorize setting likewise. | `ui/screens/SettingsScreen.kt`, `data/model/AppSettings.kt`. | Product behaviour. |
-| Download URLs are stored unencrypted in app-private `downloads_cache.json`. No Keystore protection. | `JyroxaApp.kt`, `DownloadRepository.kt`. | Needs a design and migration decision. |
 | No Storage Access Framework. A custom folder typed in Settings may not be writable on Android 11+. | `ui/screens/SettingsScreen.kt`, `JyroxaApp.kt`. | Feature work. |
 | Checkpoint lock uses `F_OFD_SETLK` (Linux 3.15+). Older Android kernels may fail it. Risk inferred, not reproduced. | `crates/jyroxa-core/src/state.rs` lines 52-69. | Rust; test on an old-kernel device. |
 | HTTP link probing is likely blocked by the default cleartext policy, while the Rust engine is not subject to it. Inferred. | `UrlProber.kt`; no `usesCleartextTraffic` in the manifest. | Security policy decision. |
-| The notification "Cancel" action pauses all transfers and stops the service. | `DownloadService.kt` `ACTION_STOP`. | Label or behaviour is an owner choice. |
-| `BootReceiver` is exported. | `AndroidManifest.xml`. | Kept to avoid changing the previously verified reboot path. |
 | `JyroxaNative`'s own externals have no matching native exports. The fallback is caught and unused. | `native/JyroxaNative.kt`. | Harmless dead code. |
 | `dataSync` time limits arrive with `targetSdk` 35. | `targetSdk` is 34. | Plan before raising it. |

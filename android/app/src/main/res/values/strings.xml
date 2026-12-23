@@ -15,7 +15,6 @@
     <string name="notification_downloading">%1$d active download(s)</string>
     <string name="notification_action_pause">Pause All</string>
     <string name="notification_action_resume">Resume All</string>
-    <string name="notification_action_cancel">Cancel</string>
 
     <!-- General Actions -->
     <string name="action_start">Start</string>

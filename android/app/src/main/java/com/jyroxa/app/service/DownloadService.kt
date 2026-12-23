@@ -30,10 +30,23 @@ internal fun batchCompletedSuccessfully(batch: Set<Long>, downloads: List<Downlo
     return batch.all { states[it] == DownloadState.COMPLETED }
 }
 
+internal enum class NotificationAction(val action: String, val icon: Int, val label: Int) {
+    PAUSE_ALL(DownloadService.ACTION_PAUSE_ALL, R.drawable.ic_pause, R.string.notification_action_pause),
+    RESUME_ALL(DownloadService.ACTION_RESUME_ALL, R.drawable.ic_play, R.string.notification_action_resume)
+}
+
+/** Buttons offered while transfers run, or while they wait for Wi-Fi. Neither cancels anything. */
+internal fun notificationActions(waitingForWifi: Boolean): List<NotificationAction> =
+    if (waitingForWifi) {
+        listOf(NotificationAction.RESUME_ALL, NotificationAction.PAUSE_ALL)
+    } else {
+        listOf(NotificationAction.PAUSE_ALL)
+    }
+
 /**
  * Foreground service of type "dataSync" running downloads reliably in the background
  * with ongoing rich notifications displaying real-time progress, speed, ETA, and quick
- * Pause and Cancel PendingIntent action controls.
+ * Pause All and Resume All PendingIntent action controls.
  */
 class DownloadService : Service() {
 
@@ -51,7 +64,6 @@ class DownloadService : Service() {
         const val ACTION_START = "com.jyroxa.app.action.START_SERVICE"
         const val ACTION_PAUSE_ALL = "com.jyroxa.app.action.PAUSE_ALL"
         const val ACTION_RESUME_ALL = "com.jyroxa.app.action.RESUME_ALL"
-        const val ACTION_STOP = "com.jyroxa.app.action.STOP_SERVICE"
 
         fun start(context: Context) {
             val intent = Intent(context, DownloadService::class.java).apply {
@@ -62,13 +74,6 @@ class DownloadService : Service() {
             } else {
                 context.startService(intent)
             }
-        }
-
-        fun stop(context: Context) {
-            val intent = Intent(context, DownloadService::class.java).apply {
-                action = ACTION_STOP
-            }
-            context.startService(intent)
         }
     }
 
@@ -135,11 +140,13 @@ class DownloadService : Service() {
         val app = application as JyroxaApp
         val activeDownloads = downloads.filter { it.state.isRunning }
         val isWifiOnlyActive = app.settings.value.wifiOnly && app.networkMonitor.checkIsUnmetered().not()
-        val isPausedForWifi = isWifiOnlyActive && downloads.any { it.state == DownloadState.PAUSED }
+        // Manual pauses are not waiting for Wi-Fi, so they do not keep the notification.
+        val isPausedForWifi = isWifiOnlyActive &&
+            downloads.any { it.state == DownloadState.PAUSED && it.interrupted }
 
         if (activeDownloads.isEmpty()) {
             if (isPausedForWifi) {
-                // Show Wi-Fi paused notification with Resume & Cancel
+                // Show Wi-Fi paused notification with Resume All & Pause All
                 val wifiPausedNotification = NotificationCompat.Builder(this, CHANNEL_ID)
                     .setContentTitle(getString(R.string.app_name))
                     .setContentText(getString(R.string.notification_paused_wifi_only))
@@ -147,16 +154,7 @@ class DownloadService : Service() {
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
                     .setContentIntent(createContentIntent())
-                    .addAction(
-                        R.drawable.ic_play,
-                        getString(R.string.notification_action_resume),
-                        createActionPendingIntent(ACTION_RESUME_ALL)
-                    )
-                    .addAction(
-                        R.drawable.ic_cancel,
-                        getString(R.string.notification_action_cancel),
-                        createActionPendingIntent(ACTION_STOP)
-                    )
+                    .addActions(notificationActions(waitingForWifi = true))
                     .build()
                 startForegroundInternal(wifiPausedNotification)
                 return
@@ -217,18 +215,13 @@ class DownloadService : Service() {
             .setOnlyAlertOnce(true)
             .setProgress(100, overallProgress, totalBytes <= 0)
             .setContentIntent(createContentIntent())
-            .addAction(
-                R.drawable.ic_pause,
-                getString(R.string.notification_action_pause),
-                createActionPendingIntent(ACTION_PAUSE_ALL)
-            )
-            .addAction(
-                R.drawable.ic_cancel,
-                getString(R.string.notification_action_cancel),
-                createActionPendingIntent(ACTION_STOP)
-            )
+            .addActions(notificationActions(waitingForWifi = false))
 
         startForegroundInternal(notificationBuilder.build())
+    }
+
+    private fun NotificationCompat.Builder.addActions(actions: List<NotificationAction>) = apply {
+        actions.forEach { addAction(it.icon, getString(it.label), createActionPendingIntent(it.action)) }
     }
 
     private fun buildIdleNotification(message: String): Notification {
@@ -279,11 +272,6 @@ class DownloadService : Service() {
             }
             ACTION_PAUSE_ALL -> app.downloadRepository.pauseAll()
             ACTION_RESUME_ALL -> app.downloadRepository.resumeAll()
-            ACTION_STOP -> {
-                app.downloadRepository.pauseAll()
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
-            }
         }
         return START_STICKY
     }

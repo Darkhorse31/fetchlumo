@@ -60,7 +60,7 @@ Legal torrent: `https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/debian-
 ### Android
 
 - Material 3 UI with dynamic color
-- Foreground service notification with pause/cancel actions
+- Foreground service notification with Pause All / Resume All actions
 - Saved download history and a Wi‑Fi-only option in settings
 - JNI bridge to `libjyroxa_ffi.so` built via `cargo-ndk`
 

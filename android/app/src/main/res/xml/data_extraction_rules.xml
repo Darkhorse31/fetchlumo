@@ -13,6 +13,8 @@
         <include domain="sharedpref" path="."/>
         <include domain="file" path="."/>
         <exclude domain="file" path="downloads/"/>
+        <!-- Encrypted with a key that stays on this device, so a copy would be unreadable. -->
+        <exclude domain="file" path="downloads_cache.json"/>
         <exclude domain="file" path="downloads_cache.json.tmp"/>
         <exclude domain="file" path="downloads_cache.json.corrupt"/>
     </device-transfer>

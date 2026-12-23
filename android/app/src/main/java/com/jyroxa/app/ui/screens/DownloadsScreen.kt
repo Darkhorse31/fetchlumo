@@ -122,11 +122,12 @@ fun DownloadsScreen(
                     }
                 },
                 actions = {
-                    if (activeCount > 0) {
+                    if (activeCount > 0 || downloads.any { it.interrupted }) {
                         IconButton(onClick = { downloadRepository.pauseAll() }) {
                             Icon(Icons.Default.PauseCircle, contentDescription = "Pause All")
                         }
-                    } else if (downloads.any { it.state == DownloadState.PAUSED }) {
+                    }
+                    if (downloads.any { it.state == DownloadState.PAUSED }) {
                         IconButton(onClick = {
                             downloadRepository.resumeAll()
                             DownloadService.start(context)

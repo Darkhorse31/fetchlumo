@@ -69,5 +69,8 @@ class QualificationRegressionTest {
             assertTrue("cloud backup includes $name", rule in cloud)
             assertTrue("legacy backup includes $name", rule in legacy)
         }
+        // The list is encrypted with a device-bound key, so transferring it is useless.
+        val transfer = extraction.substringAfter("<device-transfer>").substringBefore("</device-transfer>")
+        assertTrue("<exclude domain=\"file\" path=\"downloads_cache.json\"/>" in transfer)
     }
 }
