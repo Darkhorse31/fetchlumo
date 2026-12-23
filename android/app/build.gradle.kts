@@ -52,7 +52,7 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.jyroxa.app"
+        applicationId = "com.fetchlumo.app"
         minSdk = 24
         targetSdk = 34
         versionCode = 16

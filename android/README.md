@@ -2,7 +2,8 @@
 
 Kotlin + Jetpack Compose (Material 3) frontend for **Jyroxa**, with JNI into `crates/jyroxa-ffi` (`libjyroxa_ffi.so`).
 
-- Package: `com.jyroxa.app`
+- Application ID: `com.fetchlumo.app` (debug builds: `com.fetchlumo.app.debug`)
+- Kotlin package and Gradle `namespace`: `com.jyroxa.app`
 - Native entry: `com.jyroxa.app.JyroxaFfi` ↔ `Java_com_jyroxa_app_JyroxaFfi_*`
 - High-level bridge: `com.jyroxa.app.native.JyroxaNative`
 

@@ -8,6 +8,8 @@ Requirements source: `FETCHLUMO_HANDOVER_GROK.md` (FL-013, Priority 4, resume li
 
 Paths below are relative to `android/app/src/main/java/com/jyroxa/app/` unless they start with `android/` or `crates/`.
 
+**Application ID:** the owner approved switching `applicationId` to `com.fetchlumo.app` because the app is not published on the Play Store. It is a fresh install with no v0.1.15 Play Store upgrade constraint; an installed `com.jyroxa.app` is a separate app and its history does not carry over. The `namespace`, Kotlin packages and JNI names stay `com.jyroxa.app`.
+
 ## Second pass: status
 
 "Fixed" means changed and covered as stated by host JVM tests. Nothing here has run on Android.
@@ -79,7 +81,7 @@ Checked by reading code, plus a test where one is named. None of these is a devi
 | Missing checkpoint keeps the payload | `hasRestartCandidate`. Tested in `DownloadIdsTest`. |
 | JNI signatures (source level) | The five externals in `JyroxaFfi.kt` match the `Java_com_jyroxa_app_JyroxaFfi_*` exports in `crates/jyroxa-ffi/src/lib.rs` (lines 298-351), which wrap work in `catch_unwind`. Symbol presence in a built `.so` was not checked. |
 | ABI list consistency | `android/app/build.gradle.kts`: `abiFilters` and the `cargo ndk -t` list are both `armeabi-v7a`, `arm64-v8a`, `x86_64`. |
-| Upgrade identity | `applicationId` is unchanged; `versionCode` is 16, v0.1.15 had 15. |
+| Install identity | `applicationId` is `com.fetchlumo.app` (debug `com.fetchlumo.app.debug`); `versionCode` is 16. |
 | Minification | Release has `isMinifyEnabled = false`; `android/app/proguard-rules.pro` keeps native methods and app classes. |
 | Preferences | App code uses no `SharedPreferences`. No password, cookie or token fields exist. |
 | Keystores not tracked | `git ls-files android` lists no `keystore.properties` or keystore. `git check-ignore` matches `keystore.properties`, `*.jks`, `*.keystore`, and now `*.p12` and `*.pfx`. |
@@ -142,8 +144,8 @@ Environment variables: `JYROXA_ANDROID_KEYSTORE_FILE`, `JYROXA_ANDROID_KEYSTORE_
 | Item | State |
 | --- | --- |
 | Release signing key | Owner must supply the existing production identity. None was generated or changed. |
-| APK signing verification | No release APK exists. Run `apksigner verify --print-certs` and compare with the v0.1.15 certificate. |
-| Production upgrade | Install the signed v0.2 APK over signed v0.1.15 and check history. The `.debug` package cannot prove this. |
+| APK signing verification | No release APK exists. Run `apksigner verify --print-certs` and check the certificate is the intended release identity. |
+| Production install | Fresh install of the signed v0.2 APK. No upgrade from v0.1.15 applies, because the application ID changed. |
 | Native and APK build | Not built from this tree (`cargo` was out of bounds). |
 
 ### Open findings, not changed
