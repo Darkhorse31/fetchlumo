@@ -1,5 +1,7 @@
 # Headless Windows release verification
 
+This document lists required checks. It is not a statement that Fetchlumo v0.2.0-rc.1 has passed the production gate. The published stable release remains Jyroxa v0.1.15.
+
 Use the existing development environment and the worktree's `.toolbin` on PATH.
 Do not run the desktop executable for headless checks: `--minimized` still creates
 a webview. The opt-in harness uses the real desktop engine with an empty Tauri
