@@ -1,0 +1,15 @@
+Fetchlumo — a fast multi-connection download manager with a LinkGrabber
+
+Usage: jyroxa.exe <COMMAND>
+
+Commands:
+  get      Download a URL with multiple connections (and optional mirrors)
+  grab     Extract downloadable links from a URL, file or text (LinkGrabber)
+  resume   Resume a download from its `.jxstate` (or legacy `.sgstate`) file
+  bench    Benchmark single- vs multi-connection throughput for a URL
+  torrent  BitTorrent via librqbit (magnet, .torrent file, or torrent URL)
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version

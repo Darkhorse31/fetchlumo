@@ -1,0 +1,24 @@
+{
+  "before": "C:/Users/lenovo/Desktop/Jyroxa/.tasks/sprint18-logo-release/baseline/jyroxa.exe",
+  "before_sha256": "cf49b88057f82390b218b38446843c17d51a9e15c501b4f2daf420a6c680a934",
+  "before_version": "jyroxa 0.1.15",
+  "after": "portable sidecars/fetchlumo.exe from windows-candidate-17a40d9",
+  "after_sha256": "07253b8208801bd1b6b1d97bfa025461ea9823496c80c1c640934fcf3d522114",
+  "after_version": "fetchlumo 0.2.0-rc.1",
+  "repeat": 8,
+  "measurements": 36,
+  "timed": 32,
+  "payload_sha256": "486cc817b95d853d3c357ff283b204c0144bd255e73fe2deb1389493b257e3c0",
+  "unlimited": {
+    "before_mbps": 392.9714567280296,
+    "after_mbps": 309.5632270571141,
+    "delta_pct": -21.23,
+    "passed": false
+  },
+  "capped": {
+    "before_mbps": 73.31830176802634,
+    "after_mbps": 68.61558751879198,
+    "delta_pct": -6.41,
+    "passed": false
+  }
+}

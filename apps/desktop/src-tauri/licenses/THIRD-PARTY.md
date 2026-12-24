@@ -16,4 +16,7 @@ SHA-256 pins for the media binaries are recorded in scripts/video-sidecars.lock.
   by node.exe --version, and the matching source tag is available at
   https://github.com/nodejs/node/releases.
 - Fetchlumo source and application code are MIT licensed. The Tauri installer
-  template is attributed in windows/tauri-template-LICENSE-MIT.md.
+  template is attributed in licenses/tauri-template-LICENSE-MIT.md.
+- Microsoft Fluent System Icons used for generated desktop, tray, installer and
+  extension artwork are MIT licensed. The copyright notice is in
+  licenses/FLUENT-ICONS-LICENSE.txt.

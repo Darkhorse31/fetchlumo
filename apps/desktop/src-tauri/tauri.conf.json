@@ -46,6 +46,8 @@
       "licenses/THIRD-PARTY.md": "licenses/THIRD-PARTY.md",
       "licenses/yt-dlp-LICENSE.txt": "licenses/yt-dlp-LICENSE.txt",
       "licenses/yt-dlp-THIRD-PARTY-LICENSES.txt": "licenses/yt-dlp-THIRD-PARTY-LICENSES.txt",
+      "licenses/FLUENT-ICONS-LICENSE.txt": "licenses/FLUENT-ICONS-LICENSE.txt",
+      "licenses/tauri-template-LICENSE-MIT.md": "licenses/tauri-template-LICENSE-MIT.md",
       "../../../LICENSE": "licenses/Fetchlumo-LICENSE.txt"
     },
     "icon": [

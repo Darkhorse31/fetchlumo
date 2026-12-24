@@ -1,0 +1,7 @@
+{
+    "disk_ok":  true,
+    "threshold_gb":  20,
+    "skipped":  true,
+    "reason":  "Torrent qualification tests need public swarms, multi-gigabyte Debian payloads, and long completion windows. This session skipped live torrent, DHT, and release-gate torrent fixtures even though free space exceeded 20 GB.",
+    "free_gb":  34.32
+}

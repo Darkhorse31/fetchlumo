@@ -1,0 +1,9 @@
+
+name                                          expected                                                         actual  
+----                                          --------                                                         ------  
+Fetchlumo_0.2.0-rc.1_x64-setup.exe            5337f8c2d1e44ac1055d925a9472282b965f9f90710d2459912598b673e39024 5337f...
+Fetchlumo-0.2.0-rc.1-windows-x64-portable.zip 77428bdccc8ab7518eee2f09b6d3e7315c3c28f3c723c6c615f532774302164b 77428...
+fetchlumo-browser-extension.zip               6730950b373059c4d7599c555d751d8c266cf583e117daa5be68636359974eee 67309...
+
+
+

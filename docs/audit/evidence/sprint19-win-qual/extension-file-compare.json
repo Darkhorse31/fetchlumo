@@ -1,0 +1,110 @@
+[
+    {
+        "file":  "background.js",
+        "match":  true,
+        "source":  "012700ebfeaa13127945d1e81c2c57aaa86369eec4edfb384214d8500d94d192",
+        "packaged":  "012700ebfeaa13127945d1e81c2c57aaa86369eec4edfb384214d8500d94d192"
+    },
+    {
+        "file":  "content.js",
+        "match":  true,
+        "source":  "411018ff53c7d87e428886f5908cf203e7bb9494cfea3f8c73d818e6b1baa287",
+        "packaged":  "411018ff53c7d87e428886f5908cf203e7bb9494cfea3f8c73d818e6b1baa287"
+    },
+    {
+        "file":  "context-menus.js",
+        "match":  true,
+        "source":  "3e6f2b222401e10f58516e9cb802a2e66d77fcf0589a59e92c46859d8f662add",
+        "packaged":  "3e6f2b222401e10f58516e9cb802a2e66d77fcf0589a59e92c46859d8f662add"
+    },
+    {
+        "file":  "handoff-dedupe.js",
+        "match":  true,
+        "source":  "60fd4d793e911303809659cefbefb6c62329df4108fdc8eb9b2aac5197552912",
+        "packaged":  "60fd4d793e911303809659cefbefb6c62329df4108fdc8eb9b2aac5197552912"
+    },
+    {
+        "file":  "download-capture.js",
+        "match":  true,
+        "source":  "559f8d04ded9e0eb8fa33f172d567c214936494acd407e56eadb45766743ec3a",
+        "packaged":  "559f8d04ded9e0eb8fa33f172d567c214936494acd407e56eadb45766743ec3a"
+    },
+    {
+        "file":  "intercept.js",
+        "match":  true,
+        "source":  "6fa378642329bc87349cc2d92e66369e4cb58425395c1724598696cb0b0a622b",
+        "packaged":  "6fa378642329bc87349cc2d92e66369e4cb58425395c1724598696cb0b0a622b"
+    },
+    {
+        "file":  "manifest.json",
+        "match":  true,
+        "source":  "4b0b46b95c7d5fb6aec1754570b6bfc2ae62c0d1ec2f287a02a8a0e12ba4d83b",
+        "packaged":  "4b0b46b95c7d5fb6aec1754570b6bfc2ae62c0d1ec2f287a02a8a0e12ba4d83b"
+    },
+    {
+        "file":  "media-monitor.js",
+        "match":  true,
+        "source":  "0d526a780a14fbe17fb924bd2c89dae4350fd16094b16bf334d63373ee3acf8d",
+        "packaged":  "0d526a780a14fbe17fb924bd2c89dae4350fd16094b16bf334d63373ee3acf8d"
+    },
+    {
+        "file":  "native.js",
+        "match":  true,
+        "source":  "111bc44a4086cf5b659dba1f7d88f285539dba836014d892c9822e52f93ad1be",
+        "packaged":  "111bc44a4086cf5b659dba1f7d88f285539dba836014d892c9822e52f93ad1be"
+    },
+    {
+        "file":  "popup.css",
+        "match":  true,
+        "source":  "795e7a2ba244671f9d72cc2067304bd4c1eb080d7c1dba40a68f0b33cec349c0",
+        "packaged":  "795e7a2ba244671f9d72cc2067304bd4c1eb080d7c1dba40a68f0b33cec349c0"
+    },
+    {
+        "file":  "popup.html",
+        "match":  true,
+        "source":  "f08981aba07ec01d10ab47495cbae927fadac70abf57f5cc0865e93589c3377f",
+        "packaged":  "f08981aba07ec01d10ab47495cbae927fadac70abf57f5cc0865e93589c3377f"
+    },
+    {
+        "file":  "popup.js",
+        "match":  true,
+        "source":  "c92581337540375b8817adbd24d351de840ecd8599e5a83d527f44d908a799d0",
+        "packaged":  "c92581337540375b8817adbd24d351de840ecd8599e5a83d527f44d908a799d0"
+    },
+    {
+        "file":  "video-grab.css",
+        "match":  true,
+        "source":  "c5df8d0fc07e3c035d032fcf0e7471dc3e8b38c32d4d0a045101dfff9a1aff69",
+        "packaged":  "c5df8d0fc07e3c035d032fcf0e7471dc3e8b38c32d4d0a045101dfff9a1aff69"
+    },
+    {
+        "file":  "video-grab.js",
+        "match":  true,
+        "source":  "c0d857f007ca9ccd8afa383eb667ceaf09d818353a6208b97f3d98c0cdc780f6",
+        "packaged":  "c0d857f007ca9ccd8afa383eb667ceaf09d818353a6208b97f3d98c0cdc780f6"
+    },
+    {
+        "file":  "icons\\icon-16.png",
+        "match":  true,
+        "source":  "4d6d77b4a7c0aa6106ca99c31eae3f99fc9e1335fa056079cb87237db97dc8a2",
+        "packaged":  "4d6d77b4a7c0aa6106ca99c31eae3f99fc9e1335fa056079cb87237db97dc8a2"
+    },
+    {
+        "file":  "icons\\icon-32.png",
+        "match":  true,
+        "source":  "00bea75cbc9c291f9b6d23fb405e578131131553060bad75b77726f2efd7495e",
+        "packaged":  "00bea75cbc9c291f9b6d23fb405e578131131553060bad75b77726f2efd7495e"
+    },
+    {
+        "file":  "icons\\icon-48.png",
+        "match":  true,
+        "source":  "1bce06aa2ce3d2e217f0dcc7db2e6928373e93e9254195471305e7b9877ee810",
+        "packaged":  "1bce06aa2ce3d2e217f0dcc7db2e6928373e93e9254195471305e7b9877ee810"
+    },
+    {
+        "file":  "icons\\icon-128.png",
+        "match":  true,
+        "source":  "feb272cd08983fcb6c4e0fae0f5986c79a72216b58df018034aa801f27360e77",
+        "packaged":  "feb272cd08983fcb6c4e0fae0f5986c79a72216b58df018034aa801f27360e77"
+    }
+]

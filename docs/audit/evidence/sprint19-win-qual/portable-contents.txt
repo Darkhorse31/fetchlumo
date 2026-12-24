@@ -1,0 +1,18 @@
+licenses\
+sidecars\
+Fetchlumo.exe	20471808
+jyroxa-native-host.exe	725504
+Jyroxa.exe	20471808
+WebView2Loader.dll	160880
+licenses\Fetchlumo-LICENSE.txt	1091
+licenses\ffmpeg-build-README.txt	43845
+licenses\ffmpeg-LICENSE.txt	35821
+licenses\THIRD-PARTY.md	1204
+licenses\yt-dlp-LICENSE.txt	1235
+licenses\yt-dlp-THIRD-PARTY-LICENSES.txt	249743
+sidecars\fetchlumo.exe	11449856
+sidecars\ffmpeg.exe	110590976
+sidecars\jyroxa.exe	11450880
+sidecars\node-LICENSE.txt	157609
+sidecars\node.exe	91081032
+sidecars\yt-dlp.exe	23627865

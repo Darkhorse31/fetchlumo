@@ -1,0 +1,52 @@
+[
+    {
+        "needle":  "Fetchlumo-LICENSE.txt",
+        "ascii":  false,
+        "utf16":  false
+    },
+    {
+        "needle":  "THIRD-PARTY.md",
+        "ascii":  false,
+        "utf16":  false
+    },
+    {
+        "needle":  "ffmpeg-LICENSE.txt",
+        "ascii":  false,
+        "utf16":  false
+    },
+    {
+        "needle":  "yt-dlp-LICENSE.txt",
+        "ascii":  false,
+        "utf16":  false
+    },
+    {
+        "needle":  "node-LICENSE.txt",
+        "ascii":  false,
+        "utf16":  false
+    },
+    {
+        "needle":  "FLUENT-ICONS",
+        "ascii":  false,
+        "utf16":  false
+    },
+    {
+        "needle":  "tauri-template-LICENSE",
+        "ascii":  false,
+        "utf16":  false
+    },
+    {
+        "needle":  "jyroxa-browser-register.exe",
+        "ascii":  false,
+        "utf16":  false
+    },
+    {
+        "needle":  "jyroxa-native-host.exe",
+        "ascii":  false,
+        "utf16":  false
+    },
+    {
+        "needle":  "SECURITY.md",
+        "ascii":  false,
+        "utf16":  false
+    }
+]

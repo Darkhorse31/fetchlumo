@@ -1,0 +1,14 @@
+{
+    "portable_missing":  [
+                             "licenses\\FLUENT-ICONS-LICENSE.txt",
+                             "licenses\\tauri-template-LICENSE-MIT.md",
+                             "licenses\\SECURITY.md",
+                             "jyroxa-browser-register.exe",
+                             "LICENSE"
+                         ],
+    "extension_missing":  [
+                              "LICENSE",
+                              "NOTICE",
+                              "THIRD-PARTY.md"
+                          ]
+}
