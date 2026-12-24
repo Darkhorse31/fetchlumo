@@ -2,7 +2,7 @@
 
 <img src="assets/brand/fetchlumo-svg-kit/fetchlumo-app-icon.svg" width="96" height="96" alt="Fetchlumo" />
 
-Fetchlumo is the display name used for the unpublished v0.2 Windows candidate (formerly Jyroxa). Name and domain clearance is still pending, so this is not a cleared public brand. The currently published stable packages remain **Jyroxa v0.1.15** for Windows. The Rust engine provides adaptive multi-connection downloads, pause/resume, filename detection, LinkGrabber, tray and background downloads, and a desktop UI. Android exists in the source tree; the latest public release does not attach an APK, and v0.2 Android qualification is incomplete. There are no Linux or macOS packages in v0.2.
+Fetchlumo is the display name used for the unpublished v0.2 Windows candidate (formerly Jyroxa). Name and domain clearance is still pending, so this is not a cleared public brand. The currently published stable packages remain **Jyroxa v0.1.15** for Windows. The Rust engine provides adaptive multi-connection downloads, pause/resume, filename detection, LinkGrabber, tray and background downloads, and a desktop UI. Android exists in the source tree; the latest public release does not attach an APK. v0.2 Android emulator qualification passed under `com.fetchlumo.app.debug` (clean install alongside old `com.jyroxa.app.debug`, launch with no crashes, 48 MiB download with matching SHA-256, Pause/Resume holding paused state and resuming mid-chunk via byte ranges, 47/47 JVM unit tests). Physical arm64-v8a/armeabi-v7a device testing and the owner release signing key for `com.fetchlumo.app` are still pending before public release. There are no Linux or macOS packages in v0.2.
 
 [Project website](https://darkhorse31.github.io/fetchlumo/) · [GitHub Releases](https://github.com/Darkhorse31/fetchlumo/releases)
 
@@ -59,7 +59,7 @@ Legal torrent: `https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/debian-
 
 ### Android
 
-Android source is in this repository. It is not a published package on the current stable release, and v0.2 Android qualification is incomplete.
+Android source is in this repository. It is not a published package on the current stable release. v0.2 Android emulator qualification passed under `com.fetchlumo.app.debug` (clean install alongside old `com.jyroxa.app.debug`, launch with no crashes, 48 MiB download with matching SHA-256, Pause/Resume holding paused state and resuming mid-chunk via byte ranges, 47/47 JVM unit tests). Physical arm64-v8a/armeabi-v7a device testing and the owner release signing key for `com.fetchlumo.app` are still pending before public release.
 
 - Material 3 UI with dynamic color
 - Foreground service notification with Pause All / Resume All actions
