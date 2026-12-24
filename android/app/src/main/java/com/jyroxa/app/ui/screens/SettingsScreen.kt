@@ -384,9 +384,9 @@ fun SettingsScreen(
                 )
 
                 val jniStatus = if (JyroxaFfi.isLoaded()) {
-                    "Rust Core Engine (libjyroxa_ffi.so): Active"
+                    "Rust Core Engine: Active"
                 } else {
-                    "Rust Core Engine (libjyroxa_ffi.so): Simulated / Dev Mode"
+                    "Rust Core Engine: Simulated / Dev Mode"
                 }
                 Text(
                     text = jniStatus,

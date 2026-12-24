@@ -2,20 +2,20 @@
 
 <img src="assets/brand/fetchlumo-svg-kit/fetchlumo-app-icon.svg" width="96" height="96" alt="Fetchlumo" />
 
-Fetchlumo is the display name used for the unpublished v0.2 Windows candidate (formerly Jyroxa). Name and domain clearance is still pending, so this is not a cleared public brand. The currently published stable packages remain **Jyroxa v0.1.15** for Windows. The Rust engine provides adaptive multi-connection downloads, pause/resume, filename detection, LinkGrabber, tray and background downloads, and a desktop UI. Android exists in the source tree; the latest public release does not attach an APK. v0.2 Android emulator qualification passed under `com.fetchlumo.app.debug` (clean install alongside old `com.jyroxa.app.debug`, launch with no crashes, 48 MiB download with matching SHA-256, Pause/Resume holding paused state and resuming mid-chunk via byte ranges, 47/47 JVM unit tests). Physical arm64-v8a/armeabi-v7a device testing and the owner release signing key for `com.fetchlumo.app` are still pending before public release. There are no Linux or macOS packages in v0.2.
+Fetchlumo is the display name used for the unpublished v0.2 Windows candidate (formerly Jyroxa). Name and domain clearance is still pending, so this is not a cleared public brand. The currently published stable packages remain **Jyroxa v0.1.15** for Windows. The Rust engine provides adaptive multi-connection downloads, pause/resume, filename detection, LinkGrabber, tray and background downloads, and a desktop UI. Android exists in the source tree; the latest public release does not attach an APK. v0.2 Android emulator qualification passed under `com.fetchlumo.app.debug` (clean install alongside old `com.jyroxa.app.debug`, launch with no crashes, 48 MiB download with matching SHA-256, Pause/Resume holding paused state and resuming mid-chunk via byte ranges, 48/48 JVM unit tests). Physical arm64-v8a/armeabi-v7a device testing and the owner release signing key for `com.fetchlumo.app` are still pending before public release. There are no Linux or macOS packages in v0.2.
 
 [Project website](https://darkhorse31.github.io/fetchlumo/) · [GitHub Releases](https://github.com/Darkhorse31/fetchlumo/releases)
 
 ## Speed
 
-| Server | Jyroxa auto before, v0.1.2 (MB/s) | Jyroxa auto now, v0.1.3 (MB/s) | IDM 6.42 reference (MiB/s → MB/s) | Speedup vs IDM |
+| Server | Fetchlumo auto before, v0.1.2 (MB/s) | Fetchlumo auto now, v0.1.3 (MB/s) | IDM 6.42 reference (MiB/s → MB/s) | Speedup vs IDM |
 | --- | ---: | ---: | ---: | ---: |
 | Singapore (sin-speed.hetzner.com) | 5.52 | **24.59** | 10.08 → 10.57 | **2.33×** |
 | Falkenstein (fsn1-speed.hetzner.com) | 5.36 | **10.13** | 6.72 → 7.05 | **1.44×** |
 
-![Jyroxa auto and IDM 6.42 median throughput in decimal MB/s](docs/img/benchmark.svg)
+![Fetchlumo auto and IDM 6.42 median throughput in decimal MB/s](docs/img/benchmark.svg)
 
-Measured **2026-11-13**, same Windows PC, same Hetzner 100 MB files (100 MiB / 104,857,600 bytes), **median of three runs**. Jyroxa confirmation: 30-second cooldowns; historical v0.1.2 and IDM references: ten-second cooldowns. IDM was measured earlier that day and was not rerun for this release.
+Measured **2026-11-13**, same Windows PC, same Hetzner 100 MB files (100 MiB / 104,857,600 bytes), **median of three runs**. Fetchlumo confirmation: 30-second cooldowns; historical v0.1.2 and IDM references: ten-second cooldowns. IDM was measured earlier that day and was not rerun for this release.
 
 IDM’s supplied **10.08 / 6.72** references use MiB/s; decimal equivalents are shown above. Ratios and chart bars use matching decimal MB/s. These results describe two internet paths on this date. **Ghost Downloader could not be benchmarked headlessly yet**; no numbers are claimed.
 
@@ -23,18 +23,18 @@ IDM’s supplied **10.08 / 6.72** references use MiB/s; decimal equivalents are 
 
 ### BitTorrent (Debian 13.7.0 amd64 netinst, v0.1.8)
 
-Legal torrent: `https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/debian-13.7.0-amd64-netinst.iso.torrent` (~756 MiB payload). Three runs each on the same Windows host; aria2c 1.37.0 portable with `--bt-max-peers=200`, `--bt-request-peer-speed-limit=50M`, DHT/LPD/PEX enabled, and the same public tracker list as Jyroxa.
+Legal torrent: `https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/debian-13.7.0-amd64-netinst.iso.torrent` (~756 MiB payload). Three runs each on the same Windows host; aria2c 1.37.0 portable with `--bt-max-peers=200`, `--bt-request-peer-speed-limit=50M`, DHT/LPD/PEX enabled, and the same public tracker list as Fetchlumo.
 
 | Client | Run | Metadata (ms) | Total (s) | Avg (MiB/s) |
 | --- | ---: | ---: | ---: | ---: |
-| Jyroxa | 1 | 233 | 16.4 | 55.37 |
-| Jyroxa | 2 | 318 | 18.8 | 44.37 |
-| Jyroxa | 3 | 282 | 16.4 | 50.23 |
+| Fetchlumo | 1 | 233 | 16.4 | 55.37 |
+| Fetchlumo | 2 | 318 | 18.8 | 44.37 |
+| Fetchlumo | 3 | 282 | 16.4 | 50.23 |
 | aria2c | 1 | — | 50.5 | 14.96 |
 | aria2c | 2 | — | 49.9 | 15.15 |
 | aria2c | 3 | — | 50.4 | 14.99 |
 
-**Summary:** Jyroxa **median ~16.4 s / ~50 MiB/s**, metadata **~282 ms**. aria2c **~50 s / ~15 MiB/s** (tuned flags). The raw TSV previously stored at `reports/torrent-bench-0.1.8.tsv` is not present in the current tree. The same figures are recorded in the [v0.1.8 GitHub release notes](https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.1.8).
+**Summary:** Fetchlumo **median ~16.4 s / ~50 MiB/s**, metadata **~282 ms**. aria2c **~50 s / ~15 MiB/s** (tuned flags). The raw TSV previously stored at `reports/torrent-bench-0.1.8.tsv` is not present in the current tree. The same figures are recorded in the [v0.1.8 GitHub release notes](https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.1.8).
 
 **Not in v0.1.8:** BEP-19 web seeds via the multi-connection HTTP engine (librqbit peers/DHT only for now).
 
@@ -59,7 +59,7 @@ Legal torrent: `https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/debian-
 
 ### Android
 
-Android source is in this repository. It is not a published package on the current stable release. v0.2 Android emulator qualification passed under `com.fetchlumo.app.debug` (clean install alongside old `com.jyroxa.app.debug`, launch with no crashes, 48 MiB download with matching SHA-256, Pause/Resume holding paused state and resuming mid-chunk via byte ranges, 47/47 JVM unit tests). Physical arm64-v8a/armeabi-v7a device testing and the owner release signing key for `com.fetchlumo.app` are still pending before public release.
+Android source is in this repository. It is not a published package on the current stable release. v0.2 Android emulator qualification passed under `com.fetchlumo.app.debug` (clean install alongside old `com.jyroxa.app.debug`, launch with no crashes, 48 MiB download with matching SHA-256, Pause/Resume holding paused state and resuming mid-chunk via byte ranges, 48/48 JVM unit tests). Physical arm64-v8a/armeabi-v7a device testing and the owner release signing key for `com.fetchlumo.app` are still pending before public release.
 
 - Material 3 UI with dynamic color
 - Foreground service notification with Pause All / Resume All actions

@@ -67,7 +67,7 @@ import java.io.File
 fun AddDownloadScreen(
     downloadRepository: DownloadRepository,
     initialUrl: String? = null,
-    defaultDirectory: String = "/storage/emulated/0/Download/Jyroxa",
+    defaultDirectory: String = "/storage/emulated/0/Download/Fetchlumo",
     onDownloadStarted: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {

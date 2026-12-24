@@ -11,7 +11,7 @@ enum class DarkThemeConfig {
 
 @Serializable
 data class AppSettings(
-    val downloadDirectory: String = "/storage/emulated/0/Download/Jyroxa",
+    val downloadDirectory: String = "/storage/emulated/0/Download/Fetchlumo",
     val defaultConnections: Int = 8,
     val speedLimitKbps: Int = 0, // 0 = unlimited
     val wifiOnly: Boolean = false,

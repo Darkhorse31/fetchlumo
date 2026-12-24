@@ -1,10 +1,10 @@
 # HTTP transfer review
 
-Reference: Jyroxa revision `96d9d1b` and [Ghost Downloader revision
+Reference: Fetchlumo revision `96d9d1b` and [Ghost Downloader revision
 `0c56e253df731fd3b0628135cca10e373f0b5260`](https://github.com/XiaoYouChR/Ghost-Downloader-3/tree/0c56e253df731fd3b0628135cca10e373f0b5260),
 inspected on 2026-11-20. The latter identifies itself as version 4.5.1;
 it is the current source in the repository named Ghost-Downloader-3.
-No Ghost source was incorporated into Jyroxa.
+No Ghost source was incorporated into Fetchlumo.
 
 Before creating a transfer, Ghost's `features/http_pack/pack.py:41-125` performs
 a `GET` with `Range: bytes=1-1`, identity encoding, and a 30-second total timeout.
@@ -14,10 +14,10 @@ eight-way split described below happen after that metadata preparation.
 
 ## Source comparison
 
-Ghost references below are relative to its pinned repository. Jyroxa baseline
+Ghost references below are relative to its pinned repository. Fetchlumo baseline
 line numbers refer to the revision above; function names identify the changed code.
 
-| Concern | Ghost source and exact behavior | Jyroxa baseline | Change |
+| Concern | Ghost source and exact behavior | Fetchlumo baseline | Change |
 | --- | --- | --- | --- |
 | Metadata/start | `features/http_pack/task.py:171-179,393-429`: one initial range, confirm the first response, split its remainder into the configured count (default eight). | Prior: HEAD then `bytes=0-0`. Now: `bytes=0-` lead stream on the winning mirror while mirrors race; segment zero continues on the same connection; other workers start as soon as size is known. Fallback `bytes=0-0` when open range fails. | No separate metadata-only round trip on capable servers. |
 | Initial concurrency | `task.py:100,428`: eight default subworkers; resumed tasks fill up to that count at `523-525`. | `tuner.rs` + `hoststats.rs`: default eight; optional start at persisted best count per host; clamp by throttle cap and `max_connections`. | `.jyroxa/hoststats.json` remembers best count/throughput (7-day decay) and throttle caps (1-hour decay). |

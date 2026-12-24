@@ -1,6 +1,6 @@
-# Jyroxa Android app
+# Fetchlumo Android app
 
-Kotlin + Jetpack Compose (Material 3) frontend for **Jyroxa**, with JNI into `crates/jyroxa-ffi` (`libjyroxa_ffi.so`).
+Kotlin + Jetpack Compose (Material 3) frontend for **Fetchlumo**, with JNI into `crates/jyroxa-ffi` (`libjyroxa_ffi.so`).
 
 - Application ID: `com.fetchlumo.app` (debug builds: `com.fetchlumo.app.debug`)
 - Kotlin package and Gradle `namespace`: `com.jyroxa.app`

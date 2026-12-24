@@ -1,6 +1,6 @@
-# Contributing to Jyroxa
+# Contributing to Fetchlumo
 
-Thank you for helping improve Jyroxa. This project is MIT-licensed (Copyright Prateek Kumar);
+Thank you for helping improve Fetchlumo. This project is MIT-licensed (Copyright Prateek Kumar);
 by contributing you agree that your contributions will be released under the same license.
 
 ## Getting started

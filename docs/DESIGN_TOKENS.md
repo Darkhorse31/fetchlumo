@@ -1,4 +1,4 @@
-# Jyroxa desktop design
+# Fetchlumo desktop design
 
 Author: Prateek Kumar
 

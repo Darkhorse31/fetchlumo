@@ -67,7 +67,7 @@ fun LinkGrabberScreen(
     linkProbeRepository: LinkProbeRepository,
     downloadRepository: DownloadRepository,
     initialSharedText: String? = null,
-    defaultDownloadDirectory: String = "/storage/emulated/0/Download/Jyroxa",
+    defaultDownloadDirectory: String = "/storage/emulated/0/Download/Fetchlumo",
     onBatchAdded: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
