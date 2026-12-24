@@ -1,0 +1,23 @@
+[
+    {
+        "name":  "Fetchlumo_0.2.0-rc.1_x64-setup.exe",
+        "expected":  "5337f8c2d1e44ac1055d925a9472282b965f9f90710d2459912598b673e39024",
+        "actual":  "5337f8c2d1e44ac1055d925a9472282b965f9f90710d2459912598b673e39024",
+        "match":  true,
+        "bytes":  88138743
+    },
+    {
+        "name":  "Fetchlumo-0.2.0-rc.1-windows-x64-portable.zip",
+        "expected":  "77428bdccc8ab7518eee2f09b6d3e7315c3c28f3c723c6c615f532774302164b",
+        "actual":  "77428bdccc8ab7518eee2f09b6d3e7315c3c28f3c723c6c615f532774302164b",
+        "match":  true,
+        "bytes":  125124186
+    },
+    {
+        "name":  "fetchlumo-browser-extension.zip",
+        "expected":  "6730950b373059c4d7599c555d751d8c266cf583e117daa5be68636359974eee",
+        "actual":  "6730950b373059c4d7599c555d751d8c266cf583e117daa5be68636359974eee",
+        "match":  true,
+        "bytes":  23993
+    }
+]

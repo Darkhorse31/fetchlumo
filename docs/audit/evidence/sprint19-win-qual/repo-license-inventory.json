@@ -1,0 +1,56 @@
+[
+    {
+        "path":  "LICENSE",
+        "exists":  true,
+        "bytes":  1091,
+        "sha256":  "c116deee1484fa600611e15a3fc4126fd9503c5e77e3365782538cb53c03e66c"
+    },
+    {
+        "path":  "SECURITY.md",
+        "exists":  true,
+        "bytes":  1279,
+        "sha256":  "0f9bbd033163e264b25d5f87799c81d62ada162c41c847c56ca45094f343e2ff"
+    },
+    {
+        "path":  "docs\\FLUENT-ICONS-LICENSE.txt",
+        "exists":  true,
+        "bytes":  1095,
+        "sha256":  "02f1fa1f007abde79c6ca74520d3605929c19c35f25338310487e5e4c1de3bb6"
+    },
+    {
+        "path":  "apps\\desktop\\src-tauri\\windows\\tauri-template-LICENSE-MIT.md",
+        "exists":  true,
+        "bytes":  2190,
+        "sha256":  "4b5ec65123f8dfeaa07ea6b1452c06223b51f837dbdc0daaf23478657df01393"
+    },
+    {
+        "path":  "apps\\desktop\\src-tauri\\licenses\\THIRD-PARTY.md",
+        "exists":  true,
+        "bytes":  1204,
+        "sha256":  "b1288ec0acc5c4bda2dcfec2fe7dbcaee4b6dd86b619d3373d61c89e83911c5b"
+    },
+    {
+        "path":  "apps\\desktop\\src-tauri\\licenses\\ffmpeg-LICENSE.txt",
+        "exists":  true,
+        "bytes":  35821,
+        "sha256":  "0b383d5a63da644f628d99c33976ea6487ed89aaa59f0b3257992deac1171e6b"
+    },
+    {
+        "path":  "apps\\desktop\\src-tauri\\licenses\\ffmpeg-build-README.txt",
+        "exists":  true,
+        "bytes":  43845,
+        "sha256":  "a04c8f373eb2935092bc487f28826e164c1e634e150c306650c44636fba66c60"
+    },
+    {
+        "path":  "apps\\desktop\\src-tauri\\licenses\\yt-dlp-LICENSE.txt",
+        "exists":  true,
+        "bytes":  1235,
+        "sha256":  "640514163b17f977adc997cb16f51871122cfb0555ebad1a3f01e167b7ba8857"
+    },
+    {
+        "path":  "apps\\desktop\\src-tauri\\licenses\\yt-dlp-THIRD-PARTY-LICENSES.txt",
+        "exists":  true,
+        "bytes":  249743,
+        "sha256":  "db2c768518669620aa36c53b70e2471e47cb61c13905a96dd16df0f5f853dd29"
+    }
+]

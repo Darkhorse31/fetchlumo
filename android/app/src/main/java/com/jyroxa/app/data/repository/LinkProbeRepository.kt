@@ -12,7 +12,9 @@ import java.util.regex.Pattern
 /**
  * Handles text link scraping and HTTP probing (similar to JDownloader LinkGrabber).
  */
-class LinkProbeRepository {
+class LinkProbeRepository(
+    private val probe: suspend (String) -> ProbeResult = { UrlProber.probe(it) }
+) {
 
     private val _grabbedLinks = MutableStateFlow<List<GrabbedLink>>(emptyList())
     val grabbedLinks: StateFlow<List<GrabbedLink>> = _grabbedLinks.asStateFlow()
@@ -50,13 +52,14 @@ class LinkProbeRepository {
         // Probe each link asynchronously to obtain file size, redirect headers, etc.
         val updated = initialLinks.map { link ->
             try {
-                val probeResult = UrlProber.probe(link.url)
+                val probeResult = probe(link.url)
                 val ext = probeResult.suggestedFileName.substringAfterLast('.', link.fileExtension)
                 link.copy(
                     fileName = probeResult.suggestedFileName,
                     fileExtension = ext,
                     category = probeResult.suggestedCategory,
-                    fileSizeBytes = probeResult.contentLength ?: (if (probeResult.isOnline) 104_857_600L else null),
+                    // Unknown stays unknown; an error page's length is not the file's size.
+                    fileSizeBytes = probeResult.contentLength?.takeIf { probeResult.isOnline && it > 0 },
                     mimeType = probeResult.contentType,
                     isProbed = true,
                     isOnline = probeResult.isOnline
@@ -64,8 +67,8 @@ class LinkProbeRepository {
             } catch (e: Exception) {
                 link.copy(
                     isProbed = true,
-                    isOnline = true,
-                    fileSizeBytes = 78_643_200L
+                    isOnline = false,
+                    fileSizeBytes = null
                 )
             }
         }

@@ -2,7 +2,7 @@
 
 use std::io::Write;
 use std::sync::{Mutex, OnceLock};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crate::segment::Segment;
 
@@ -18,6 +18,16 @@ pub fn enabled() -> bool {
             Ok("1" | "true" | "yes")
         )
     })
+}
+
+pub(crate) fn http_timing(transfer: Duration, completion_sync: Duration) {
+    if enabled() {
+        eprintln!(
+            "\n[trace] http_timing transfer_seconds={:.9} completion_sync_seconds={:.9}",
+            transfer.as_secs_f64(),
+            completion_sync.as_secs_f64(),
+        );
+    }
 }
 
 pub struct Trace {

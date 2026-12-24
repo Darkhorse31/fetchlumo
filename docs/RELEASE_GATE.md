@@ -1,5 +1,7 @@
 # Headless Windows release verification
 
+This document lists required checks. It is not a statement that Fetchlumo v0.2.0-rc.1 has passed the production gate. The published stable release remains Jyroxa v0.1.15.
+
 Use the existing development environment and the worktree's `.toolbin` on PATH.
 Do not run the desktop executable for headless checks: `--minimized` still creates
 a webview. The opt-in harness uses the real desktop engine with an empty Tauri
@@ -72,3 +74,13 @@ files and run positions, and uses fresh host memory for every invocation. Its
 default eight timed runs per version include every sample, verify all payload
 hashes, and require both current medians to meet or exceed the published baseline.
 All checks must pass before packaging, merging, tagging, or publishing a release.
+
+`node scripts/release-gate.mjs` stages `jyroxa-release-gate.exe` from
+`CARGO_TARGET_DIR` or `target/release`. A portable ZIP or NSIS candidate does not
+contain that harness, so packaged-artifact inspection cannot replace the Cargo
+release-gate build. Packaged candidates can still be checked without Cargo:
+verify `SHA256SUMS.txt`, Authenticode status, ZIP integrity, bundled licenses,
+CLI `--version`/`--help`, sidecar `--version` output, and the yt-dlp/FFmpeg
+SHA-256 pins in `scripts/video-sidecars.lock.json`. Those artifact checks do not
+waive the headless session, live media, torrent, installer, rollback, credential,
+or storage-fault gates.

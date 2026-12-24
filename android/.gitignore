@@ -16,5 +16,9 @@
 local.properties
 keystore.properties
 keystore/*.jks
+*.jks
+*.keystore
+*.p12
+*.pfx
 app/build/
 app/src/main/jniLibs/

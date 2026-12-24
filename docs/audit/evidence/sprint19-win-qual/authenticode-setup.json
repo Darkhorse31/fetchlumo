@@ -1,0 +1,8 @@
+{
+    "Path":  "C:\\Users\\lenovo\\Desktop\\Jyroxa\\.tasks\\sprint18-logo-release\\windows-candidate-17a40d9\\Fetchlumo_0.2.0-rc.1_x64-setup.exe",
+    "Status":  "NotSigned",
+    "StatusMessage":  "The file C:\\Users\\lenovo\\Desktop\\Jyroxa\\.tasks\\sprint18-logo-release\\windows-candidate-17a40d9\\Fetchlumo_0.2.0-rc.1_x64-setup.exe is not digitally signed. You cannot run this script on the current system. For more information about running scripts and setting execution policy, see about_Execution_Policies at https:/go.microsoft.com/fwlink/?LinkID=135170",
+    "SignatureType":  "None",
+    "SignerCertificate":  null,
+    "TimeStamperCertificate":  null
+}

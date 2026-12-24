@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fetchlumo — open-source download manager for Windows and Android</title>
-  <meta name="description" content="Fetchlumo is a fast, open-source download manager with multi-connection HTTP, BitTorrent, browser integration, and a polished desktop UI.">
+  <title>Fetchlumo — open-source download manager</title>
+  <meta name="description" content="Fetchlumo is the display name for an unpublished v0.2 Windows candidate, formerly Jyroxa. Published stable packages remain Jyroxa v0.1.15 for Windows.">
   <meta name="author" content="Prateek Kumar">
   <link rel="canonical" href="https://darkhorse31.github.io/fetchlumo/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Fetchlumo — download manager">
-  <meta property="og:description" content="Rust engine, adaptive multi-connection downloads, torrents, browser extension, Windows and Android.">
+  <meta property="og:description" content="Rust engine, adaptive multi-connection downloads, torrents, browser extension. Published stable Windows packages remain Jyroxa v0.1.15.">
   <meta property="og:url" content="https://darkhorse31.github.io/fetchlumo/">
   <meta property="og:image" content="https://darkhorse31.github.io/fetchlumo/assets/og-image.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -58,18 +58,20 @@
       <div>
         <h1>Fetchlumo — downloads that stay under your control</h1>
         <p class="lead">
-          Fetchlumo (formerly Jyroxa) is an open-source download manager for Windows and Android. The Rust engine runs adaptive HTTP segments, BitTorrent and magnets, LinkGrabber extraction, tray and single-instance behavior, plus optional Telegram and browser handoff when you enable them.
+          Fetchlumo is the display name used for the unpublished v0.2 Windows candidate, formerly Jyroxa. Name and domain clearance is still pending. The currently published stable packages are Jyroxa v0.1.15 for Windows. The Rust engine runs adaptive HTTP segments, BitTorrent and magnets, LinkGrabber extraction, tray and single-instance behavior, plus optional Telegram and browser handoff when you enable them. Android source is in the repository; the latest public release does not attach an APK. There are no Linux or macOS packages in v0.2.
         </p>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="https://github.com/Darkhorse31/fetchlumo/releases/latest">Download for Windows</a>
+          <a class="btn btn-primary" href="https://github.com/Darkhorse31/fetchlumo/releases/latest">Download Jyroxa v0.1.15 for Windows</a>
           <a class="btn btn-ghost" href="install.html#android">Build for Android</a>
           <a class="btn btn-ghost" href="https://github.com/Darkhorse31/fetchlumo">View on GitHub</a>
         </div>
+        <p class="stat-line">GitHub Releases currently lists Jyroxa v0.1.15 as latest. Fetchlumo v0.2.0-rc.1 is a draft prerelease, not a published stable download.</p>
         <p class="stat-line">BitTorrent (Debian 13.7.0 netinst ISO, same host): Jyroxa median ~50&nbsp;MiB/s vs tuned aria2c ~15&nbsp;MiB/s — see <a href="features.html#torrent">method</a>.</p>
       </div>
       <div class="hero-panel">
-        <img class="hero-img--dark" src="assets/dark-main.png" width="960" height="600" alt="Fetchlumo main window with active downloads, dark theme">
-        <img class="hero-img--light" src="assets/light-main.png" width="960" height="600" alt="Fetchlumo main window with active downloads, light theme">
+        <img class="hero-img--dark" src="assets/dark-main.png" width="960" height="600" alt="Fetchlumo main window with example downloads, dark theme">
+        <img class="hero-img--light" src="assets/light-main.png" width="960" height="600" alt="Fetchlumo main window with example downloads, light theme">
+        <p class="stat-line">Screenshots use example/fixture download data. Speeds and task states are illustrative, not benchmarks.</p>
       </div>
     </section>
 
@@ -137,9 +139,9 @@
         <dt>Desktop</dt>
         <dd>LinkGrabber, scheduler windows, category filters including Video, clipboard monitoring, Settings tabs for paths, speed, and theme.</dd>
         <dt>Android</dt>
-        <dd>Material 3 interface, foreground download service, saved history and a Wi‑Fi-only option.</dd>
+        <dd>Source tree includes a Material 3 interface, foreground download service, saved history and a Wi‑Fi-only option. The latest public release does not attach an APK, and v0.2 Android qualification is incomplete.</dd>
         <dt>CLI</dt>
-        <dd><code>jyroxa-cli</code> for headless adds and engine control—same core crate as the GUI.</dd>
+        <dd><code>fetchlumo</code> and compatible <code>jyroxa</code> commands for headless adds and engine control—same core crate as the GUI.</dd>
       </dl>
       <p style="margin-top:1.25rem"><a href="features.html">Full feature list</a> · <a href="install.html">Install steps</a> · <a href="https://github.com/Darkhorse31/fetchlumo/releases">Release notes</a></p>
     </section>

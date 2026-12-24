@@ -1,0 +1,44 @@
+[
+    {
+        "repo":  "LICENSE",
+        "bundled":  "licenses\\Fetchlumo-LICENSE.txt",
+        "match":  true,
+        "repo_sha256":  "c116deee1484fa600611e15a3fc4126fd9503c5e77e3365782538cb53c03e66c",
+        "bundled_sha256":  "c116deee1484fa600611e15a3fc4126fd9503c5e77e3365782538cb53c03e66c"
+    },
+    {
+        "repo":  "apps\\desktop\\src-tauri\\licenses\\ffmpeg-LICENSE.txt",
+        "bundled":  "licenses\\ffmpeg-LICENSE.txt",
+        "match":  true,
+        "repo_sha256":  "0b383d5a63da644f628d99c33976ea6487ed89aaa59f0b3257992deac1171e6b",
+        "bundled_sha256":  "0b383d5a63da644f628d99c33976ea6487ed89aaa59f0b3257992deac1171e6b"
+    },
+    {
+        "repo":  "apps\\desktop\\src-tauri\\licenses\\ffmpeg-build-README.txt",
+        "bundled":  "licenses\\ffmpeg-build-README.txt",
+        "match":  true,
+        "repo_sha256":  "a04c8f373eb2935092bc487f28826e164c1e634e150c306650c44636fba66c60",
+        "bundled_sha256":  "a04c8f373eb2935092bc487f28826e164c1e634e150c306650c44636fba66c60"
+    },
+    {
+        "repo":  "apps\\desktop\\src-tauri\\licenses\\THIRD-PARTY.md",
+        "bundled":  "licenses\\THIRD-PARTY.md",
+        "match":  true,
+        "repo_sha256":  "b1288ec0acc5c4bda2dcfec2fe7dbcaee4b6dd86b619d3373d61c89e83911c5b",
+        "bundled_sha256":  "b1288ec0acc5c4bda2dcfec2fe7dbcaee4b6dd86b619d3373d61c89e83911c5b"
+    },
+    {
+        "repo":  "apps\\desktop\\src-tauri\\licenses\\yt-dlp-LICENSE.txt",
+        "bundled":  "licenses\\yt-dlp-LICENSE.txt",
+        "match":  true,
+        "repo_sha256":  "640514163b17f977adc997cb16f51871122cfb0555ebad1a3f01e167b7ba8857",
+        "bundled_sha256":  "640514163b17f977adc997cb16f51871122cfb0555ebad1a3f01e167b7ba8857"
+    },
+    {
+        "repo":  "apps\\desktop\\src-tauri\\licenses\\yt-dlp-THIRD-PARTY-LICENSES.txt",
+        "bundled":  "licenses\\yt-dlp-THIRD-PARTY-LICENSES.txt",
+        "match":  true,
+        "repo_sha256":  "db2c768518669620aa36c53b70e2471e47cb61c13905a96dd16df0f5f853dd29",
+        "bundled_sha256":  "db2c768518669620aa36c53b70e2471e47cb61c13905a96dd16df0f5f853dd29"
+    }
+]

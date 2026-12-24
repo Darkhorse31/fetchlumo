@@ -1,0 +1,4 @@
+  size=256.00 MB connections=8 resumed_from=0 B ranges=true
+   10.9%    28.00 MB    62.86 MB/s  conns=8      18.8%    48.00 MB    62.16 MB/s  conns=8      37.5%    96.00 MB    61.92 MB/s  conns=8      50.0%   128.00 MB    60.96 MB/s  conns=8   
+  [autotune] connections → 16 (auto-tune)
+   71.1%   182.06 MB    76.00 MB/s  conns=16   

@@ -1,0 +1,10 @@
+{
+    "manifest_version":  3,
+    "name":  "Fetchlumo Download Integration",
+    "version":  "0.2.0",
+    "version_name":  "0.2.0-rc.1",
+    "gecko_id":  "jyroxa-browser@jyroxa",
+    "has_nativeMessaging":  true,
+    "key_present":  true,
+    "matches_source_manifest":  true
+}

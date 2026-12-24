@@ -30,6 +30,8 @@ try {
         Copy-Item -LiteralPath $Source -Destination (Join-Path $Stage $Name)
     }
     Copy-Item -LiteralPath $Icons -Destination (Join-Path $Stage 'icons') -Recurse
+    Copy-Item -LiteralPath (Join-Path $Root 'LICENSE') -Destination (Join-Path $Stage 'LICENSE')
+    Copy-Item -LiteralPath (Join-Path $Root 'docs/FLUENT-ICONS-LICENSE.txt') -Destination (Join-Path $Stage 'FLUENT-ICONS-LICENSE.txt')
     if (Test-Path -LiteralPath $Zip) { Remove-Item -LiteralPath $Zip -Force }
     Compress-Archive -Path (Join-Path $Stage "*") -DestinationPath $Zip -Force
     Write-Host "Packaged $Zip"

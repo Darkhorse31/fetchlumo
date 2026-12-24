@@ -135,3 +135,49 @@ async fn final_checkpoint_failure_preserves_previous_generation_and_never_comple
 async fn periodic_checkpoint_failure_stops_workers_and_preserves_previous_generation() {
     blocked_checkpoint(false, true).await;
 }
+
+#[test]
+fn dropping_an_active_download_releases_checkpoint_and_disk_workers() {
+    let (done, shutdown) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let dir = tempfile::tempdir().unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let app = Router::new().route("/file", get(serve)).with_state(Fixture {
+                temp: dir.path().join("payload.bin.jxstate.tmp"),
+                block_after_initial: false,
+                hold_worker: true,
+            });
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("http://{}/file", listener.local_addr().unwrap());
+            let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+            let engine = Downloader::new(DownloadConfig::default())
+                .unwrap()
+                .with_host_stats(Arc::new(HostStats::in_memory()));
+            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+            let mut request =
+                DownloadRequest::new(url, dir.path().join("payload.bin")).connections(2);
+            request.autotune = false;
+            let mut download = Box::pin(engine.download(request, Some(tx), Control::new(), None));
+            tokio::select! {
+                event = rx.recv() => assert!(matches!(event, Some(ProgressEvent::Started { .. }))),
+                outcome = &mut download => panic!("download finished before cancellation: {outcome:?}"),
+            }
+            drop(download);
+            tokio::time::timeout(Duration::from_secs(5), async {
+                while rx.recv().await.is_some() {}
+            })
+            .await
+            .expect("a worker kept the download context alive");
+            server.abort();
+        });
+        drop(runtime);
+        done.send(()).unwrap();
+    });
+    shutdown
+        .recv_timeout(Duration::from_secs(10))
+        .expect("runtime failed to shut down after dropping the download");
+}

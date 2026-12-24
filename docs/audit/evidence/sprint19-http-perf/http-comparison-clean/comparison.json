@@ -1,0 +1,14 @@
+[
+  {
+    "case": "unlimited",
+    "before_mbps": 161.11927888457757,
+    "after_mbps": 151.25560652930827,
+    "passed": false
+  },
+  {
+    "case": "capped",
+    "before_mbps": 73.48831256045835,
+    "after_mbps": 67.60758534277618,
+    "passed": false
+  }
+]

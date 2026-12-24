@@ -6,7 +6,9 @@ import com.jyroxa.app.data.model.DownloadState
 import com.jyroxa.app.data.model.SegmentProgress
 import com.jyroxa.app.data.model.SpeedSample
 import com.jyroxa.app.native.JyroxaNative
-import com.jyroxa.app.util.NetworkMonitor
+import com.jyroxa.app.native.TransferEngine
+import com.jyroxa.app.util.NetworkState
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,6 +26,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.ConcurrentHashMap
 
 private const val START_FAILED = "The download engine could not start the transfer."
@@ -40,7 +43,10 @@ private const val RESUME_UNAVAILABLE = "No resume checkpoint was found. The exis
 class DownloadRepository(
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default + Job()),
     private val storageFile: File? = null,
-    private val networkMonitor: NetworkMonitor? = null
+    private val networkMonitor: NetworkState? = null,
+    private val cipher: StorageCipher? = null,
+    private val engine: TransferEngine = JyroxaNative,
+    private val persistDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     companion object {
         private const val TAG = "DownloadRepository"
@@ -105,22 +111,25 @@ class DownloadRepository(
                             pauseDownload(item.id, interrupted = true)
                             Log.i(TAG, "Paused download ${item.id} because network is metered (Wi-Fi only)")
                         }
-                    } else if (pausedByWifiOnly.isNotEmpty()) {
-                        // Resume downloads paused for Wi-Fi only
-                        val toResume = pausedByWifiOnly.toList()
-                        pausedByWifiOnly.clear()
-                        toResume.forEach { id ->
-                            resumeDownload(id)
-                            Log.i(TAG, "Resumed download $id because unmetered network reconnected")
-                        }
+                    } else {
+                        resumeWaitingForWifi()
                     }
                 }
             }
         }
     }
 
+    @Synchronized
+    private fun resumeWaitingForWifi() {
+        val waiting = pausedByWifiOnly.toList()
+        pausedByWifiOnly.clear()
+        waiting.forEach(::resumeDownload)
+    }
+
     private fun checkWifiConstraints() {
-        if (isWifiOnlyEnforced && isCurrentlyMetered()) {
+        if (!isWifiOnlyEnforced) {
+            resumeWaitingForWifi()
+        } else if (isCurrentlyMetered()) {
             val running = _downloads.value.filter { it.state.isRunning }
             running.forEach { item ->
                 pausedByWifiOnly.add(item.id)
@@ -130,30 +139,58 @@ class DownloadRepository(
     }
 
     private fun loadPersistedDownloads() {
-        if (storageFile != null && storageFile.exists()) {
+        val file = storageFile ?: return
+        if (file.exists()) {
+            var raw = ByteArray(0)
             try {
-                val raw = storageFile.readText()
-                if (raw.isNotBlank()) {
-                    val loaded = json.decodeFromString<List<DownloadItem>>(raw)
+                raw = file.readBytes()
+                val sealed = isSealed(raw)
+                val text = if (sealed) {
+                    checkNotNull(cipher).decrypt(raw).decodeToString()
+                } else {
+                    raw.decodeToString()
+                }
+                if (text.isNotBlank()) {
+                    val loaded = json.decodeFromString<List<DownloadItem>>(text)
                     // Nothing is transferring after a restart, so RUNNING/STARTING becomes PAUSED.
                     _downloads.value = sanitizeLoaded(loaded)
                     Log.i(TAG, "Loaded ${loaded.size} downloads from cache")
+                    // Encrypt a list saved in plaintext by an earlier version right away.
+                    if (!sealed && cipher != null) persistDownloads()
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "Failed loading cached downloads: ${e.message}")
+                // Parser messages quote the input, which holds signed URLs: log only the type.
+                Log.w(TAG, "Failed loading cached downloads: ${e.javaClass.simpleName}")
+                // The next save replaces the cache, so keep the unreadable copy for recovery.
+                runCatching {
+                    File(file.path + ".corrupt").writeBytes(if (isSealed(raw)) raw else seal(raw))
+                }
             }
         }
     }
 
+    /** Falls back to plaintext in app-private storage rather than losing the list. */
+    private fun seal(plain: ByteArray): ByteArray = try {
+        cipher?.encrypt(plain) ?: plain
+    } catch (e: Exception) {
+        Log.w(TAG, "Encryption unavailable, saving unencrypted: ${e.javaClass.simpleName}")
+        plain
+    }
+
     private fun persistDownloads() {
         val file = storageFile ?: return
-        scope.launch(Dispatchers.IO) {
+        scope.launch(persistDispatcher) {
             persistence.withLock {
                 try {
                     val data = json.encodeToString(_downloads.value)
                     val tempFile = File(file.parentFile, "${file.name}.tmp")
-                    tempFile.writeText(data)
-                    if (!tempFile.renameTo(file)) {
+                    FileOutputStream(tempFile).use { out ->
+                        out.write(seal(data.toByteArray()))
+                        // Reach storage before the rename, so a power cut cannot leave an empty list.
+                        out.fd.sync()
+                    }
+                    // Android replaces the target; hosts such as Windows need it removed first.
+                    if (!tempFile.renameTo(file) && !(file.delete() && tempFile.renameTo(file))) {
                         Log.w(TAG, "Could not replace the download cache")
                     }
                 } catch (e: Exception) {
@@ -174,7 +211,7 @@ class DownloadRepository(
     }
 
     @Synchronized
-    private fun updateActiveDownloads() {
+    internal fun updateActiveDownloads() {
         val currentList = _downloads.value
         if (currentList.none { it.state.isRunning }) return
 
@@ -186,7 +223,7 @@ class DownloadRepository(
                 ?: return@map item.copy(
                     state = DownloadState.PAUSED, speedBps = 0.0, etaSeconds = null, interrupted = true
                 )
-            val nativeStatus = JyroxaNative.status(handle)
+            val nativeStatus = engine.status(handle)
             val newState = resolveTransferState(nativeStatus, File(item.outputFile))
             val isDone = newState == DownloadState.COMPLETED
 
@@ -298,7 +335,7 @@ class DownloadRepository(
         connections: Int = 8
     ): Long {
         val fileName = outputFilePath.substringAfterLast(File.separatorChar)
-        val handleId = JyroxaNative.start(url, outputFilePath, connections)
+        val handleId = engine.start(url, outputFilePath, connections)
         val effectiveId = nextDownloadId(_downloads.value, System.currentTimeMillis())
         if (handleId > 0) nativeHandles[effectiveId] = handleId
 
@@ -326,55 +363,70 @@ class DownloadRepository(
 
     @Synchronized
     fun pauseDownload(id: Long, interrupted: Boolean = false) {
-        val handle = nativeHandles[id] ?: return
-        if (!JyroxaNative.pause(handle)) return
-        _downloads.value = _downloads.value.map { item ->
-            if (item.id == id) {
-                item.copy(state = DownloadState.PAUSED, speedBps = 0.0, interrupted = interrupted)
-            } else item
+        // A manual pause also withdraws any pending automatic resume.
+        if (!interrupted) pausedByWifiOnly.remove(id)
+        val item = _downloads.value.find { it.id == id } ?: return
+        if (item.state.isRunning) {
+            val handle = nativeHandles[id]
+            // A finished transfer refuses to pause; the next poll reports how it ended.
+            if (handle != null && !engine.pause(handle)) return
+        } else if (item.state != DownloadState.PAUSED) {
+            return
         }
-        persistDownloads()
+        updateItem(id) {
+            it.copy(state = DownloadState.PAUSED, speedBps = 0.0, etaSeconds = null, interrupted = interrupted)
+        }
     }
 
     @Synchronized
     fun resumeDownload(id: Long) {
         val item = _downloads.value.find { it.id == id } ?: return
-        if (item.state.isRunning || item.state == DownloadState.COMPLETED) return
+        // Only stopped transfers can be resumed, which also rules out a second start.
+        if (item.state != DownloadState.PAUSED && item.state != DownloadState.FAILED) return
         if (isWifiOnlyEnforced && isCurrentlyMetered()) {
             pausedByWifiOnly.add(id)
+            // Saved as interrupted, so the request survives process death.
+            if (item.state == DownloadState.PAUSED) updateItem(id) { it.copy(interrupted = true) }
             Log.w(TAG, "Cannot resume download $id: Wi-Fi only constraint active on metered network")
             return
         }
 
         pausedByWifiOnly.remove(id)
-        val handle = nativeHandles[id]
-        if (handle == null && item.interrupted && !hasRestartCandidate(File(item.outputFile))) {
-            _downloads.value = _downloads.value.map {
-                if (it.id == id) it.copy(errorMessage = RESUME_UNAVAILABLE) else it
+        var handle = nativeHandles[id]
+        // A transfer that finished just as it was paused is left for the next poll to verify.
+        if (handle != null && !engine.resume(handle) &&
+            DownloadState.fromNative(engine.status(handle).state) != DownloadState.COMPLETED
+        ) {
+            nativeHandles.remove(id)
+            handle = null
+        }
+        var resumed = true
+        if (handle == null) {
+            // The engine has no transfer for it, so start one, but never over saved bytes
+            // that have no checkpoint.
+            if (item.state == DownloadState.PAUSED && (item.interrupted || item.downloadedBytes > 0) &&
+                !hasRestartCandidate(File(item.outputFile))
+            ) {
+                updateItem(id) { it.copy(errorMessage = RESUME_UNAVAILABLE) }
+                return
             }
-            persistDownloads()
-            return
+            val newHandle = engine.start(item.url, item.outputFile, item.connections)
+            resumed = newHandle > 0
+            if (resumed) nativeHandles[id] = newHandle
         }
-        val resumed = if (handle != null) {
-            JyroxaNative.resume(handle)
-        } else {
-            // Saved from an earlier run: the engine has no transfer for it, so start one.
-            val newHandle = JyroxaNative.start(item.url, item.outputFile, item.connections)
-            if (newHandle > 0) nativeHandles[id] = newHandle
-            newHandle > 0
+        updateItem(id) {
+            it.copy(
+                state = if (resumed) DownloadState.RUNNING else DownloadState.FAILED,
+                errorMessage = if (resumed) null else START_FAILED,
+                interrupted = false
+            )
         }
-        _downloads.value = _downloads.value.map { item ->
-            if (item.id == id) {
-                item.copy(
-                    state = if (resumed) DownloadState.RUNNING else DownloadState.FAILED,
-                    errorMessage = if (resumed) null else START_FAILED,
-                    interrupted = false
-                )
-            } else item
-        }
-        persistDownloads()
     }
 
+    private fun updateItem(id: Long, change: (DownloadItem) -> DownloadItem) {
+        _downloads.value = _downloads.value.map { if (it.id == id) change(it) else it }
+        persistDownloads()
+    }
     @Synchronized
     fun resumeInterruptedDownloads() {
         interruptedDownloadIds(_downloads.value).forEach(::resumeDownload)
@@ -384,7 +436,7 @@ class DownloadRepository(
     fun cancelDownload(id: Long) {
         pausedByWifiOnly.remove(id)
         ewmaSpeedMap.remove(id)
-        nativeHandles.remove(id)?.let { JyroxaNative.cancel(it) }
+        nativeHandles.remove(id)?.let { engine.cancel(it) }
         _downloads.value = _downloads.value.map { item ->
             if (item.id == id) {
                 item.copy(state = DownloadState.CANCELLED, speedBps = 0.0, interrupted = false)
@@ -396,7 +448,7 @@ class DownloadRepository(
     @Synchronized
     fun retryDownload(id: Long) {
         if (_downloads.value.none { it.id == id && it.state == DownloadState.FAILED }) return
-        nativeHandles.remove(id)?.let { JyroxaNative.cancel(it) }
+        nativeHandles.remove(id)?.let { engine.cancel(it) }
         ewmaSpeedMap.remove(id)
         resumeDownload(id)
     }
@@ -405,24 +457,23 @@ class DownloadRepository(
     fun deleteDownload(id: Long) {
         pausedByWifiOnly.remove(id)
         ewmaSpeedMap.remove(id)
-        nativeHandles.remove(id)?.let { JyroxaNative.cancel(it) }
+        nativeHandles.remove(id)?.let { engine.cancel(it) }
         _downloads.value = _downloads.value.filterNot { it.id == id }
         persistDownloads()
     }
 
+    @Synchronized
     fun pauseAll() {
-        _downloads.value.filter { it.state.isRunning }.forEach { pauseDownload(it.id) }
+        // Includes rows waiting for Wi-Fi or recovery: after Pause All nothing restarts by itself.
+        pausedByWifiOnly.clear()
+        _downloads.value.filter { it.state.isRunning || it.interrupted }.forEach { pauseDownload(it.id) }
     }
 
+    @Synchronized
     fun resumeAll() {
-        if (isWifiOnlyEnforced && isCurrentlyMetered()) {
-            Log.w(TAG, "Cannot resume all: Wi-Fi only constraint active on metered network")
-            return
-        }
         _downloads.value.filter { it.state == DownloadState.PAUSED }.forEach { resumeDownload(it.id) }
     }
 }
-
 internal fun resolveTransferState(status: JyroxaNative.StatusPayload, output: File): DownloadState {
     val state = DownloadState.fromNative(status.state)
     if (state == DownloadState.QUEUED) return DownloadState.FAILED

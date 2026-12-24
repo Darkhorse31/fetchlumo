@@ -1,0 +1,22 @@
+{
+    "portable_Fetchlumo_exe":  "2f7be274ce9da64e92c29abefa5adaae64d7238d45324b6141e4a72aedf83907",
+    "portable_Jyroxa_exe":  "2f7be274ce9da64e92c29abefa5adaae64d7238d45324b6141e4a72aedf83907",
+    "portable_fetchlumo_cli":  "07253b8208801bd1b6b1d97bfa025461ea9823496c80c1c640934fcf3d522114",
+    "portable_jyroxa_cli":  "95d0287795272057d591056d1712c83c2215064b9a208cbe2da69d4c69a76315",
+    "candidate_cli_fetchlumo":  "07253b8208801bd1b6b1d97bfa025461ea9823496c80c1c640934fcf3d522114",
+    "candidate_cli_jyroxa":  "95d0287795272057d591056d1712c83c2215064b9a208cbe2da69d4c69a76315",
+    "portable_native_host":  "6f01b6ab63c8e9fd26cf4dedce7509a262ad72b877ef7c7cc0de705432cf12b8",
+    "transport_native_host":  "6f01b6ab63c8e9fd26cf4dedce7509a262ad72b877ef7c7cc0de705432cf12b8",
+    "portable_ytdlp":  "622ed48023cac1daa52a3bf3a6ac38f03514de214b5f0fa069389fd0f6d17e5c",
+    "transport_ytdlp":  "622ed48023cac1daa52a3bf3a6ac38f03514de214b5f0fa069389fd0f6d17e5c",
+    "portable_ffmpeg":  "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07",
+    "transport_ffmpeg":  "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07",
+    "portable_node":  "48d1892809ac34d21aed7b21b3fbf6d6a4273b34a6637215e02f2d8fcefcb38e",
+    "transport_node":  "48d1892809ac34d21aed7b21b3fbf6d6a4273b34a6637215e02f2d8fcefcb38e",
+    "portable_webview2":  "86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5",
+    "repo_webview2":  "86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5",
+    "launchers_identical":  true,
+    "cli_matches_candidate_folder":  true,
+    "sidecars_match_transport":  true,
+    "webview2_matches_repo":  true
+}

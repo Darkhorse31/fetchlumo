@@ -8,6 +8,15 @@ import com.jyroxa.app.JyroxaApp
 import com.jyroxa.app.worker.WorkManagerHelper
 
 /**
+ * The receiver is exported, so anything else is ignored. All three actions are protected
+ * broadcasts: Android refuses to let ordinary apps send them, even with an explicit intent.
+ */
+internal fun isResumeTrigger(action: String?): Boolean =
+    action == Intent.ACTION_BOOT_COMPLETED ||
+        action == Intent.ACTION_LOCKED_BOOT_COMPLETED ||
+        action == Intent.ACTION_MY_PACKAGE_REPLACED
+
+/**
  * Listens for system boot completion to schedule WorkManager fallback recovery
  * of interrupted downloads.
  */
@@ -21,10 +30,7 @@ class BootReceiver : BroadcastReceiver() {
         val action = intent?.action ?: return
         Log.i(TAG, "Received broadcast action: $action")
 
-        if (action == Intent.ACTION_BOOT_COMPLETED ||
-            action == Intent.ACTION_MY_PACKAGE_REPLACED ||
-            action == "android.intent.action.QUICKBOOT_POWERON"
-        ) {
+        if (isResumeTrigger(action)) {
             val app = context.applicationContext as? JyroxaApp
             val wifiOnly = app?.settings?.value?.wifiOnly ?: false
             WorkManagerHelper.enqueueResumeWork(context, wifiOnly)

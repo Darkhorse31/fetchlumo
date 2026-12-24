@@ -9,7 +9,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-class NetworkMonitor(context: Context) {
+interface NetworkState {
+    val isUnmetered: StateFlow<Boolean>
+    fun checkIsUnmetered(): Boolean
+}
+
+class NetworkMonitor(context: Context) : NetworkState {
 
     private val connectivityManager =
         context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -18,7 +23,7 @@ class NetworkMonitor(context: Context) {
     val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
 
     private val _isUnmetered = MutableStateFlow(checkIsUnmetered())
-    val isUnmetered: StateFlow<Boolean> = _isUnmetered.asStateFlow()
+    override val isUnmetered: StateFlow<Boolean> = _isUnmetered.asStateFlow()
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
@@ -60,7 +65,7 @@ class NetworkMonitor(context: Context) {
         }
     }
 
-    fun checkIsUnmetered(): Boolean {
+    override fun checkIsUnmetered(): Boolean {
         return try {
             val activeNetwork = connectivityManager.activeNetwork ?: return false
             val caps = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return false

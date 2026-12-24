@@ -1,0 +1,92 @@
+[
+    {
+        "FullName":  "icons/icon-128.png",
+        "Length":  2281,
+        "CompressedLength":  2286
+    },
+    {
+        "FullName":  "icons/icon-16.png",
+        "Length":  380,
+        "CompressedLength":  385
+    },
+    {
+        "FullName":  "icons/icon-32.png",
+        "Length":  668,
+        "CompressedLength":  673
+    },
+    {
+        "FullName":  "icons/icon-48.png",
+        "Length":  980,
+        "CompressedLength":  985
+    },
+    {
+        "FullName":  "background.js",
+        "Length":  8666,
+        "CompressedLength":  2892
+    },
+    {
+        "FullName":  "content.js",
+        "Length":  432,
+        "CompressedLength":  172
+    },
+    {
+        "FullName":  "context-menus.js",
+        "Length":  1346,
+        "CompressedLength":  560
+    },
+    {
+        "FullName":  "download-capture.js",
+        "Length":  6995,
+        "CompressedLength":  2187
+    },
+    {
+        "FullName":  "handoff-dedupe.js",
+        "Length":  578,
+        "CompressedLength":  336
+    },
+    {
+        "FullName":  "intercept.js",
+        "Length":  1313,
+        "CompressedLength":  587
+    },
+    {
+        "FullName":  "manifest.json",
+        "Length":  1887,
+        "CompressedLength":  903
+    },
+    {
+        "FullName":  "media-monitor.js",
+        "Length":  3121,
+        "CompressedLength":  1241
+    },
+    {
+        "FullName":  "native.js",
+        "Length":  6844,
+        "CompressedLength":  1980
+    },
+    {
+        "FullName":  "popup.css",
+        "Length":  1551,
+        "CompressedLength":  652
+    },
+    {
+        "FullName":  "popup.html",
+        "Length":  1267,
+        "CompressedLength":  538
+    },
+    {
+        "FullName":  "popup.js",
+        "Length":  4890,
+        "CompressedLength":  1481
+    },
+    {
+        "FullName":  "video-grab.css",
+        "Length":  1989,
+        "CompressedLength":  670
+    },
+    {
+        "FullName":  "video-grab.js",
+        "Length":  12888,
+        "CompressedLength":  3579
+    }
+]
