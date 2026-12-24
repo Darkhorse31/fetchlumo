@@ -3,4 +3,8 @@
     <include domain="sharedpref" path="."/>
     <include domain="file" path="."/>
     <exclude domain="file" path="downloads/"/>
+    <!-- The download list holds source URLs, which may carry access tokens. -->
+    <exclude domain="file" path="downloads_cache.json"/>
+    <exclude domain="file" path="downloads_cache.json.tmp"/>
+    <exclude domain="file" path="downloads_cache.json.corrupt"/>
 </full-backup-content>

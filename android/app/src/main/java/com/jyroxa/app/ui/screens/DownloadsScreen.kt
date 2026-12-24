@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -45,6 +46,7 @@ import com.jyroxa.app.R
 import com.jyroxa.app.data.model.DownloadItem
 import com.jyroxa.app.data.model.DownloadState
 import com.jyroxa.app.data.repository.DownloadRepository
+import com.jyroxa.app.service.DownloadService
 import com.jyroxa.app.ui.components.DownloadCard
 import com.jyroxa.app.ui.theme.SpeedCyan
 
@@ -66,6 +68,7 @@ fun DownloadsScreen(
     val activeCount by downloadRepository.runningDownloadsCount.collectAsState()
 
     var selectedTab by remember { mutableStateOf(DownloadFilterTab.ALL) }
+    val context = LocalContext.current
 
     val filteredDownloads = remember(downloads, selectedTab) {
         when (selectedTab) {
@@ -119,12 +122,16 @@ fun DownloadsScreen(
                     }
                 },
                 actions = {
-                    if (activeCount > 0) {
+                    if (activeCount > 0 || downloads.any { it.interrupted }) {
                         IconButton(onClick = { downloadRepository.pauseAll() }) {
                             Icon(Icons.Default.PauseCircle, contentDescription = "Pause All")
                         }
-                    } else if (downloads.any { it.state == DownloadState.PAUSED }) {
-                        IconButton(onClick = { downloadRepository.resumeAll() }) {
+                    }
+                    if (downloads.any { it.state == DownloadState.PAUSED }) {
+                        IconButton(onClick = {
+                            downloadRepository.resumeAll()
+                            DownloadService.start(context)
+                        }) {
                             Icon(Icons.Default.PlayCircle, contentDescription = "Resume All")
                         }
                     }
@@ -180,9 +187,15 @@ fun DownloadsScreen(
                         DownloadCard(
                             item = item,
                             onPause = { downloadRepository.pauseDownload(it) },
-                            onResume = { downloadRepository.resumeDownload(it) },
+                            onResume = {
+                                downloadRepository.resumeDownload(it)
+                                DownloadService.start(context)
+                            },
                             onCancel = { downloadRepository.cancelDownload(it) },
-                            onRetry = { downloadRepository.retryDownload(it) }
+                            onRetry = {
+                                downloadRepository.retryDownload(it)
+                                DownloadService.start(context)
+                            }
                         )
                     }
                 }

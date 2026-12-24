@@ -137,14 +137,12 @@ fun DownloadCard(
                 }
             }
 
-            if (item.state == DownloadState.FAILED || item.interrupted) {
-                item.errorMessage?.let { message ->
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
+            item.errorMessage?.let { message ->
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
 
             // Primary Progress Bar

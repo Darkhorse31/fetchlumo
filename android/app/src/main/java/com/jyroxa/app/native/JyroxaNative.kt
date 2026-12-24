@@ -5,6 +5,15 @@ import com.jyroxa.app.JyroxaFfi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+/** The transfer controls the repository needs; tests substitute a fake engine. */
+interface TransferEngine {
+    fun start(url: String, output: String, connections: Int): Long
+    fun pause(id: Long): Boolean
+    fun resume(id: Long): Boolean
+    fun cancel(id: Long): Boolean
+    fun status(id: Long): JyroxaNative.StatusPayload
+}
+
 /**
  * Native bridge for the Jyroxa Rust core download engine.
  *
@@ -13,7 +22,7 @@ import kotlinx.serialization.json.Json
  * 2. Delegation to `com.jyroxa.app.JyroxaFfi` (which matches `crates/jyroxa-ffi`'s `Java_com_jyroxa_app_JyroxaFfi_*`).
  * 3. Typed parsing of the engine's JSON status payloads.
  */
-object JyroxaNative {
+object JyroxaNative : TransferEngine {
     private const val TAG = "JyroxaNative"
 
     private val jsonParser = Json {
@@ -88,7 +97,7 @@ object JyroxaNative {
      * Start a download task.
      * @return Positive task handle (>0) on success, or 0 on error.
      */
-    fun start(url: String, output: String, connections: Int): Long {
+    override fun start(url: String, output: String, connections: Int): Long {
         // 1. Try crates/jyroxa-ffi export (com.jyroxa.app.JyroxaFfi)
         if (JyroxaFfi.isLoaded()) {
             return try {
@@ -111,7 +120,7 @@ object JyroxaNative {
         }
     }
 
-    fun pause(id: Long): Boolean {
+    override fun pause(id: Long): Boolean {
         if (JyroxaFfi.isLoaded()) {
             return try {
                 JyroxaFfi.nativePause(id)
@@ -130,7 +139,7 @@ object JyroxaNative {
         }
     }
 
-    fun resume(id: Long): Boolean {
+    override fun resume(id: Long): Boolean {
         if (JyroxaFfi.isLoaded()) {
             return try {
                 JyroxaFfi.nativeResume(id)
@@ -149,7 +158,7 @@ object JyroxaNative {
         }
     }
 
-    fun cancel(id: Long): Boolean {
+    override fun cancel(id: Long): Boolean {
         if (JyroxaFfi.isLoaded()) {
             return try {
                 JyroxaFfi.nativeCancel(id)
@@ -171,7 +180,7 @@ object JyroxaNative {
     /**
      * Poll download status and return parsed status payload.
      */
-    fun status(id: Long): StatusPayload {
+    override fun status(id: Long): StatusPayload {
         val rawJson = if (JyroxaFfi.isLoaded()) {
             try {
                 JyroxaFfi.nativeStatus(id)
