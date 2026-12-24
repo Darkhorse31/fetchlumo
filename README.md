@@ -86,6 +86,10 @@ Video format selection:
 
 <p><img src="docs/screenshots/video-preview-dark.png" width="98%" alt="Video format and quality selection" /></p>
 
+Android:
+
+<p><img src="docs/screenshots/android/home.png" width="28%" alt="Fetchlumo Android Downloads screen" /> <img src="docs/screenshots/android/add-download.png" width="28%" alt="Fetchlumo Android Add Download screen" /> <img src="docs/screenshots/android/settings.png" width="28%" alt="Fetchlumo Android Settings screen" /></p>
+
 ## Download
 
 Download the published Windows and browser packages from [GitHub Releases](https://github.com/Darkhorse31/fetchlumo/releases/latest). The currently published packages carry the Jyroxa name. The [v0.1.15 release](https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.1.15) contains these files.
