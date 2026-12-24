@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Fetchlumo — open-source download manager</title>
-  <meta name="description" content="Fetchlumo is the display name for an unpublished v0.2 Windows candidate, formerly Jyroxa. Published stable packages remain Jyroxa v0.1.15 for Windows.">
+  <meta name="description" content="Fetchlumo is a fast Windows download manager and torrent client built on a Rust engine. Fetchlumo v0.2.0-rc.1 is a pre-release candidate; published stable packages on GitHub Releases are v0.1.15.">
   <meta name="author" content="Prateek Kumar">
   <link rel="canonical" href="https://darkhorse31.github.io/fetchlumo/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Fetchlumo — download manager">
-  <meta property="og:description" content="Rust engine, adaptive multi-connection downloads, torrents, browser extension. Published stable Windows packages remain Jyroxa v0.1.15.">
+  <meta property="og:description" content="Rust engine, adaptive multi-connection downloads, torrents, browser extension. Fetchlumo v0.2.0-rc.1 is a pre-release candidate; published stable packages are v0.1.15.">
   <meta property="og:url" content="https://darkhorse31.github.io/fetchlumo/">
   <meta property="og:image" content="https://darkhorse31.github.io/fetchlumo/assets/og-image.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -58,15 +58,15 @@
       <div>
         <h1>Fetchlumo — downloads that stay under your control</h1>
         <p class="lead">
-          Fetchlumo is the display name used for the unpublished v0.2 Windows candidate, formerly Jyroxa. Name and domain clearance is still pending. The currently published stable packages are Jyroxa v0.1.15 for Windows. The Rust engine runs adaptive HTTP segments, BitTorrent and magnets, LinkGrabber extraction, tray and single-instance behavior, plus optional Telegram and browser handoff when you enable them. Android source is in the repository; the latest public release does not attach an APK. There are no Linux or macOS packages in v0.2.
+          Fetchlumo is a fast Windows download manager and torrent client. Fetchlumo v0.2.0-rc.1 is a pre-release candidate; the currently published stable packages on GitHub Releases are v0.1.15. The Rust engine runs adaptive HTTP segments, BitTorrent and magnets, LinkGrabber extraction, tray and single-instance behavior, plus optional Telegram and browser handoff when you enable them. Android source is in the repository; the latest public release does not attach an APK. There are no Linux or macOS packages in v0.2.
         </p>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="https://github.com/Darkhorse31/fetchlumo/releases/latest">Download Jyroxa v0.1.15 for Windows</a>
+          <a class="btn btn-primary" href="https://github.com/Darkhorse31/fetchlumo/releases/latest">Download v0.1.15 for Windows</a>
           <a class="btn btn-ghost" href="install.html#android">Build for Android</a>
           <a class="btn btn-ghost" href="https://github.com/Darkhorse31/fetchlumo">View on GitHub</a>
         </div>
-        <p class="stat-line">GitHub Releases currently lists Jyroxa v0.1.15 as latest. Fetchlumo v0.2.0-rc.1 is a draft prerelease, not a published stable download.</p>
-        <p class="stat-line">BitTorrent (Debian 13.7.0 netinst ISO, same host): Jyroxa median ~50&nbsp;MiB/s vs tuned aria2c ~15&nbsp;MiB/s — see <a href="features.html#torrent">method</a>.</p>
+        <p class="stat-line">GitHub Releases currently lists v0.1.15 (released under the former name Jyroxa) as latest. Fetchlumo v0.2.0-rc.1 is a pre-release candidate, not a published stable download.</p>
+        <p class="stat-line">BitTorrent (Debian 13.7.0 netinst ISO, same host): Fetchlumo median ~50&nbsp;MiB/s vs tuned aria2c ~15&nbsp;MiB/s — see <a href="features.html#torrent">method</a>.</p>
       </div>
       <div class="hero-panel">
         <img class="hero-img--dark" src="assets/dark-main.png" width="960" height="600" alt="Fetchlumo main window with example downloads, dark theme">
@@ -95,12 +95,12 @@
     <section class="section performance-section" id="performance" aria-labelledby="performance-title">
       <p class="performance-kicker">Measured comparisons · named versions · same Windows PC</p>
       <h2 id="performance-title">Built for speed. Checked against IDM and aria2c.</h2>
-      <p class="prose-muted">In the published test runs below, Jyroxa delivered higher median throughput than the listed IDM and aria2c references. These are specific historical measurements, not a claim that Fetchlumo beats every download manager or torrent client on every network.</p>
+      <p class="prose-muted">In the published test runs below, Fetchlumo delivered higher median throughput than the listed IDM and aria2c references. These are specific historical measurements, not a claim that Fetchlumo beats every download manager or torrent client on every network.</p>
 
-      <div class="table-scroll" role="region" aria-label="Jyroxa speed benchmark results" tabindex="0">
+      <div class="table-scroll" role="region" aria-label="Fetchlumo speed benchmark results" tabindex="0">
         <table class="spec-table performance-table">
           <thead>
-            <tr><th scope="col">Test</th><th scope="col">Jyroxa</th><th scope="col">Reference</th><th scope="col">Measured result</th></tr>
+            <tr><th scope="col">Test</th><th scope="col">Fetchlumo</th><th scope="col">Reference</th><th scope="col">Measured result</th></tr>
           </thead>
           <tbody>
             <tr><th scope="row">HTTP · Singapore</th><td>24.59 MB/s</td><td>IDM 6.42 · 10.57 MB/s</td><td>2.33× the reference</td></tr>
@@ -118,7 +118,7 @@
         </article>
         <article class="card">
           <h3>What was tested</h3>
-          <p>The HTTP figures are three-run medians from two Hetzner 100 MiB files. IDM’s archived reference was collected on the same PC and day, but was not rerun alongside Jyroxa.</p>
+          <p>The HTTP figures are three-run medians from two Hetzner 100 MiB files. IDM’s archived reference was collected on the same PC and day, but was not rerun alongside Fetchlumo.</p>
           <p class="prose-muted">The torrent figures are three runs each for one Debian netinst swarm, using tuned aria2c on the same PC. They do not compare every torrent engine or swarm.</p>
         </article>
       </div>
