@@ -101,7 +101,7 @@ class JyroxaApp : Application() {
     }
 
     companion object {
-        private const val DOWNLOAD_DIRECTORY_NAME = "Jyroxa"
+        private const val DOWNLOAD_DIRECTORY_NAME = "Fetchlumo"
         lateinit var instance: JyroxaApp
             private set
     }

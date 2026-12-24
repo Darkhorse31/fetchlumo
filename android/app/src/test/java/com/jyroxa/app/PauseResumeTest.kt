@@ -104,6 +104,28 @@ class PauseResumeTest {
     }
 
     @Test
+    fun pausedCardKeepsDownloadedBytesAfterTheEngineHasProgress() {
+        val engine = FakeEngine()
+        val repo = repository(engine)
+        val id = repo.add("a.bin")
+        engine.states[1L] = "running"
+        engine.total = 48L * 1024 * 1024
+        engine.downloaded = 0
+        repo.updateActiveDownloads() // Size is known before the first byte count arrives.
+        assertEquals("0 B", repo.row(id).formattedDownloaded)
+        assertEquals("48.00 MB", repo.row(id).formattedTotal)
+
+        engine.downloaded = 12L * 1024 * 1024
+        repo.pauseDownload(id)
+
+        assertEquals(DownloadState.PAUSED, repo.row(id).state)
+        assertEquals(engine.downloaded, repo.row(id).downloadedBytes)
+        assertEquals("12.00 MB", repo.row(id).formattedDownloaded)
+        assertEquals("48.00 MB", repo.row(id).formattedTotal)
+        assertEquals(25f, repo.row(id).progressPercent, 0f)
+    }
+
+    @Test
     fun pauseAllAndResumeAllMoveEveryUnfinishedTransfer() {
         val engine = FakeEngine()
         val repo = repository(engine)

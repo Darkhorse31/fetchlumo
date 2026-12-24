@@ -374,7 +374,26 @@ class DownloadRepository(
             return
         }
         updateItem(id) {
-            it.copy(state = DownloadState.PAUSED, speedBps = 0.0, etaSeconds = null, interrupted = interrupted)
+            // Paused rows are not polled, so copy the engine's latest byte counts now.
+            // Never let a zero/lagging status wipe progress already shown on the card.
+            val status = nativeHandles[id]?.let { handle -> engine.status(handle) }
+            val downloaded = maxOf(it.downloadedBytes, status?.downloaded ?: 0L)
+            val total = maxOf(it.totalBytes, status?.total ?: 0L)
+            val progress = if (total > 0) {
+                ((downloaded.toDouble() / total.toDouble()) * 100.0).toFloat().coerceIn(0f, 100f)
+            } else {
+                it.progressPercent
+            }
+            it.copy(
+                state = DownloadState.PAUSED,
+                downloadedBytes = downloaded,
+                totalBytes = total,
+                progressPercent = progress,
+                segments = generateSegments(total, downloaded, it.connections),
+                speedBps = 0.0,
+                etaSeconds = null,
+                interrupted = interrupted
+            )
         }
     }
 
