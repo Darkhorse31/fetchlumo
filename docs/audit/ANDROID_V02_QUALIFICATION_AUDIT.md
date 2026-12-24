@@ -143,7 +143,7 @@ Environment variables: `JYROXA_ANDROID_KEYSTORE_FILE`, `JYROXA_ANDROID_KEYSTORE_
 
 | Item | State |
 | --- | --- |
-| Release signing key | Owner must supply the existing production identity. None was generated or changed. |
+| Release signing key | Owner must supply a signing key for `com.fetchlumo.app`. This pre-Play-Store identity switch does not reuse a `com.jyroxa.app` production key, because the new application ID installs as a fresh app. None was generated or changed. |
 | APK signing verification | No release APK exists. Run `apksigner verify --print-certs` and check the certificate is the intended release identity. |
 | Production install | Fresh install of the signed v0.2 APK. No upgrade from v0.1.15 applies, because the application ID changed. |
 | Native and APK build | Not built from this tree (`cargo` was out of bounds). |
