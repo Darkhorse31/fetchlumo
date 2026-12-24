@@ -749,6 +749,19 @@ struct Ctx {
     resumed: bool,
 }
 
+struct DownloadWorkers(Arc<Ctx>);
+
+impl Drop for DownloadWorkers {
+    fn drop(&mut self) {
+        // A dropped download future cannot join its workers. Abort their
+        // network work and close the disk queue so its blocking task can exit.
+        for worker in self.0.workers.lock().unwrap().drain(..) {
+            worker.abort();
+        }
+        self.0.writer.lock().unwrap().take();
+    }
+}
+
 fn spawn_disk_writer(
     path: PathBuf,
     fatal: Arc<Mutex<Option<Error>>>,
@@ -820,7 +833,9 @@ impl Ctx {
 
     fn set_fatal(&self, err: Error) {
         let mut slot = self.fatal.lock().unwrap();
-        if slot.is_none() {
+        // A checkpoint failure forbids a cleanup save even if another worker
+        // already reported a transfer error.
+        if slot.is_none() || matches!(&err, Error::Checkpoint(_)) {
             *slot = Some(err);
         }
         self.control.cancel();
@@ -1147,6 +1162,7 @@ impl Downloader {
             trusted_sha256,
             resumed,
         });
+        let _workers = DownloadWorkers(ctx.clone());
 
         // Establish a recoverable record before any worker can write data.
         // Join the idle writer on failure instead of leaving a blocking task.
@@ -1188,38 +1204,37 @@ impl Downloader {
             }
         }
 
-        // Supervisor: samples throughput, auto-tunes, and checkpoints state.
-        let supervisor = tokio::spawn(supervise(
-            ctx.clone(),
-            supervise_req,
-            meta.clone(),
-            state_path.clone(),
-            host.clone(),
-            self.host_stats.clone(),
-            max_conn,
-            initial_conn,
-            host_cap,
-            start,
-        ));
+        let (checkpoint_sender, checkpoint_writer) = spawn_checkpoint_writer(state_path.clone(), {
+            let ctx = ctx.clone();
+            move |err| {
+                ctx.set_fatal(err);
+                ctx.notify.notify_waiters();
+            }
+        });
 
-        // Wait until every byte is downloaded or the job stops.
-        loop {
-            if ctx.table.all_done() {
-                break;
-            }
-            if ctx.range_fallback.load(Ordering::Acquire) {
-                break;
-            }
-            if ctx.fatal.lock().unwrap().is_some() || ctx.control.is_cancelled() {
-                break;
-            }
-            if ctx.active_workers.load(Ordering::Acquire) == 0 {
-                reconcile_workers(&ctx);
-            }
-            let _ = tokio::time::timeout(Duration::from_millis(150), ctx.notify.notified()).await;
+        // Keep the sole checkpoint sender in this future so cancellation by
+        // dropping the download also closes the checkpoint queue.
+        tokio::select! {
+            _ = supervise(
+                ctx.clone(), supervise_req, meta.clone(), checkpoint_sender,
+                host.clone(), self.host_stats.clone(), max_conn, initial_conn, host_cap, start,
+            ) => {},
+            _ = async {
+                loop {
+                    if ctx.table.all_done()
+                        || ctx.range_fallback.load(Ordering::Acquire)
+                        || ctx.fatal.lock().unwrap().is_some()
+                        || ctx.control.is_cancelled()
+                    {
+                        break;
+                    }
+                    if ctx.active_workers.load(Ordering::Acquire) == 0 {
+                        reconcile_workers(&ctx);
+                    }
+                    let _ = tokio::time::timeout(Duration::from_millis(150), ctx.notify.notified()).await;
+                }
+            } => {},
         }
-        supervisor.abort();
-        let _ = supervisor.await;
 
         // No worker may keep writing after fallback replaces the file or after
         // cancellation removes it. Join the writer so Windows releases its handle
@@ -1233,6 +1248,10 @@ impl Downloader {
         }
         *ctx.writer.lock().unwrap() = None;
         disk_writer.await.map_err(Error::other)?;
+        let transfer_elapsed = start.elapsed();
+
+        // The supervisor owned the only sender, so this drains and returns.
+        checkpoint_writer.await.map_err(Error::other)?;
 
         if ctx.range_fallback.load(Ordering::Acquire)
             && !control.is_cancelled()
@@ -1268,23 +1287,32 @@ impl Downloader {
         }
 
         drain_disk_writes(&ctx).await?;
-        *ctx.writer.lock().unwrap() = None;
-
         // Persist all payload bytes and a complete recoverable checkpoint
-        // before verification, sidecar removal or the Completed event.
-        persist_state(&ctx, &req, &meta, &state_path, initial_conn)?;
-
+        // before sidecar removal or the Completed event. With the disk writer
+        // closed, verification can read the stable contents during this sync.
+        let verification = (req.sha256.is_some() || req.md5.is_some()).then(|| {
+            let (path, sha256, md5) = (output.clone(), req.sha256.clone(), req.md5.clone());
+            tokio::task::spawn_blocking(move || {
+                verify_checksums(&path, sha256.as_deref(), md5.as_deref())
+            })
+        });
+        let persisted = persist_state(&ctx, &req, &meta, &state_path, initial_conn);
+        let verified = match verification {
+            Some(task) => task.await.map_err(Error::other).and_then(|result| result),
+            None => Ok(()),
+        };
+        let completion_sync = persisted?;
+        verified?;
         let elapsed = start.elapsed();
+        crate::trace::http_timing(transfer_elapsed, completion_sync);
+
         let connections_used = ctx.final_connections.load(Ordering::Relaxed).max(1);
 
-        // Verify checksums if requested.
-        verify_checksums(&output, req.sha256.as_deref(), req.md5.as_deref())?;
-
-        // The supervisor is aborted above, so its epilogue cannot save results.
         // Save only after successful writes and checksum verification, including
         // short downloads that finish before a complete measurement window.
         if !host.is_empty() {
-            let avg_bps = total.saturating_sub(already) as f64 / elapsed.as_secs_f64().max(1e-9);
+            let avg_bps =
+                total.saturating_sub(already) as f64 / transfer_elapsed.as_secs_f64().max(1e-9);
             if req.autotune {
                 let measured = *ctx.tuning_result.lock().unwrap();
                 if let Some((count, throughput)) = measured {
@@ -1381,9 +1409,10 @@ impl Downloader {
                 )
                 .await
             {
-                Ok(total) => {
+                Ok((total, transfer_elapsed, completion_sync)) => {
                     verify_checksums(output, req.sha256.as_deref(), req.md5.as_deref())?;
                     let elapsed = start.elapsed();
+                    crate::trace::http_timing(transfer_elapsed, completion_sync);
                     let avg = total as f64 / elapsed.as_secs_f64().max(1e-9);
                     emit(ProgressEvent::Completed {
                         total_size: total,
@@ -1421,7 +1450,8 @@ impl Downloader {
         ctrl_rx: &mut watch::Receiver<Cmd>,
         events: &Option<EventSender>,
         extra_headers: &Option<ExtraHeaders>,
-    ) -> Result<u64> {
+    ) -> Result<(u64, Duration, Duration)> {
+        let transfer_started = Instant::now();
         use tokio::io::AsyncWriteExt;
         let resp = loop {
             let send_fut = apply_extra_headers(self.client.get(url), extra_headers).send();
@@ -1490,8 +1520,10 @@ impl Downloader {
             }
         }
         file.flush().await?;
+        let transfer_elapsed = transfer_started.elapsed();
+        let sync_started = Instant::now();
         file.get_ref().sync_all().await?;
-        Ok(written)
+        Ok((written, transfer_elapsed, sync_started.elapsed()))
     }
 }
 
@@ -2059,7 +2091,7 @@ async fn supervise(
     ctx: Arc<Ctx>,
     req: DownloadRequest,
     meta: Meta,
-    state_path: PathBuf,
+    checkpoint_sender: std::sync::mpsc::Sender<DownloadState>,
     host: String,
     host_stats: Arc<HostStats>,
     max_conn: usize,
@@ -2091,7 +2123,6 @@ async fn supervise(
     ctx.target.store(target, Ordering::Release);
     ctx.final_connections.fetch_max(target, Ordering::Release);
     let mut last_persist = Instant::now();
-    let mut last_persisted_target = target;
 
     let sample_interval = if tuner.is_some() {
         ctx.config.tune_interval
@@ -2222,16 +2253,12 @@ async fn supervise(
             }
         }
 
-        // Checkpoint on connection changes or ~1s — not every 50ms tune tick
-        // (disk sync dominated short loopback autotune runs).
-        if target != last_persisted_target || last_persist.elapsed() >= Duration::from_secs(1) {
-            if let Err(err) = persist_state(&ctx, &req, &meta, &state_path, target) {
-                ctx.set_fatal(err);
-                ctx.notify.notify_waiters();
-                break;
-            }
+        // Checkpoint about once a second. Not in the last second: that flush
+        // would still be running when the final checkpoint needs the disk.
+        if last_persist.elapsed() >= Duration::from_secs(1) && eta.map_or(true, |s| s >= 1.0) {
+            // A send fails only after the writer reported a fatal error.
+            let _ = checkpoint_sender.send(build_state(&ctx, &req, &meta, target));
             last_persist = Instant::now();
-            last_persisted_target = target;
         }
 
         reconcile_workers(&ctx);
@@ -2253,14 +2280,34 @@ async fn supervise(
     }
 }
 
-fn persist_state(
-    ctx: &Ctx,
-    req: &DownloadRequest,
-    meta: &Meta,
-    state_path: &std::path::Path,
-    connections: usize,
-) -> Result<()> {
-    let st = DownloadState {
+/// One blocking thread persists periodic checkpoints so the supervisor never
+/// waits on the disk. Snapshots queued behind a slow write coalesce to the
+/// newest. Dropping the sender, including by dropping the download future,
+/// closes the queue so runtime shutdown never waits for another snapshot.
+fn spawn_checkpoint_writer(
+    state_path: PathBuf,
+    on_error: impl FnOnce(Error) + Send + 'static,
+) -> (
+    std::sync::mpsc::Sender<DownloadState>,
+    tokio::task::JoinHandle<()>,
+) {
+    let (tx, rx) = std::sync::mpsc::channel::<DownloadState>();
+    let handle = tokio::task::spawn_blocking(move || {
+        while let Ok(mut st) = rx.recv() {
+            while let Ok(newer) = rx.try_recv() {
+                st = newer;
+            }
+            if let Err(err) = persist_checkpoint(&st, &state_path) {
+                on_error(Error::Checkpoint(Box::new(err)));
+                break;
+            }
+        }
+    });
+    (tx, handle)
+}
+
+fn build_state(ctx: &Ctx, req: &DownloadRequest, meta: &Meta, connections: usize) -> DownloadState {
+    DownloadState {
         version: crate::state::STATE_VERSION,
         urls: req.urls.clone(),
         output: ctx.path.clone(),
@@ -2278,19 +2325,31 @@ fn persist_state(
         supports_ranges: true,
         connections,
         segments: ctx.table.committed_snapshot(),
-    };
+    }
+}
+
+fn persist_state(
+    ctx: &Ctx,
+    req: &DownloadRequest,
+    meta: &Meta,
+    state_path: &std::path::Path,
+    connections: usize,
+) -> Result<Duration> {
+    let st = build_state(ctx, req, meta, connections);
     persist_checkpoint(&st, state_path).map_err(|err| Error::Checkpoint(Box::new(err)))
 }
 
-fn persist_checkpoint(st: &DownloadState, state_path: &std::path::Path) -> Result<()> {
+fn persist_checkpoint(st: &DownloadState, state_path: &std::path::Path) -> Result<Duration> {
     // The snapshot was captured before this persistence barrier. Concurrent
     // later writes may be synced too, but can never advance this saved cursor.
-    // sync_all includes the preallocated length metadata as well as data.
-    std::fs::OpenOptions::new()
-        .write(true)
-        .open(&st.output)?
-        .sync_all()?;
-    st.save(state_path)
+    // Even a zero-byte checkpoint needs durable file length metadata.
+    let file = std::fs::OpenOptions::new().write(true).open(&st.output)?;
+    let sync_started = Instant::now();
+    file.sync_all()?;
+    let sync_elapsed = sync_started.elapsed();
+    drop(file);
+    st.save(state_path)?;
+    Ok(sync_elapsed)
 }
 
 // ---------------------------------------------------------------------------
@@ -2391,5 +2450,88 @@ mod tests {
         );
         assert_eq!(std::fs::read(&path).unwrap(), previous);
         assert!(!dir.path().join("missing-payload.bin.jxstate.tmp").exists());
+    }
+
+    #[test]
+    fn checkpoint_worker_dropped_without_join_does_not_block_runtime_shutdown() {
+        let (done_tx, done_rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let dir = tempfile::tempdir().unwrap();
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .build()
+                .unwrap();
+            // A cancelled download future drops both halves without joining.
+            runtime.block_on(async {
+                drop(spawn_checkpoint_writer(
+                    dir.path().join("payload.bin.jxstate"),
+                    |_| {},
+                ));
+            });
+            drop(runtime);
+            done_tx.send(()).unwrap();
+        });
+        done_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("runtime shutdown blocked on an unclosed checkpoint worker");
+    }
+
+    #[tokio::test]
+    async fn checkpoint_worker_persists_ordered_latest_snapshot_on_join() {
+        let dir = tempfile::tempdir().unwrap();
+        let output = dir.path().join("payload.bin");
+        preallocate(&output, 100).unwrap();
+        let path = DownloadState::state_path(&output);
+        let fatal = Arc::new(std::sync::Mutex::new(None));
+
+        let (sender, worker) = spawn_checkpoint_writer(path.clone(), {
+            let fatal = fatal.clone();
+            move |err| {
+                *fatal.lock().unwrap() = Some(err);
+            }
+        });
+        for downloaded in [10u64, 40, 90] {
+            let st: DownloadState = serde_json::from_value(serde_json::json!({
+                "version": 1, "urls": [], "output": output,
+                "total_size": 100, "etag": null, "last_modified": null,
+                "supports_ranges": true, "connections": 1,
+                "segments": [{"index": 0, "start": 0, "end": 99, "downloaded": downloaded}]
+            }))
+            .unwrap();
+            sender.send(st).unwrap();
+        }
+        drop(sender);
+        worker.await.unwrap();
+
+        assert!(fatal.lock().unwrap().is_none());
+        let loaded = DownloadState::load(&path).unwrap().unwrap();
+        assert_eq!(loaded.segments[0].downloaded, 90);
+    }
+
+    #[tokio::test]
+    async fn checkpoint_worker_propagates_sync_failure_to_ctx_fatal() {
+        let dir = tempfile::tempdir().unwrap();
+        let output = dir.path().join("missing.bin");
+        let path = DownloadState::state_path(&output);
+        let fatal = Arc::new(std::sync::Mutex::new(None));
+
+        let (sender, worker) = spawn_checkpoint_writer(path.clone(), {
+            let fatal = fatal.clone();
+            move |err| {
+                *fatal.lock().unwrap() = Some(err);
+            }
+        });
+        let st: DownloadState = serde_json::from_value(serde_json::json!({
+            "version": 1, "urls": [], "output": output,
+            "total_size": 100, "etag": null, "last_modified": null,
+            "supports_ranges": true, "connections": 1,
+            "segments": [{"index": 0, "start": 0, "end": 99, "downloaded": 25}]
+        }))
+        .unwrap();
+        sender.send(st).unwrap();
+        drop(sender);
+        worker.await.unwrap();
+
+        let guard = fatal.lock().unwrap();
+        assert!(matches!(&*guard, Some(Error::Checkpoint(_))));
     }
 }
