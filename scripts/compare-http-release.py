@@ -10,7 +10,7 @@ import threading
 import time
 
 
-def run_cli(command, cwd, process_flags):
+def run_cli(command, cwd, process_flags, env):
     started = time.perf_counter()
     marks = {}
     captured = {"stdout": [], "stderr": []}
@@ -26,7 +26,7 @@ def run_cli(command, cwd, process_flags):
                 marks["completion_seconds"] = time.perf_counter() - started
 
     with subprocess.Popen(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                          creationflags=process_flags) as process:
+                          creationflags=process_flags, env=env) as process:
         readers = [threading.Thread(target=read_stream, args=(name, stream))
                    for name, stream in [("stdout", process.stdout), ("stderr", process.stderr)]]
         for reader in readers:
@@ -82,7 +82,8 @@ def main():
                     output = outputs[position]
                     command = [str(exe.resolve()), "get", f"http://127.0.0.1:{server.server_port}/{case}",
                                "-c", "32", "-o", str(output), "--sha256", benchmark.EXPECTED]
-                    result, seconds, marks = run_cli(command, runtime, benchmark.PROCESS_FLAGS)
+                    result, seconds, marks = run_cli(command, runtime, benchmark.PROCESS_FLAGS,
+                                                    benchmark.TRACE_ENV)
                     (runtime / "stdout.log").write_bytes(result.stdout)
                     (runtime / "stderr.log").write_bytes(result.stderr)
                     if result.returncode:
@@ -96,7 +97,8 @@ def main():
                     record = dict(label=label, case=case, run=run + 1, timed=run >= 0,
                                   output_position=position, seconds=seconds,
                                   phase_marks=marks,
-                                  mbps=benchmark.SIZE / seconds / 1_000_000, sha256=digest.hexdigest())
+                                  end_to_end_mbps=benchmark.SIZE / seconds / 1_000_000, sha256=digest.hexdigest())
+                    record.update(benchmark.http_timing(result.stderr, benchmark.SIZE))
                     records.append(record)
                     with (root / "measurements.jsonl").open("a", encoding="utf-8") as log:
                         log.write(json.dumps(record) + "\n")
@@ -104,16 +106,23 @@ def main():
                     time.sleep(0.5)
         comparisons = []
         for case in ["unlimited", "capped"]:
-            medians = {label: statistics.median(row["mbps"] for row in records
-                                              if row["timed"] and row["case"] == case
-                                              and row["label"] == label)
-                       for label in ["before", "after"]}
-            comparisons.append(dict(case=case, before_mbps=medians["before"], after_mbps=medians["after"],
-                                    passed=medians["after"] >= medians["before"]))
+            medians = {}
+            for label in ["before", "after"]:
+                runs = [row for row in records if row["timed"] and row["case"] == case and row["label"] == label]
+                for metric in ["end_to_end_mbps", "transfer_mbps", "completion_sync_seconds"]:
+                    values = [row[metric] for row in runs]
+                    medians[f"{label}_{metric}"] = (None if None in values else statistics.median(values))
+            before_transfer = medians["before_transfer_mbps"]
+            after_transfer = medians["after_transfer_mbps"]
+            transfer_passed = (None if before_transfer is None or after_transfer is None
+                               else after_transfer >= before_transfer)
+            comparisons.append(dict(case=case, **medians, transfer_passed=transfer_passed,
+                                    end_to_end_passed=medians["after_end_to_end_mbps"] >= medians["before_end_to_end_mbps"]))
         (root / "comparison.json").write_text(json.dumps(comparisons, indent=2), encoding="utf-8")
         print(json.dumps(comparisons), flush=True)
-        if not all(row["passed"] for row in comparisons):
-            raise RuntimeError("HTTP throughput regressed against the baseline release")
+        if not all(row["end_to_end_passed"] for row in comparisons):
+            raise RuntimeError("End-to-end HTTP throughput regressed against the baseline release. "
+                               "See comparison.json for transfer and completion sync medians.")
     finally:
         server.shutdown()
         for output in outputs:

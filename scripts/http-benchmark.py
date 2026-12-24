@@ -10,6 +10,7 @@ import http.server
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import threading
 import time
@@ -21,6 +22,18 @@ for _ in range(SIZE // len(BLOCK)):
     _digest.update(BLOCK)
 EXPECTED = _digest.hexdigest()
 PROCESS_FLAGS = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+TRACE_ENV = {**os.environ, "JYROXA_TRACE": "1"}
+HTTP_TIMING = re.compile(
+    rb"(?m)^\[trace\] http_timing transfer_seconds=(\d+\.\d+) completion_sync_seconds=(\d+\.\d+)\r?$"
+)
+
+
+def http_timing(stderr, transferred_bytes):
+    match = HTTP_TIMING.search(stderr)
+    transfer, sync = map(float, match.groups()) if match else (None, None)
+    return dict(transfer_seconds=transfer,
+                transfer_mbps=transferred_bytes / transfer / 1_000_000 if transfer else None,
+                completion_sync_seconds=sync)
 
 
 class BenchmarkServer(http.server.ThreadingHTTPServer):
@@ -102,10 +115,12 @@ def main():
                     command.append(expected)
                 try:
                     result = subprocess.run(command, capture_output=True, text=True, timeout=args.timeout,
-                                            creationflags=PROCESS_FLAGS)
+                                            creationflags=PROCESS_FLAGS, env=TRACE_ENV)
                     if result.returncode:
                         raise RuntimeError(result.stderr[-2000:])
                     record = json.loads(result.stdout.strip().splitlines()[-1])
+                    transferred = record["bytes"] - record.get("resumed_from", 0)
+                    record.update(http_timing(result.stderr.encode(), transferred))
                     record.update(label=args.label, case=name, run=run)
                     if expected and record["sha256"] != expected:
                         raise RuntimeError("local payload hash mismatch")
@@ -144,10 +159,11 @@ def main():
                     process.kill()
                 process.communicate(timeout=10)
             result = subprocess.run(command, capture_output=True, text=True, timeout=args.timeout,
-                                    creationflags=PROCESS_FLAGS)
+                                    creationflags=PROCESS_FLAGS, env=TRACE_ENV)
             if result.returncode:
                 raise RuntimeError(result.stderr[-2000:])
             record = json.loads(result.stdout.strip().splitlines()[-1])
+            record.update(http_timing(result.stderr.encode(), record["bytes"] - record["resumed_from"]))
             assert record["resumed"] and record["resumed_from"] > 0, record
             assert record["sha256"] == EXPECTED, record
             record.update(label=args.label, case="resume-after-kill", run=1)
