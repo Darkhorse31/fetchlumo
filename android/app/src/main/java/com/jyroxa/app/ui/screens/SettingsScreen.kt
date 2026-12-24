@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.jyroxa.app.BuildConfig
 import com.jyroxa.app.JyroxaFfi
 import com.jyroxa.app.R
 import com.jyroxa.app.JyroxaApp
@@ -374,7 +375,7 @@ fun SettingsScreen(
             val appName = stringResource(R.string.app_name)
             SettingsSectionCard(title = "About $appName", icon = Icons.Default.Info) {
                 Text(
-                    text = "$appName for Android v0.1.3",
+                    text = "$appName for Android v${BuildConfig.VERSION_NAME}",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
                 Text(
