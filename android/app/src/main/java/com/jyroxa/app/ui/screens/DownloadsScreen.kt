@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DownloadDone
-import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.PauseCircle
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Speed
@@ -44,8 +43,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jyroxa.app.R
+import com.jyroxa.app.data.model.DownloadCategory
 import com.jyroxa.app.data.model.DownloadItem
 import com.jyroxa.app.data.model.DownloadState
+import com.jyroxa.app.data.model.classifyDownloadCategory
+import com.jyroxa.app.data.model.emptyDownloadsMessage
+import com.jyroxa.app.data.model.filterDownloads
 import com.jyroxa.app.data.repository.DownloadRepository
 import com.jyroxa.app.service.DownloadService
 import com.jyroxa.app.ui.components.DownloadCard
@@ -55,7 +58,14 @@ enum class DownloadFilterTab(val label: String) {
     ALL("All"),
     DOWNLOADING("Active"),
     COMPLETED("Completed"),
-    PAUSED("Paused")
+    PAUSED("Paused");
+
+    fun matches(item: DownloadItem): Boolean = when (this) {
+        ALL -> true
+        DOWNLOADING -> item.state.isRunning
+        COMPLETED -> item.state == DownloadState.COMPLETED
+        PAUSED -> item.state == DownloadState.PAUSED
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,15 +79,18 @@ fun DownloadsScreen(
     val activeCount by downloadRepository.runningDownloadsCount.collectAsState()
 
     var selectedTab by remember { mutableStateOf(DownloadFilterTab.ALL) }
+    var selectedCategory by remember { mutableStateOf(DownloadCategory.ALL) }
     val context = LocalContext.current
 
-    val filteredDownloads = remember(downloads, selectedTab) {
-        when (selectedTab) {
-            DownloadFilterTab.ALL -> downloads
-            DownloadFilterTab.DOWNLOADING -> downloads.filter { it.state.isRunning }
-            DownloadFilterTab.COMPLETED -> downloads.filter { it.state == DownloadState.COMPLETED }
-            DownloadFilterTab.PAUSED -> downloads.filter { it.state == DownloadState.PAUSED }
-        }
+    val statusFiltered = remember(downloads, selectedTab) {
+        downloads.filter { selectedTab.matches(it) }
+    }
+    val filteredDownloads = remember(downloads, selectedTab, selectedCategory) {
+        filterDownloads(
+            items = downloads,
+            category = selectedCategory,
+            matchesStatus = { selectedTab.matches(it) }
+        )
     }
 
     Scaffold(
@@ -148,7 +161,7 @@ fun DownloadsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Filter Tabs
+            // Status filter chips
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -172,10 +185,38 @@ fun DownloadsScreen(
                 }
             }
 
+            // Category filter chips
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                DownloadCategory.values().forEach { category ->
+                    val count = if (category == DownloadCategory.ALL) {
+                        statusFiltered.size
+                    } else {
+                        statusFiltered.count {
+                            classifyDownloadCategory(it.fileName) == category
+                        }
+                    }
+
+                    FilterChip(
+                        selected = selectedCategory == category,
+                        onClick = { selectedCategory = category },
+                        label = { Text("${category.label} ($count)") }
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(4.dp))
 
             if (filteredDownloads.isEmpty()) {
-                EmptyDownloadsPlaceholder(selectedTab)
+                EmptyDownloadsPlaceholder(
+                    tab = selectedTab,
+                    category = selectedCategory
+                )
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -207,7 +248,10 @@ fun DownloadsScreen(
 }
 
 @Composable
-private fun EmptyDownloadsPlaceholder(tab: DownloadFilterTab) {
+private fun EmptyDownloadsPlaceholder(
+    tab: DownloadFilterTab,
+    category: DownloadCategory
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -225,7 +269,11 @@ private fun EmptyDownloadsPlaceholder(tab: DownloadFilterTab) {
                 modifier = Modifier.size(64.dp)
             )
             Text(
-                text = "No ${tab.label.lowercase()} downloads",
+                text = emptyDownloadsMessage(
+                    statusLabel = tab.label,
+                    category = category,
+                    statusIsAll = tab == DownloadFilterTab.ALL
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

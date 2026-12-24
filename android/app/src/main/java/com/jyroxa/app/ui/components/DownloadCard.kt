@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
@@ -45,6 +47,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import com.jyroxa.app.data.model.DownloadItem
 import com.jyroxa.app.data.model.DownloadState
 import com.jyroxa.app.data.model.LinkCategory
+import com.jyroxa.app.data.model.classifyDownloadCategory
 import com.jyroxa.app.ui.theme.SpeedAmber
 import com.jyroxa.app.ui.theme.SpeedBlue
 import com.jyroxa.app.ui.theme.SpeedGreen
@@ -78,6 +82,7 @@ fun DownloadCard(
 ) {
     val context = LocalContext.current
     var isExpanded by remember { mutableStateOf(false) }
+    val category = classifyDownloadCategory(item.fileName)
 
     Card(
         modifier = modifier
@@ -93,7 +98,7 @@ fun DownloadCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Header: Category Icon, Filename, Size, Status Pill, Expand Icon
             Row(
@@ -105,7 +110,7 @@ fun DownloadCard(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FileTypeThumbnail(category = item.fileCategory)
+                    FileTypeThumbnail(category = category.toLinkCategory())
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -114,10 +119,13 @@ fun DownloadCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "${item.formattedDownloaded} / ${item.formattedTotal} • ${item.connections} threads",
+                            text = "${category.label} · ${item.formattedDownloaded} / ${item.formattedTotal} · ${item.connections} threads",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -201,22 +209,44 @@ fun DownloadCard(
 
                 // Control Action Buttons
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     when (item.state) {
                         DownloadState.RUNNING, DownloadState.STARTING -> {
-                            IconButton(onClick = { onPause(item.id) }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Default.Pause, contentDescription = "Pause", tint = SpeedAmber)
+                            TextButton(
+                                onClick = { onPause(item.id) },
+                                modifier = Modifier.widthIn(min = 72.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Pause,
+                                    contentDescription = "Pause",
+                                    tint = SpeedAmber,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Pause", color = SpeedAmber, style = MaterialTheme.typography.labelMedium)
                             }
                         }
                         DownloadState.PAUSED -> {
-                            IconButton(onClick = { onResume(item.id) }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Default.PlayArrow, contentDescription = "Resume", tint = SpeedGreen)
+                            TextButton(
+                                onClick = { onResume(item.id) },
+                                modifier = Modifier.widthIn(min = 80.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.PlayArrow,
+                                    contentDescription = "Resume",
+                                    tint = SpeedGreen,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Resume", color = SpeedGreen, style = MaterialTheme.typography.labelMedium)
                             }
                         }
                         DownloadState.FAILED -> {
-                            IconButton(onClick = { onRetry(item.id) }, modifier = Modifier.size(32.dp)) {
+                            IconButton(onClick = { onRetry(item.id) }, modifier = Modifier.size(40.dp)) {
                                 Icon(Icons.Default.Refresh, contentDescription = "Retry", tint = SpeedAmber)
                             }
                         }
@@ -224,7 +254,7 @@ fun DownloadCard(
                     }
 
                     if (item.state != DownloadState.COMPLETED) {
-                        IconButton(onClick = { onCancel(item.id) }, modifier = Modifier.size(32.dp)) {
+                        IconButton(onClick = { onCancel(item.id) }, modifier = Modifier.size(40.dp)) {
                             Icon(Icons.Default.Close, contentDescription = "Cancel", tint = SpeedRed)
                         }
                     }
