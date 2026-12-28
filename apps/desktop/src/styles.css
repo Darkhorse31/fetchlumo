@@ -2536,6 +2536,66 @@ dialog::backdrop {
   color: var(--text-muted);
 }
 
+.grab-package-tools {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-15);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+}
+
+.grab-package-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.grab-package-wide {
+  grid-column: 1 / -1;
+}
+
+.grab-package-field input:disabled {
+  opacity: 0.5;
+}
+
+.grab-package-note {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.grab-naming-warn {
+  color: var(--status-paused-text);
+}
+
+.package-header {
+  flex-wrap: wrap;
+}
+
+.pkg-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pkg-priority {
+  height: 24px;
+  padding: 0 4px;
+  font-size: 0.72rem;
+}
+
+.pkg-retry[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pkg-stats {
+  flex-basis: 100%;
+}
+
 .grab-row.is-duplicate {
   box-shadow: inset 3px 0 var(--status-paused-text);
 }

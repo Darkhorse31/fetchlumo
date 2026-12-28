@@ -23,8 +23,21 @@ import {
   MAX_MANIFEST_LENGTH,
   removeDuplicates,
   type ImportResult,
-  type ReviewLink,
 } from "./linkgrabber-filters";
+import {
+  computePackageStats,
+  DEFAULT_NAMING_TEMPLATE,
+  failedItemsInPackage,
+  groupPackageLinks,
+  joinDestination,
+  resolvePackageLayout,
+  sortPackagesByPriority,
+  type LinkPackage,
+  type PackageGrouping,
+  type PackageLink,
+  type PackagePriority,
+  type PackageStats,
+} from "./linkgrabber-packages";
 import { showToast } from "./toast";
 
 const MAX_SHOWN_REJECTIONS = 20;
@@ -37,6 +50,23 @@ interface LinkItemState {
   filename: string;
   category: FileCategory;
   isDirty: boolean;
+  status?: string;
+}
+
+type ViewLink = PackageLink & { state: LinkItemState };
+type ViewPackage = LinkPackage<ViewLink>;
+
+const PRIORITIES: { id: PackagePriority; label: string }[] = [
+  { id: "high", label: "High" },
+  { id: "normal", label: "Normal" },
+  { id: "low", label: "Low" },
+];
+
+function fmtPackageStats(stats: PackageStats): string {
+  const files = `${stats.total} file${stats.total === 1 ? "" : "s"}`;
+  const size = stats.unknownSizeCount === stats.total ? "Unknown size" : fmtBytes(stats.knownBytes);
+  const unknown = stats.unknownSizeCount > 0 && stats.unknownSizeCount < stats.total ? ` (${stats.unknownSizeCount} unknown)` : "";
+  return `${files} · ${stats.selected} selected · ${size}${unknown}`;
 }
 
 /** A probed size, or null when the server did not report one. */
@@ -57,8 +87,10 @@ function fmtTotalSize(links: LinkInfo[]): string {
   return known.length < links.length ? `${total}+` : total;
 }
 
-function toReviewLink(item: LinkItemState): ReviewLink & { state: LinkItemState } {
+function toReviewLink(item: LinkItemState): ViewLink {
   return {
+    selected: item.selected,
+    status: item.status,
     url: item.link.url,
     filename: item.filename,
     mime: item.link.mime,
@@ -90,6 +122,11 @@ export class LinkGrabberView {
   private domainFilter = "";
   private hideDuplicates = false;
   private isProbing = false;
+  private groupBy: PackageGrouping = "user";
+  private userPackageName = "";
+  private namingTemplate = DEFAULT_NAMING_TEMPLATE;
+  private priorities = new Map<string, PackagePriority>();
+  private shownPackages: ViewPackage[] = [];
 
   constructor(container: HTMLElement, onDownloadsChanged: () => Promise<void>) {
     this.container = container;
@@ -209,6 +246,28 @@ export class LinkGrabberView {
           </div>
         </div>
 
+        <div class="grab-package-tools" role="group" aria-label="Package options">
+          <div class="grab-package-field">
+            <label class="input-label" for="grab-group-by">Group by</label>
+            <select id="grab-group-by" name="grab-group-by" class="sort-select">
+              <option value="user">Package name</option>
+              <option value="host">Host</option>
+              <option value="category">Category</option>
+            </select>
+          </div>
+          <div class="grab-package-field">
+            <label class="input-label" for="grab-package-name">Custom package name</label>
+            <input type="text" id="grab-package-name" name="grab-package-name" class="form-input grab-domain-input" placeholder="Optional" autocomplete="off" spellcheck="false" />
+          </div>
+          <div class="grab-package-field grab-package-wide">
+            <label class="input-label" for="grab-naming-template">Naming template</label>
+            <input type="text" id="grab-naming-template" name="grab-naming-template" class="form-input grab-domain-input" value="${DEFAULT_NAMING_TEMPLATE}" aria-describedby="grab-naming-help grab-naming-preview grab-naming-note" autocomplete="off" spellcheck="false" />
+            <p id="grab-naming-help" class="grab-package-note">Tokens: {package} {category} {domain} {name} {ext} {index}</p>
+            <p id="grab-naming-preview" class="grab-package-note"></p>
+            <p id="grab-naming-note" class="grab-package-note grab-naming-warn hidden">Template adjusted to keep the path safe.</p>
+          </div>
+        </div>
+
         <div class="results-meta-summary">
           <div class="selection-ctrls">
             <button type="button" class="btn-mini" id="grab-sel-all">Select all</button>
@@ -305,6 +364,26 @@ export class LinkGrabberView {
 
     this.container.querySelector("#grab-export")?.addEventListener("click", () => this.downloadManifest());
 
+    const groupSelect = this.container.querySelector("#grab-group-by") as HTMLSelectElement;
+    const packageNameInput = this.container.querySelector("#grab-package-name") as HTMLInputElement;
+    groupSelect.addEventListener("change", () => {
+      this.groupBy = groupSelect.value as PackageGrouping;
+      packageNameInput.disabled = this.groupBy !== "user";
+      packageNameInput.title = packageNameInput.disabled ? "Group by Package name to use a custom package name" : "";
+      this.renderPackageList();
+      this.updateNamingPreview();
+    });
+    packageNameInput.addEventListener("input", () => {
+      this.userPackageName = packageNameInput.value;
+      this.renderPackageList();
+      this.updateNamingPreview();
+    });
+    const templateInput = this.container.querySelector("#grab-naming-template") as HTMLInputElement;
+    templateInput.addEventListener("input", () => {
+      this.namingTemplate = templateInput.value;
+      this.updateNamingPreview();
+    });
+
     selAllBtn?.addEventListener("click", () => {
       this.itemStates.forEach((i) => (i.selected = true));
       this.renderPackageList();
@@ -334,28 +413,8 @@ export class LinkGrabberView {
         return;
       }
 
-      const folderInput = this.container.querySelector("#grab-folder") as HTMLInputElement;
-      const folder = folderInput.value.trim() || this.settings?.download_dir || this.settings?.default_folder || ".";
-
       queueBtn.disabled = true;
-      let queuedCount = 0;
-
-      for (const item of selected) {
-        const args: AddDownloadArgs = {
-          urls: [item.link.url],
-          output_dir: folder,
-          filename: item.filename,
-          connections: 8,
-          connections_auto: true,
-        };
-
-        try {
-          await api.addDownload(args);
-          queuedCount++;
-        } catch {
-          console.error("Failed to queue a selected download");
-        }
-      }
+      const queuedCount = await this.queueItems(selected);
 
       queueBtn.disabled = false;
       showToast(`Added ${queuedCount} downloads to queue`);
@@ -377,6 +436,65 @@ export class LinkGrabberView {
         this.clearResults();
       }
     });
+  }
+
+  private priorityKey(name: string): string {
+    return `${this.groupBy}:${name}`;
+  }
+
+  private buildPackages(items: ViewLink[]): ViewPackage[] {
+    const packages = groupPackageLinks(items, { by: this.groupBy, userPackageName: this.userPackageName });
+    for (const pkg of packages) pkg.priority = this.priorities.get(this.priorityKey(pkg.name)) ?? "normal";
+    return sortPackagesByPriority(packages);
+  }
+
+  /** Packages for a subset of items, keeping the order of the full result list. */
+  private subsetPackages(items: LinkItemState[]): ViewPackage[] {
+    const ids = new Set(items.map((i) => i.id));
+    return this.buildPackages(this.itemStates.map(toReviewLink))
+      .map((pkg) => ({ ...pkg, items: pkg.items.filter((i) => ids.has(i.state.id)) }))
+      .filter((pkg) => pkg.items.length > 0);
+  }
+
+  private async queueItems(items: LinkItemState[]): Promise<number> {
+    const folderInput = this.container.querySelector("#grab-folder") as HTMLInputElement;
+    const folder = folderInput.value.trim() || this.settings?.download_dir || this.settings?.default_folder || ".";
+    let queuedCount = 0;
+
+    for (const pkg of this.subsetPackages(items)) {
+      for (const [index, link] of pkg.items.entries()) {
+        const layout = resolvePackageLayout(this.namingTemplate, link, pkg.name, index + 1);
+        const args: AddDownloadArgs = {
+          urls: [link.state.link.url],
+          output_dir: joinDestination(folder, layout.subfolder),
+          filename: layout.filename,
+          connections: 8,
+          connections_auto: true,
+        };
+
+        try {
+          await api.addDownload(args);
+          queuedCount++;
+        } catch {
+          console.error("Failed to queue a selected download");
+        }
+      }
+    }
+    return queuedCount;
+  }
+
+  private updateNamingPreview() {
+    const preview = this.container.querySelector("#grab-naming-preview") as HTMLElement;
+    const note = this.container.querySelector("#grab-naming-note") as HTMLElement;
+    const [pkg] = this.subsetPackages(this.selectedItems());
+    if (!pkg) {
+      preview.textContent = "Select a link to preview its path.";
+      note.classList.add("hidden");
+      return;
+    }
+    const layout = resolvePackageLayout(this.namingTemplate, pkg.items[0], pkg.name, 1);
+    preview.textContent = `Preview: ${layout.path}`;
+    note.classList.toggle("hidden", !layout.sanitized);
   }
 
   private async runProbe() {
@@ -427,6 +545,7 @@ export class LinkGrabberView {
       const destDir = folderInput?.value.trim() || this.settings?.download_dir || this.settings?.default_folder || ".";
 
       this.itemStates = [];
+      this.priorities.clear();
 
       for (const pkg of packages) {
         for (const link of pkg.links) {
@@ -561,6 +680,8 @@ export class LinkGrabberView {
 
   private clearResults() {
     this.itemStates = [];
+    this.shownPackages = [];
+    this.priorities.clear();
     this.clearImportSummary();
     const resultsArea = this.container.querySelector("#grab-results-area") as HTMLElement;
     resultsArea.classList.add("hidden");
@@ -665,26 +786,34 @@ export class LinkGrabberView {
       regexError.classList.remove("hidden");
     }
 
+    this.shownPackages = [];
     if (this.itemStates.length === 0) {
       listEl.innerHTML = `<div class="empty">No links found matching your criteria.</div>`;
       return;
     }
 
-    const grouped = new Map<string, LinkItemState[]>();
-    for (const { state: item } of filtered.items) {
-      const list = grouped.get(item.packageName) || [];
-      list.push(item);
-      grouped.set(item.packageName, list);
-    }
+    const packages = this.subsetPackages(filtered.items.map((i) => i.state));
+    this.shownPackages = packages;
 
-    if (grouped.size === 0) {
+    if (packages.length === 0) {
       listEl.innerHTML = `<div class="empty">No links match current filter or search.</div>`;
       return;
     }
 
     let html = "";
-    for (const [pkgName, items] of grouped.entries()) {
+    for (const pkg of packages) {
+      const pkgName = this.escapeHtml(pkg.name);
+      const items = pkg.items.map((i) => i.state);
       const allSelected = items.every((i) => i.selected);
+      const failedCount = failedItemsInPackage(pkg).length;
+      const retryHint = failedCount > 0
+        ? `Retry ${failedCount} failed download${failedCount === 1 ? "" : "s"} in ${pkgName}`
+        : items.some((i) => i.status)
+          ? `No failed downloads in ${pkgName}`
+          : "Retry is unavailable: reviewed links have no download status";
+      const priorityOptions = PRIORITIES.map(
+        (p) => `<option value="${p.id}" ${p.id === pkg.priority ? "selected" : ""}>${p.label}</option>`,
+      ).join("");
 
       const rowsHtml = items
         .map((item) => {
@@ -724,10 +853,13 @@ export class LinkGrabberView {
           <div class="package-header">
             <label class="pkg-header-left">
               <input type="checkbox" class="form-checkbox pkg-checkbox" ${allSelected ? "checked" : ""} />
-              <span class="pkg-title">${this.escapeHtml(pkgName)}</span>
-              <span class="pkg-count">${items.length} file${items.length === 1 ? "" : "s"}</span>
+              <span class="pkg-title">${pkgName}</span>
             </label>
-            <span class="pkg-total-size">${fmtTotalSize(items.map((i) => i.link))}</span>
+            <div class="pkg-header-actions">
+              <select class="sort-select pkg-priority" aria-label="Priority for ${pkgName}" title="Package priority">${priorityOptions}</select>
+              <button type="button" class="btn-mini pkg-retry" aria-disabled="${failedCount === 0}" aria-label="Retry failed in ${pkgName}. ${retryHint}" title="${retryHint}">Retry failed</button>
+            </div>
+            <span class="pkg-total-size pkg-stats">${fmtPackageStats(computePackageStats(pkg.items))}</span>
           </div>
           <div class="package-rows">${rowsHtml}</div>
         </div>
@@ -737,14 +869,33 @@ export class LinkGrabberView {
     listEl.innerHTML = html;
 
     // Attach listeners for checkboxes and inputs
-    listEl.querySelectorAll<HTMLInputElement>(".pkg-checkbox").forEach((pkgCb, pkgIdx) => {
+    listEl.querySelectorAll<HTMLElement>(".package-card").forEach((card, pkgIdx) => {
+      const pkg = packages[pkgIdx];
+      const pkgCb = card.querySelector(".pkg-checkbox") as HTMLInputElement;
       pkgCb.addEventListener("change", () => {
-        const pkgNames = Array.from(grouped.keys());
-        const pkgName = pkgNames[pkgIdx];
-        const items = grouped.get(pkgName) || [];
-        items.forEach((i) => (i.selected = pkgCb.checked));
+        pkg.items.forEach((i) => (i.state.selected = pkgCb.checked));
         this.renderPackageList();
         this.updateSelectionSummary();
+      });
+
+      const priority = card.querySelector(".pkg-priority") as HTMLSelectElement;
+      priority.addEventListener("change", () => {
+        this.priorities.set(this.priorityKey(pkg.name), priority.value as PackagePriority);
+        this.renderPackageList();
+        this.updateNamingPreview();
+        const moved = this.shownPackages.findIndex((p) => p.name === pkg.name);
+        listEl.querySelectorAll<HTMLSelectElement>(".pkg-priority")[moved]?.focus();
+      });
+
+      const retry = card.querySelector(".pkg-retry") as HTMLButtonElement;
+      retry.addEventListener("click", async () => {
+        const failed = failedItemsInPackage(pkg).map((i) => i.state);
+        if (failed.length === 0 || retry.dataset.busy) return;
+        retry.dataset.busy = "true";
+        const queued = await this.queueItems(failed);
+        delete retry.dataset.busy;
+        showToast(`Retried ${queued} failed download${queued === 1 ? "" : "s"}`);
+        await this.onDownloadsChanged();
       });
     });
 
@@ -764,6 +915,7 @@ export class LinkGrabberView {
       fnInput?.addEventListener("input", () => {
         item.filename = fnInput.value.trim() || safeBasename(item.link.url);
         item.isDirty = true;
+        this.updateNamingPreview();
       });
 
       const removeBtn = row.querySelector(".btn-remove-item");
@@ -789,6 +941,12 @@ export class LinkGrabberView {
       queueBtn.disabled = selected.length === 0;
       queueBtn.textContent = `Add ${selected.length} download${selected.length === 1 ? "" : "s"} to queue`;
     }
+
+    this.container.querySelectorAll<HTMLElement>("#grab-packages-list .pkg-stats").forEach((el, idx) => {
+      const pkg = this.shownPackages[idx];
+      if (pkg) el.textContent = fmtPackageStats(computePackageStats(pkg.items.map((i) => toReviewLink(i.state))));
+    });
+    this.updateNamingPreview();
   }
 
   private escapeHtml(str: string): string {
