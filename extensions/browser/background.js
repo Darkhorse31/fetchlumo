@@ -4,7 +4,11 @@ import {
   connectionFailureReason,
   probeVideoFormats,
 } from "./native.js";
-import { shouldInterceptDownload } from "./intercept.js";
+import {
+  CAPTURE_POLICY_KEY,
+  normalizeCapturePolicy,
+  evaluateCapturePolicy,
+} from "./capture-policy.js";
 import {
   registerContextMenus,
   onContextMenuClick,
@@ -233,6 +237,31 @@ async function cookiesForUrl(url) {
   }
 }
 
+let capturePolicy = normalizeCapturePolicy(null);
+let capturePolicyLoadPromise = null;
+
+function loadCapturePolicy() {
+  if (!capturePolicyLoadPromise) {
+    capturePolicyLoadPromise = (async () => {
+      try {
+        const data = await api.storage.local.get(CAPTURE_POLICY_KEY);
+        capturePolicy = normalizeCapturePolicy(data?.[CAPTURE_POLICY_KEY]);
+      } catch {
+      }
+    })();
+  }
+  return capturePolicyLoadPromise;
+}
+
+void loadCapturePolicy();
+
+api.storage.onChanged?.addListener((changes, areaName) => {
+  if (areaName !== "local") return;
+  if (Object.prototype.hasOwnProperty.call(changes, CAPTURE_POLICY_KEY)) {
+    capturePolicy = normalizeCapturePolicy(changes[CAPTURE_POLICY_KEY]?.newValue);
+  }
+});
+
 async function interceptDownload(item) {
   if (Date.now() < bypassUntil || item.incognito || !item.url) return;
   const url = new URL(item.url);
@@ -243,10 +272,10 @@ async function interceptDownload(item) {
   const filename = item.filename?.split(/[/\\]/).pop() ||
     (urlHasKnownExtension(item.url) ? decodeURIComponent(url.pathname.split("/").pop()) : "");
   if (!filename) return;
+  await loadCapturePolicy();
   const settings = await refreshSettingsFromApp();
   if (settings.captureProtocol !== 1 || !settings.silentAdd ||
-      !shouldInterceptDownload({ ...item, filename }, settings) ||
-      settings.disabledHosts?.includes(url.hostname)) return;
+      !evaluateCapturePolicy({ ...item, filename }, settings, capturePolicy)) return;
 
   // Sources requiring browser credentials stay in the browser. The recovery
   // ledger can replay a public direct URL without saving cookies or headers.
