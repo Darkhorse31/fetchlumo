@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#0F766E</color>
-    <color name="primary_variant">#0D9488</color>
-    <color name="secondary">#2DD4BF</color>
-    <color name="tertiary">#FF5A3C</color>
-    <color name="accent_coral">#FF5A3C</color>
+    <color name="primary">#006B75</color>
+    <color name="primary_variant">#008A96</color>
+    <color name="secondary">#00E6F0</color>
+    <color name="tertiary">#2E5C66</color>
+    <color name="accent_coral">#2E5C66</color>
     <color name="background_light">#F8FAFC</color>
     <color name="surface_light">#FFFFFF</color>
     <color name="text_primary_light">#0F172A</color>
-    <color name="background_dark">#0B1020</color>
+    <color name="background_dark">#080B14</color>
     <color name="surface_dark">#0F172A</color>
     <color name="text_primary_dark">#F1F5F9</color>
     <color name="accent_green">#10B981</color>
