@@ -1,165 +1,254 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Features — Fetchlumo</title>
-  <meta name="description" content="Multi-connection HTTP, BitTorrent, browser extension, Telegram downloads, scheduler, settings, shortcuts, and Android source builds.">
-  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-  <link rel="canonical" href="https://darkhorse31.github.io/fetchlumo/features.html">
+  <meta name="description" content="Explore Fetchlumo features: Rust multi-stream HTTP engine, BitTorrent, LinkGrabber, desktop UI, browser extension, and Android app." />
+  <link rel="canonical" href="https://darkhorse31.github.io/fetchlumo/features.html" />
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
   <script>
     (function () {
-      var k = "jyroxa-site-theme";
       try {
-        var s = localStorage.getItem(k);
-        var t = s === "light" || s === "dark" ? s : "dark";
-        document.documentElement.setAttribute("data-theme", t);
-      } catch (e) {
-        document.documentElement.setAttribute("data-theme", "dark");
-      }
+        var t = localStorage.getItem("fetchlumo-site-theme") || localStorage.getItem("jyroxa-site-theme");
+        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+      } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
+
   <header class="site-header">
-    <div class="header-inner">
-      <a class="brand" href="index.html"><img src="assets/logo.svg" width="36" height="36" alt=""><span>Fetchlumo</span></a>
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <img src="assets/logo.svg" alt="Fetchlumo logo" width="28" height="28" />
+        <span>Fetchlumo</span>
+        <span class="brand-tag">v0.1.15</span>
+      </a>
       <nav class="site-nav" id="site-nav" data-site-nav aria-label="Primary">
-        <ul>
-          <li><a href="index.html">Home</a></li>
-          <li><a href="features.html" aria-current="page">Features</a></li>
-          <li><a href="screenshots.html">Screenshots</a></li>
-          <li><a href="install.html">Install</a></li>
-          <li><a href="faq.html">FAQ</a></li>
-          <li><a href="index.html#sponsor">Sponsor</a></li>
-        </ul>
+        <a href="index.html">Overview</a>
+        <a href="features.html" aria-current="page">Features</a>
+        <a href="install.html">Install</a>
+        <a href="screenshots.html">Screenshots</a>
+        <a href="faq.html">FAQ</a>
       </nav>
       <div class="header-actions">
-        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false">Light</button>
-        <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="site-nav">Menu</button>
+        <button type="button" class="btn btn-sm" data-theme-toggle aria-pressed="false">Light</button>
+        <button type="button" class="btn btn-sm nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="site-nav">Menu</button>
       </div>
     </div>
   </header>
 
   <main id="main">
-    <h1 class="page-title">Features</h1>
-    <p class="page-intro">Each item below maps to code under <code>crates/</code>, <code>apps/desktop</code>, <code>android/</code>, or <code>extensions/browser</code>. Optional builds are marked.</p>
-
-    <section class="feature-block" id="engine">
-      <h2>Rust engine (<code>jyroxa-core</code>)</h2>
-      <p>Shared by the Windows shell, Android JNI bridge, and CLI.</p>
-      <ul class="feature-inline-list">
-        <li>Adaptive multi-connection HTTP with an auto-tuner that retries wider counts and rolls back failed trials</li>
-        <li>Per-segment HTTP/1.1 with work-stealing when the server advertises ranges</li>
-        <li>429/503 handling, <code>Retry-After</code> backoff, stall detection</li>
-        <li>Resume via <code>.jxstate</code> sidecars (reads legacy <code>.sgstate</code>)</li>
-        <li>Multi-mirror racing, MD5/SHA-256 verification, global and per-download speed limits</li>
-        <li>LinkGrabber: extract, probe, filter, and package links from pages or pasted text</li>
-      </ul>
+    <section class="page-hero">
+      <div class="container">
+        <span class="eyebrow">ARCHITECTURE &amp; CAPABILITIES</span>
+        <h1>Features</h1>
+        <p>Every layer from the Rust transfer engine to the Windows desktop UI, browser extension, and Android app.</p>
+      </div>
     </section>
 
-    <section class="feature-block" id="torrent">
-      <h2>BitTorrent and magnets</h2>
-      <p>Add torrent files or magnet URIs from the main window or CLI. Peers, DHT, LPD, and PEX go through embedded librqbit. BEP-19 web seeds via the HTTP multi-connection path are not in v0.1.8.</p>
-      <p class="stat-line">Measured on Debian 13.7.0 amd64 netinst (~756&nbsp;MiB): Fetchlumo median ~16.4&nbsp;s / ~50&nbsp;MiB/s; aria2c 1.37.0 with tuned flags ~50&nbsp;s / ~15&nbsp;MiB/s (three runs each, same Windows host). The same figures are listed in the <a href="https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.1.8">v0.1.8 release notes</a> and the README benchmark section. The raw TSV is not in the current repository tree.</p>
+    <section class="section">
+      <div class="container">
+        <div class="editorial-rows">
+          <div class="editorial-row" id="engine">
+            <div class="editorial-num">01</div>
+            <div>
+              <span class="eyebrow">CORE</span>
+              <h3>Rust HTTP Engine</h3>
+            </div>
+            <div>
+              <ul class="clean-list">
+                <li>Adaptive multi-connection HTTP/1.1 downloads with throughput auto-tuning</li>
+                <li>Dynamic work-stealing across byte ranges when servers support <code>Range</code></li>
+                <li><code>429</code>/<code>503</code> handling with <code>Retry-After</code> backoff and stall detection</li>
+                <li>Atomic <code>.jxstate</code> checkpoints (with <code>.jxstate.bak</code>) and legacy <code>.sgstate</code> compatibility</li>
+                <li>Multi-mirror racing, global and per-download speed limits, optional MD5/SHA-256 verification</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="editorial-row" id="torrent">
+            <div class="editorial-num">02</div>
+            <div>
+              <span class="eyebrow">TORRENTS</span>
+              <h3>BitTorrent</h3>
+            </div>
+            <div>
+              <p>Integrated BitTorrent support powered by <code>librqbit</code> with DHT, LPD, PEX, file selection, and seeding controls.</p>
+            </div>
+          </div>
+
+          <div class="editorial-row" id="media-downloads">
+            <div class="editorial-num">03</div>
+            <div>
+              <span class="eyebrow">MEDIA</span>
+              <h3>Media Downloads</h3>
+            </div>
+            <div>
+              <p>Inspect available video and audio streams, choose resolution or audio-only output, and queue downloads with format preview.</p>
+              <figure class="shot-frame" style="margin-top: 16px;">
+                <img src="assets/video-preview-dark.png" alt="Fetchlumo media preview and stream selection dialog" loading="lazy" />
+                <figcaption>Media preview and stream selection</figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <div class="editorial-row" id="desktop">
+            <div class="editorial-num">04</div>
+            <div>
+              <span class="eyebrow">DESKTOP</span>
+              <h3>Windows Desktop (Tauri)</h3>
+            </div>
+            <div>
+              <ul class="clean-list">
+                <li>Sidebar categories, filters, search, sort, bulk actions, and context menus</li>
+                <li>LinkGrabber panel to extract, probe, filter, and package links from pages or text</li>
+                <li>System tray, start with Windows, prevent sleep while downloading, auto-resume on launch</li>
+                <li>Single-instance mutex, native notifications, and light/dark themes</li>
+              </ul>
+              <figure class="shot-frame" style="margin-top: 16px;">
+                <img src="assets/dark-main.png" alt="Fetchlumo desktop main window in dark theme" loading="lazy" />
+                <figcaption>Desktop queue, sidebar categories, and transfer inspector</figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <div class="editorial-row" id="linkgrabber">
+            <div class="editorial-num">05</div>
+            <div>
+              <span class="eyebrow">LINKGRABBER</span>
+              <h3>LinkGrabber filters and packages</h3>
+            </div>
+            <div>
+              <p>Inspect, filter, and group captured URLs before committing them to the active queue. Batch URLs from clipboard or browser handoff are grouped into packages with per-file size, MIME type, and status checks, with filters by extension, minimum size, or hostname pattern.</p>
+              <figure class="shot-frame" style="margin-top: 16px;">
+                <img src="assets/add-download-advanced.png" alt="Fetchlumo advanced add download dialog" loading="lazy" />
+                <figcaption>Advanced download options and package configuration</figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <div class="editorial-row" id="settings">
+            <div class="editorial-num">06</div>
+            <div>
+              <span class="eyebrow">CONFIGURATION</span>
+              <h3>Settings &amp; Scheduler</h3>
+            </div>
+            <div>
+              <p>Configure default save folders, concurrent download slots, per-download stream count (1–16), speed caps, proxy settings, native host registration, category routing, and dark/light theme selection.</p>
+              <figure class="shot-frame" style="margin-top: 16px;">
+                <img src="assets/dark-settings.png" alt="Fetchlumo settings window" loading="lazy" />
+                <figcaption>Settings panel for connections, browser handoff, and appearance</figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <div class="editorial-row" id="extension">
+            <div class="editorial-num">07</div>
+            <div>
+              <span class="eyebrow">BROWSER</span>
+              <h3>Browser Extension</h3>
+            </div>
+            <div>
+              <p>WebExtension for Chrome, Edge, Brave, and Firefox with capture policy filters, URL recapture, connection health status, video grab, and handoff to the desktop app.</p>
+            </div>
+          </div>
+
+          <div class="editorial-row" id="android">
+            <div class="editorial-num">08</div>
+            <div>
+              <span class="eyebrow">MOBILE</span>
+              <h3>Android (<code>com.fetchlumo.app</code>)</h3>
+            </div>
+            <div>
+              <p>Material 3 UI with dynamic color, foreground service notification (Pause All / Resume All), saved history, and Wi-Fi-only mode. Source is in the repository; public APK release is pending physical device testing and release signing.</p>
+              <div class="android-trio" style="margin-top: 16px;">
+                <figure class="shot-frame">
+                  <img src="assets/android-home.png" alt="Fetchlumo Android home screen" loading="lazy" />
+                  <figcaption>Queue</figcaption>
+                </figure>
+                <figure class="shot-frame">
+                  <img src="assets/android-add-download.png" alt="Fetchlumo Android add download sheet" loading="lazy" />
+                  <figcaption>Add download</figcaption>
+                </figure>
+                <figure class="shot-frame">
+                  <img src="assets/android-settings.png" alt="Fetchlumo Android settings screen" loading="lazy" />
+                  <figcaption>Settings</figcaption>
+                </figure>
+              </div>
+            </div>
+          </div>
+
+          <div class="editorial-row" id="telegram">
+            <div class="editorial-num">09</div>
+            <div>
+              <span class="eyebrow">OPTIONAL BUILD</span>
+              <h3>Telegram integration</h3>
+            </div>
+            <div>
+              <p>Telegram support is behind the optional <code>telegram</code> Cargo build feature and resolves public and signed-in Telegram posts/media. It is configured under <strong>Settings -&gt; Telegram</strong> with API credentials from <code>my.telegram.org</code> (see <code>docs/TELEGRAM.md</code>). Standard v0.1.15 desktop releases keep all traffic strictly local.</p>
+            </div>
+          </div>
+
+          <div class="editorial-row" id="opensource">
+            <div class="editorial-num">10</div>
+            <div>
+              <span class="eyebrow">LICENSE</span>
+              <h3>Open Source (MIT)</h3>
+            </div>
+            <div>
+              <p>Fetchlumo is MIT-licensed. Source code, build instructions, and issue tracking are on <a href="https://github.com/Darkhorse31/fetchlumo">GitHub</a>.</p>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <section class="feature-block" id="media-downloads">
-      <h2>Video and audio downloads</h2>
-      <p>Use Add Download or LinkGrabber for a supported media page URL, or send it from the browser extension. The bundled yt-dlp includes extractors for services such as YouTube, Vimeo, Dailymotion, TikTok, Twitch, Instagram, Facebook, X (Twitter), Reddit, SoundCloud, Bandcamp, Bilibili, and Rumble.</p>
-      <p>Fetchlumo can also handle direct MP4 and WebM links and HLS or DASH sources exposed by a page or URL. Available qualities depend on each source. Sign-in, region restrictions, and website changes can prevent an individual download; see yt-dlp’s <a href="https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md">full supported-sites list</a>.</p>
-    </section>
-
-    <section class="feature-block" id="desktop">
-      <h2>Windows desktop (Tauri)</h2>
-      <ul class="feature-inline-list">
-        <li>Sidebar categories, search, sort, bulk actions, drag-and-drop, context menu</li>
-        <li>LinkGrabber panel, Quick <strong>Video</strong> category on add-download, tray icon, start with Windows</li>
-        <li>Prevent sleep while downloading, auto-resume on launch, single-instance mutex</li>
-        <li>Native notifications, light/dark UI themes (warm dark matches this site’s default)</li>
-        <li>NSIS installer and portable ZIP with <code>WebView2Loader.dll</code> and <code>jyroxa-native-host.exe</code></li>
-      </ul>
-    </section>
-
-    <section class="feature-block" id="settings">
-      <h2>Settings tabs</h2>
-      <p>Settings → opens an in-app panel with persisted engine options.</p>
-      <table class="spec-table">
-        <tbody>
-          <tr><th>General</th><td>Default save folder, category subfolders, close to tray, start with Windows, start minimized, notifications, prevent sleep, auto-resume</td></tr>
-          <tr><th>Connections</th><td>Default segment count, connection timeout, user agent</td></tr>
-          <tr><th>Speed</th><td>Global speed limit, per-download caps</td></tr>
-          <tr><th>Scheduler</th><td>Start/stop times and days of week (<code>scheduler_start</code>, <code>scheduler_stop</code>, <code>scheduler_days</code>)</td></tr>
-          <tr><th>Clipboard</th><td>Monitor clipboard for URLs, auto-open add dialog</td></tr>
-          <tr><th>Browser</th><td>Allowed extension IDs for native messaging</td></tr>
-          <tr><th>Theme</th><td>Light, dark, or follow system — stored locally</td></tr>
-          <tr><th>Telegram</th><td>API credentials and session (only when built with <code>telegram</code> feature)</td></tr>
-        </tbody>
-      </table>
-    </section>
-
-    <section class="feature-block" id="shortcuts">
-      <h2>Keyboard shortcuts (desktop)</h2>
-      <p>Press <kbd>?</kbd> in the app for the same list.</p>
-      <table class="spec-table">
-        <tbody>
-          <tr><th>New download</th><td><kbd>Ctrl</kbd> + <kbd>N</kbd></td></tr>
-          <tr><th>Paste URL and open dialog</th><td><kbd>Ctrl</kbd> + <kbd>V</kbd></td></tr>
-          <tr><th>Search downloads</th><td><kbd>Ctrl</kbd> + <kbd>F</kbd></td></tr>
-          <tr><th>Settings</th><td><kbd>Ctrl</kbd> + <kbd>,</kbd></td></tr>
-          <tr><th>Select all</th><td><kbd>Ctrl</kbd> + <kbd>A</kbd></td></tr>
-          <tr><th>Pause / resume selection</th><td><kbd>Space</kbd></td></tr>
-          <tr><th>Remove selection</th><td><kbd>Delete</kbd></td></tr>
-          <tr><th>Close dialog / panel</th><td><kbd>Esc</kbd></td></tr>
-        </tbody>
-      </table>
-    </section>
-
-    <section class="feature-block" id="extension">
-      <h2>Browser extension</h2>
-      <ul class="feature-inline-list">
-        <li>Unpacked Chromium and Firefox extension ZIP on GitHub Releases, loaded manually. Current published zip name: <code>jyroxa-browser-extension.zip</code></li>
-        <li>Intercepts downloads and sends them to <code>com.jyroxa.browser</code> via native messaging</li>
-        <li>Chromium extension ID used by the shipped key: <code>njgbdpacpmohafoefmcmnmhdjpjmjipe</code></li>
-        <li>Optional video grab and file-type filters (<code>videoGrabEnabled</code>)</li>
-        <li>Hold <kbd>Alt</kbd> when clicking a link to skip interception for about 30 seconds</li>
-      </ul>
-    </section>
-
-    <section class="feature-block" id="telegram">
-      <h2>Telegram (optional build)</h2>
-      <p>Cargo feature <code>telegram</code> — resolve public and signed-in posts via grammers. Configure under Settings → Telegram; see <code>docs/TELEGRAM.md</code>.</p>
-    </section>
-
-    <section class="feature-block" id="android">
-      <h2>Android</h2>
-      <p>Android source is in the repository. The latest public release does not attach an APK, and v0.2 Android qualification is incomplete.</p>
-      <ul class="feature-inline-list">
-        <li>Material 3 UI with dynamic color</li>
-        <li>Foreground download service with pause/cancel actions in the notification</li>
-        <li>Saved download history and a Wi‑Fi-only option in settings</li>
-        <li><a href="install.html#android">Build from source</a></li>
-      </ul>
-    </section>
-
-    <section class="feature-block" id="opensource">
-      <h2>Open source and releases</h2>
-      <p>MIT License. Build from source with the GNU toolchain flow in <code>docs/BUILD_WINDOWS_GNU.md</code> or Gradle for Android. The current public latest release, v0.1.15, provides the Windows installer, portable ZIP, browser extension and checksum file. Fetchlumo v0.2.0-rc.1 is a pre-release candidate.</p>
-      <p><a href="https://github.com/Darkhorse31/fetchlumo/releases">Changelog and assets</a> · <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/CONTRIBUTING.md">Contributing guide</a></p>
+    <section class="section" id="shortcuts">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">KEYBOARD</span>
+            <h2>Keyboard shortcuts</h2>
+          </div>
+          <p>Full keyboard navigation for adding downloads, pausing/resuming queues, and managing selections.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Shortcut</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>Ctrl + N</code></td><td>Add new download</td></tr>
+              <tr><td><code>Ctrl + V</code></td><td>Paste URL(s) into LinkGrabber</td></tr>
+              <tr><td><code>Space</code></td><td>Pause / resume selected download</td></tr>
+              <tr><td><code>Delete</code></td><td>Remove selected item from queue</td></tr>
+              <tr><td><code>Ctrl + ,</code></td><td>Open Settings</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </section>
   </main>
 
   <footer class="site-footer">
-    <nav class="footer-links" aria-label="Project">
-      <a href="https://github.com/Darkhorse31/fetchlumo/releases">Releases</a>
-      <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/CONTRIBUTING.md">Contributing</a>
-      <a href="https://github.com/Darkhorse31/fetchlumo/issues">Issues</a>
-      <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/LICENSE">License</a>
-    </nav>
-    <p>© 2026 Prateek Kumar · <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/LICENSE">MIT License</a></p>
+    <div class="container footer-inner">
+      <span>Fetchlumo — Fast downloads. Total control. (MIT License)</span>
+      <div class="footer-links">
+        <a href="index.html">Overview</a>
+        <a href="install.html">Install</a>
+        <a href="screenshots.html">Screenshots</a>
+        <a href="faq.html">FAQ</a>
+      </div>
+    </div>
   </footer>
-  <script src="js/main.js" defer></script>
+
+  <script src="js/main.js"></script>
 </body>
 </html>

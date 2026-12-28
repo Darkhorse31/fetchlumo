@@ -1,113 +1,169 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Install — Fetchlumo</title>
-  <meta name="description" content="Install the published v0.1.15 Windows packages, set up the browser extension, or build the Android app from source.">
-  <link rel="canonical" href="https://darkhorse31.github.io/fetchlumo/install.html">
-  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <meta name="description" content="Download and install Fetchlumo v0.1.15 for Windows, load the browser extension, or build Android from source." />
+  <link rel="canonical" href="https://darkhorse31.github.io/fetchlumo/install.html" />
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
   <script>
     (function () {
-      var k = "jyroxa-site-theme";
       try {
-        var s = localStorage.getItem(k);
-        var t = s === "light" || s === "dark" ? s : "dark";
-        document.documentElement.setAttribute("data-theme", t);
-      } catch (e) {
-        document.documentElement.setAttribute("data-theme", "dark");
-      }
+        var t = localStorage.getItem("fetchlumo-site-theme") || localStorage.getItem("jyroxa-site-theme");
+        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+      } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
+
   <header class="site-header">
-    <div class="header-inner">
-      <a class="brand" href="index.html"><img src="assets/logo.svg" width="36" height="36" alt=""><span>Fetchlumo</span></a>
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <img src="assets/logo.svg" alt="Fetchlumo logo" width="28" height="28" />
+        <span>Fetchlumo</span>
+        <span class="brand-tag">v0.1.15</span>
+      </a>
       <nav class="site-nav" id="site-nav" data-site-nav aria-label="Primary">
-        <ul>
-          <li><a href="index.html">Home</a></li>
-          <li><a href="features.html">Features</a></li>
-          <li><a href="screenshots.html">Screenshots</a></li>
-          <li><a href="install.html" aria-current="page">Install</a></li>
-          <li><a href="faq.html">FAQ</a></li>
-          <li><a href="index.html#sponsor">Sponsor</a></li>
-        </ul>
+        <a href="index.html">Overview</a>
+        <a href="features.html">Features</a>
+        <a href="install.html" aria-current="page">Install</a>
+        <a href="screenshots.html">Screenshots</a>
+        <a href="faq.html">FAQ</a>
       </nav>
       <div class="header-actions">
-        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false">Light</button>
-        <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="site-nav">Menu</button>
+        <button type="button" class="btn btn-sm" data-theme-toggle aria-pressed="false">Light</button>
+        <button type="button" class="btn btn-sm nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="site-nav">Menu</button>
       </div>
     </div>
   </header>
 
   <main id="main" class="steps">
-    <h1 class="page-title">Install guide</h1>
-    <p class="page-intro">The current public latest release is <a href="https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.1.15">v0.1.15</a>. Get those Windows and browser packages from <a href="https://github.com/Darkhorse31/fetchlumo/releases/latest">GitHub Releases</a>. Verify the download using the checksum file attached to that release. Fetchlumo v0.2.0-rc.1 is a pre-release candidate, not published as the latest stable release.</p>
-
-    <section class="section">
-      <h2>Windows installer</h2>
-      <ol>
-        <li>The older published v0.1.15 packages use <code>Jyroxa_*_x64-setup.exe</code> for the NSIS installer.</li>
-        <li>The installer places <code>jyroxa-desktop.exe</code> and registers the native messaging host for the browser extension.</li>
-        <li>On first launch, allow notifications if you want download-completion toasts.</li>
-      </ol>
-    </section>
-
-    <section class="section">
-      <h2>Portable ZIP</h2>
-      <ol>
-        <li>Extract the portable ZIP to a folder you control. Older published v0.1.15 packages use <code>Jyroxa-*-windows-x64-portable.zip</code>; Fetchlumo v0.2.0-rc.1 candidate builds use the Fetchlumo name.</li>
-        <li>Keep the application, <code>WebView2Loader.dll</code>, <code>jyroxa-native-host.exe</code>, and <code>sidecars</code> directory together.</li>
-        <li>Run <code>Jyroxa.exe</code> from a published v0.1.15 package, or <code>Fetchlumo.exe</code> from a candidate build, once so the host manifest is written under your user profile.</li>
-      </ol>
-    </section>
-
-    <section class="section">
-      <h2>Browser extension</h2>
-      <ol>
-        <li>Download <code>jyroxa-browser-extension.zip</code> from the current published release and extract it, or clone <code>extensions/browser</code>. Candidate builds may name the zip <code>fetchlumo-browser-extension.zip</code>; that file is not attached to the public latest release.</li>
-        <li>Build or install the desktop app first; start it once so <code>com.jyroxa.browser</code> is registered.</li>
-        <li><strong>Chrome / Edge / Brave:</strong> open <code>chrome://extensions</code> or <code>edge://extensions</code> → Developer mode → Load unpacked → select the extension folder.</li>
-        <li><strong>Firefox:</strong> <code>about:debugging</code> → This Firefox → Load Temporary Add-on → <code>manifest.json</code>.</li>
-        <li>In the desktop app Settings → Browser, paste the extension ID if you use a custom unpacked build. Chromium extension ID used by the shipped key: <code>njgbdpacpmohafoefmcmnmhdjpjmjipe</code>.</li>
-        <li>Hold <kbd>Alt</kbd> while clicking a link to skip interception for about 30 seconds.</li>
-      </ol>
-    </section>
-
-    <section class="section">
-      <h2>Troubleshooting</h2>
-
-      <div class="callout">
-        <strong>“Host not registered”</strong> in the extension popup means Chromium cannot find <code>com.jyroxa.browser</code>.
+    <section class="page-hero">
+      <div class="container">
+        <span class="eyebrow">GETTING STARTED</span>
+        <h1>Install Fetchlumo</h1>
+        <p>The latest published stable release on GitHub Releases is <strong>v0.1.15</strong> for Windows. <code>v0.2.0-rc.1</code> is an unpublished draft pre-release candidate (unsigned Windows installer).</p>
       </div>
-      <ol>
-        <li>Install or update the desktop build and <strong>launch the desktop app once</strong> (older published v0.1.15 packages: <code>Jyroxa.exe</code>; candidate builds: <code>Fetchlumo.exe</code>). Portable: run from the folder that contains <code>jyroxa-native-host.exe</code>.</li>
-        <li>Quit and reopen the browser completely—not only the tab—so it reloads native messaging manifests.</li>
-        <li>If you moved the portable folder, run the desktop app again from the new path to rewrite the host registration.</li>
-        <li>Check that Settings → Browser lists your extension ID when using a non-default unpacked build.</li>
-      </ol>
+    </section>
 
-      <p>For other errors (“Extension not allowed”, timeouts), see <a href="faq.html">FAQ</a> or <code>extensions/browser/native.js</code> failure strings in the repository.</p>
+    <section class="section">
+      <div class="container grid-2">
+        <div class="panel">
+          <span class="eyebrow">01 // WINDOWS</span>
+          <h2>Windows Desktop (v0.1.15)</h2>
+          <p>Download from <a href="https://github.com/Darkhorse31/fetchlumo/releases/latest">GitHub Releases (latest)</a>:</p>
+          <ul class="clean-list">
+            <li><strong>Installer:</strong> <code>Jyroxa_0.1.15_x64-setup.exe</code> (NSIS installer, includes native messaging host)</li>
+            <li><strong>Portable:</strong> <code>Jyroxa-0.1.15-windows-x64-portable.zip</code></li>
+            <li><strong>Checksums:</strong> <code>SHA256SUMS-0.1.15.txt</code></li>
+          </ul>
+          <p class="muted" style="margin-top: 10px;">Note: The v0.1.15 packages carry the previous package filename.</p>
+        </div>
+
+        <div class="panel">
+          <span class="eyebrow">02 // BROWSER</span>
+          <h2>Browser Extension</h2>
+          <p>Download <code>jyroxa-browser-extension.zip</code> from the v0.1.15 release:</p>
+          <ul class="clean-list">
+            <li>Unzip the archive to a local folder.</li>
+            <li>Load it as an unpacked extension in Chrome, Edge, or Firefox.</li>
+            <li>Copy the extension ID into <strong>Settings → Browser</strong> in the desktop app.</li>
+          </ul>
+        </div>
+      </div>
     </section>
 
     <section class="section" id="android">
-      <h2>Android</h2>
-      <p>The latest public release does not attach an Android APK. v0.2 Android qualification is incomplete. Follow the <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/android/README.md">Android build instructions</a> to build the app from source.</p>
+      <div class="container">
+        <div class="panel">
+          <span class="eyebrow">03 // ANDROID</span>
+          <h2>Android (<code>com.fetchlumo.app</code>)</h2>
+          <p>Android source is in the repository, but the latest public release (v0.1.15) does not attach an APK. Emulator qualification passed for <code>com.fetchlumo.app.debug</code>; physical device testing and release signing are pending.</p>
+          <p>To build from source, see <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/android/README.md">android/README.md</a> (requires JDK 17, Android SDK/NDK, and <code>cargo-ndk</code>).</p>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="browser-extension">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">BROWSER EXTENSION</span>
+            <h2>Loading the extension</h2>
+          </div>
+          <p>Install the companion WebExtension for Chrome, Edge, Brave, or Firefox.</p>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <h3>Chrome, Edge, and Brave</h3>
+            <ol class="clean-list">
+              <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code> / <code>brave://extensions</code>).</li>
+              <li>Enable <strong>Developer mode</strong> in the top-right corner.</li>
+              <li>Click <strong>Load unpacked</strong> and select the extension folder from your Fetchlumo installation.</li>
+              <li>Pin the extension to your toolbar and verify the native host status shows <strong>Connected</strong>.</li>
+            </ol>
+          </div>
+          <div class="panel">
+            <h3>Firefox</h3>
+            <ol class="clean-list">
+              <li>Open <code>about:debugging#/runtime/this-firefox</code>.</li>
+              <li>Click <strong>Load Temporary Add-on...</strong>.</li>
+              <li>Select <code>manifest.json</code> inside the extension folder.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="troubleshooting">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">TROUBLESHOOTING</span>
+            <h2>Common setup fixes</h2>
+          </div>
+        </div>
+        <div class="editorial-rows">
+          <div class="editorial-row">
+            <div class="editorial-num">01</div>
+            <div><h3>Host not registered</h3></div>
+            <div><p>The native messaging host is usually not registered yet. Launch the Fetchlumo desktop app once so it registers the host, then fully quit and reopen your browser.</p></div>
+          </div>
+          <div class="editorial-row">
+            <div class="editorial-num">02</div>
+            <div><h3>Restart browser after install</h3></div>
+            <div><p>Browsers cache native messaging host manifests at startup. Fully quit and reopen your browser after registering the host.</p></div>
+          </div>
+          <div class="editorial-row">
+            <div class="editorial-num">03</div>
+            <div><h3>Moved portable folder</h3></div>
+            <div><p>If you moved the portable zip directory, open Fetchlumo from the new location so it updates the native host manifest to the new executable path, then fully quit and reopen your browser.</p></div>
+          </div>
+          <div class="editorial-row">
+            <div class="editorial-num">04</div>
+            <div><h3>Extension not allowed in private windows</h3></div>
+            <div><p>In your browser's extension details page, enable <strong>Allow in Incognito</strong> / <strong>Run in Private Windows</strong> if you want download capture active during private browsing.</p></div>
+          </div>
+        </div>
+      </div>
     </section>
   </main>
 
   <footer class="site-footer">
-    <nav class="footer-links" aria-label="Project">
-      <a href="https://github.com/Darkhorse31/fetchlumo/releases">Releases</a>
-      <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/CONTRIBUTING.md">Contributing</a>
-      <a href="https://github.com/Darkhorse31/fetchlumo/issues">Issues</a>
-      <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/LICENSE">License</a>
-    </nav>
-    <p>© 2026 Prateek Kumar · <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/LICENSE">MIT License</a></p>
+    <div class="container footer-inner">
+      <span>Fetchlumo — Fast downloads. Total control. (MIT License)</span>
+      <div class="footer-links">
+        <a href="index.html">Overview</a>
+        <a href="features.html">Features</a>
+        <a href="screenshots.html">Screenshots</a>
+        <a href="faq.html">FAQ</a>
+      </div>
+    </div>
   </footer>
-  <script src="js/main.js" defer></script>
+
+  <script src="js/main.js"></script>
 </body>
 </html>
