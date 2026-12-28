@@ -9,6 +9,7 @@ import {
   normalizeCapturePolicy,
   resolveCategoryOverrides,
 } from "./capture-policy.js";
+import { createConnectionHealth } from "./recapture.js";
 
 const api = globalThis.browser ?? globalThis.chrome;
 const statusEl = document.getElementById("status-text");
@@ -19,6 +20,14 @@ const toggleVideoGrab = document.getElementById("toggle-video-grab");
 const refreshBtn = document.getElementById("btn-refresh");
 const captureRecovery = document.getElementById("capture-recovery");
 const extIdEl = document.getElementById("ext-id");
+const healthPillEl = document.getElementById("health-pill");
+const healthLabelEl = document.getElementById("health-label");
+const recaptureUrlEl = document.getElementById("recapture-url");
+const recaptureFilenameEl = document.getElementById("recapture-filename");
+const recaptureBtn = document.getElementById("btn-recapture");
+const recaptureMsgEl = document.getElementById("recapture-msg");
+const connectionHealth = createConnectionHealth();
+let activeTabInfo = { url: "", incognito: false };
 const excludedDomainsEl = document.getElementById("policy-excluded-domains");
 const includeExtEl = document.getElementById("policy-include-ext");
 const excludeExtEl = document.getElementById("policy-exclude-ext");
@@ -44,7 +53,26 @@ async function pingWithRetry() {
   return last;
 }
 
+function renderHealthPill() {
+  if (!healthPillEl || !healthLabelEl) return;
+  const st = connectionHealth.getStatus();
+  healthPillEl.className = `health-pill ${st.state}`;
+  const labels = {
+    connected: "Connected",
+    reconnecting: "Reconnecting",
+    disconnected: "Disconnected",
+    error: "Error",
+  };
+  const base = labels[st.state] || "Disconnected";
+  healthLabelEl.textContent = st.lastConnectedText && st.state !== "connected"
+    ? `${base} (${st.lastConnectedText})`
+    : base;
+  healthPillEl.title = st.detail || st.message;
+}
+
 async function refreshStatus() {
+  connectionHealth.transition("ping_start");
+  renderHealthPill();
   statusEl.textContent = "Checking connection…";
   statusEl.className = "muted";
   if (statusDetailEl) {
@@ -54,10 +82,14 @@ async function refreshStatus() {
   const res = await pingWithRetry();
   const ok = Boolean(res?.ok && res.connected);
   if (ok) {
+    connectionHealth.transition("ping_success");
+    renderHealthPill();
     statusEl.textContent = "Connected to Fetchlumo";
     statusEl.className = "muted connected";
     if (statusDetailEl) statusDetailEl.textContent = "";
   } else {
+    connectionHealth.transition("ping_failure", res?.error);
+    renderHealthPill();
     const reason = pingFailureFromResponse(res);
     statusEl.textContent = reason?.short ?? "Fetchlumo not reachable";
     statusEl.className = "muted disconnected";
@@ -183,10 +215,57 @@ async function refreshCapture(retry = false) {
   }
 }
 
+async function prefillActiveTabUrl() {
+  if (!recaptureUrlEl || !api.tabs?.query) return;
+  try {
+    const tabs = await api.tabs.query({ active: true, currentWindow: true });
+    const tab = tabs?.[0];
+    if (tab) {
+      activeTabInfo = { url: tab.url || "", incognito: Boolean(tab.incognito) };
+      if (!tab.incognito && /^https?:\/\//i.test(tab.url || "")) {
+        recaptureUrlEl.value = tab.url;
+      }
+    }
+  } catch {
+  }
+}
+
+if (recaptureBtn) {
+  recaptureBtn.addEventListener("click", async () => {
+    if (!recaptureMsgEl) return;
+    recaptureMsgEl.textContent = "Sending…";
+    recaptureMsgEl.className = "recapture-msg";
+    recaptureBtn.disabled = true;
+    try {
+      const res = await api.runtime.sendMessage({
+        type: "recapture-url",
+        url: recaptureUrlEl?.value || "",
+        filename: recaptureFilenameEl?.value || "",
+        pageUrl: activeTabInfo.url,
+        referrer: activeTabInfo.url,
+        incognito: activeTabInfo.incognito,
+      });
+      if (res?.ok) {
+        recaptureMsgEl.textContent = "Sent to Fetchlumo.";
+        recaptureMsgEl.className = "recapture-msg ok";
+      } else {
+        recaptureMsgEl.textContent = res?.error || "Could not send URL to Fetchlumo.";
+        recaptureMsgEl.className = "recapture-msg err";
+      }
+    } catch {
+      recaptureMsgEl.textContent = "Could not communicate with Fetchlumo.";
+      recaptureMsgEl.className = "recapture-msg err";
+    } finally {
+      recaptureBtn.disabled = false;
+    }
+  });
+}
+
 refreshBtn.addEventListener("click", () => {
   void refreshStatus();
   void refreshCapture(true);
 });
 
+void prefillActiveTabUrl();
 void refreshStatus();
 void refreshCapture();

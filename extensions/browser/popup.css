@@ -35,6 +35,86 @@ body {
   font-size: 14px;
 }
 
+.hdr-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.health-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #f3f0eb;
+  color: #4b433a;
+}
+
+.health-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #9ca3af;
+}
+
+.health-pill.connected .health-dot {
+  background: #16a34a;
+}
+
+.health-pill.reconnecting .health-dot {
+  background: #d97706;
+}
+
+.health-pill.disconnected .health-dot,
+.health-pill.error .health-dot {
+  background: #dc2626;
+}
+
+.recapture-box {
+  margin: 8px 12px;
+  padding: 8px 10px;
+  border: 1px solid #e6e1da;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.recapture-title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.recapture-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+}
+
+.recapture-field input {
+  font-size: 12px;
+  padding: 4px 6px;
+  border: 1px solid #d6d0c7;
+  border-radius: 4px;
+}
+
+.recapture-msg {
+  margin: 0;
+  font-size: 11px;
+  min-height: 14px;
+}
+
+.recapture-msg.ok {
+  color: #15803d;
+}
+
+.recapture-msg.err {
+  color: var(--error);
+}
+
 .ext-id-row code {
   font-size: 11px;
   word-break: break-all;
