@@ -101,6 +101,96 @@ body {
   border-radius: 4px;
 }
 
+.resources-box {
+  margin: 8px 12px;
+  padding: 8px 10px;
+  border: 1px solid #e6e1da;
+  border-radius: 6px;
+}
+
+.resources-summary-toggle {
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.resources-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.resources-controls {
+  display: flex;
+  gap: 6px;
+}
+
+.resources-controls select,
+.resources-controls input {
+  font-size: 12px;
+  padding: 4px 6px;
+  border: 1px solid #d6d0c7;
+  border-radius: 4px;
+}
+
+.resources-controls input {
+  flex: 1;
+  min-width: 0;
+}
+
+.resources-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.btn-sm {
+  font-size: 11px;
+  padding: 4px 8px;
+}
+
+.resources-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 180px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.resource-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  border-top: 1px solid #f0ece6;
+}
+
+.resource-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.resource-label {
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.resource-meta {
+  font-size: 11px;
+  opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .recapture-msg {
   margin: 0;
   font-size: 11px;

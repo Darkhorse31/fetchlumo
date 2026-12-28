@@ -78,6 +78,27 @@
       <button type="button" id="btn-recapture" class="btn btn-primary">Send to Fetchlumo</button>
       <p id="recapture-msg" class="recapture-msg" aria-live="polite"></p>
     </section>
+    <details class="resources-box" id="resources-section">
+      <summary class="resources-summary-toggle">Page resources</summary>
+      <div class="resources-body">
+        <div class="resources-controls">
+          <select id="resources-kind" aria-label="Filter resources by type">
+            <option value="all">All</option>
+            <option value="video">Video</option>
+            <option value="audio">Audio</option>
+            <option value="streams">Streams</option>
+          </select>
+          <input type="search" id="resources-search" placeholder="Search resources…" aria-label="Search page resources" />
+        </div>
+        <div class="resources-actions">
+          <button type="button" id="btn-resources-refresh" class="btn btn-sm">Refresh</button>
+          <button type="button" id="btn-resources-send-selected" class="btn btn-primary btn-sm" disabled>Send selected</button>
+        </div>
+        <p id="resources-summary" class="muted resources-summary"></p>
+        <p id="resources-status" class="recapture-msg" aria-live="polite"></p>
+        <ul id="resources-list" class="resources-list" aria-label="Detected page resources"></ul>
+      </div>
+    </details>
     <p class="muted ext-id-row">Extension ID: <code id="ext-id"></code></p>
     <button type="button" id="btn-refresh" class="btn">Refresh connection</button>
     <p id="capture-recovery" class="muted" role="status" hidden></p>

@@ -10,6 +10,7 @@ import {
   resolveCategoryOverrides,
 } from "./capture-policy.js";
 import { createConnectionHealth } from "./recapture.js";
+import { buildResourceList, summarizeResources } from "./resource-view.js";
 
 const api = globalThis.browser ?? globalThis.chrome;
 const statusEl = document.getElementById("status-text");
@@ -27,7 +28,17 @@ const recaptureFilenameEl = document.getElementById("recapture-filename");
 const recaptureBtn = document.getElementById("btn-recapture");
 const recaptureMsgEl = document.getElementById("recapture-msg");
 const connectionHealth = createConnectionHealth();
-let activeTabInfo = { url: "", incognito: false };
+let activeTabInfo = { id: -1, url: "", incognito: false };
+const resourcesKindEl = document.getElementById("resources-kind");
+const resourcesSearchEl = document.getElementById("resources-search");
+const resourcesRefreshBtn = document.getElementById("btn-resources-refresh");
+const resourcesSendSelectedBtn = document.getElementById("btn-resources-send-selected");
+const resourcesSummaryEl = document.getElementById("resources-summary");
+const resourcesStatusEl = document.getElementById("resources-status");
+const resourcesListEl = document.getElementById("resources-list");
+let rawPageResources = [];
+let pageResourcesIncognito = false;
+const selectedResourceUrls = new Set();
 const excludedDomainsEl = document.getElementById("policy-excluded-domains");
 const includeExtEl = document.getElementById("policy-include-ext");
 const excludeExtEl = document.getElementById("policy-exclude-ext");
@@ -221,7 +232,7 @@ async function prefillActiveTabUrl() {
     const tabs = await api.tabs.query({ active: true, currentWindow: true });
     const tab = tabs?.[0];
     if (tab) {
-      activeTabInfo = { url: tab.url || "", incognito: Boolean(tab.incognito) };
+      activeTabInfo = { id: typeof tab.id === "number" ? tab.id : -1, url: tab.url || "", incognito: Boolean(tab.incognito) };
       if (!tab.incognito && /^https?:\/\//i.test(tab.url || "")) {
         recaptureUrlEl.value = tab.url;
       }
@@ -261,11 +272,208 @@ if (recaptureBtn) {
   });
 }
 
+function formatResourceSummaryText(summary) {
+  if (!summary || summary.total === 0) return "0 resources";
+  const parts = [];
+  if (summary.video > 0) parts.push(`${summary.video} video`);
+  if (summary.audio > 0) parts.push(`${summary.audio} audio`);
+  const streams = summary.hls + summary.dash;
+  if (streams > 0) parts.push(`${streams} streams`);
+  if (summary.other > 0) parts.push(`${summary.other} other`);
+  const countLabel = `${summary.total} ${summary.total === 1 ? "resource" : "resources"}`;
+  return parts.length > 0 ? `${countLabel} · ${parts.join(", ")}` : countLabel;
+}
+
+function updateSendSelectedState() {
+  if (!resourcesSendSelectedBtn) return;
+  resourcesSendSelectedBtn.disabled = selectedResourceUrls.size === 0 || pageResourcesIncognito;
+}
+
+async function sendSingleResource(item, buttonEl) {
+  if (!resourcesStatusEl) return;
+  if (buttonEl) buttonEl.disabled = true;
+  resourcesStatusEl.textContent = "Sending…";
+  resourcesStatusEl.className = "recapture-msg";
+  try {
+    const res = await api.runtime.sendMessage({
+      type: "resource-view-send",
+      entry: item,
+      pageUrl: activeTabInfo.url,
+      incognito: activeTabInfo.incognito,
+    });
+    if (res?.ok) {
+      resourcesStatusEl.textContent = "Sent to Fetchlumo.";
+      resourcesStatusEl.className = "recapture-msg ok";
+    } else {
+      resourcesStatusEl.textContent = res?.error || "Could not send resource to Fetchlumo.";
+      resourcesStatusEl.className = "recapture-msg err";
+    }
+  } catch {
+    resourcesStatusEl.textContent = "Could not communicate with Fetchlumo.";
+    resourcesStatusEl.className = "recapture-msg err";
+  } finally {
+    if (buttonEl) buttonEl.disabled = false;
+  }
+}
+
+function renderPageResources() {
+  if (!resourcesListEl || !resourcesSummaryEl) return;
+  while (resourcesListEl.firstChild) {
+    resourcesListEl.removeChild(resourcesListEl.firstChild);
+  }
+
+  if (pageResourcesIncognito) {
+    resourcesSummaryEl.textContent = "Page resources are not available in incognito tabs.";
+    selectedResourceUrls.clear();
+    updateSendSelectedState();
+    return;
+  }
+
+  const kind = resourcesKindEl?.value || "all";
+  const query = resourcesSearchEl?.value || "";
+  const filtered = buildResourceList(rawPageResources, { kind, query });
+  const summary = summarizeResources(filtered);
+  resourcesSummaryEl.textContent = filtered.length === 0
+    ? "No media resources detected on this page."
+    : formatResourceSummaryText(summary);
+
+  const visibleUrls = new Set(filtered.map((item) => item.url));
+  for (const url of selectedResourceUrls) {
+    if (!visibleUrls.has(url)) selectedResourceUrls.delete(url);
+  }
+
+  for (const item of filtered) {
+    const li = document.createElement("li");
+    li.className = "resource-item";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = selectedResourceUrls.has(item.url);
+    checkbox.setAttribute("aria-label", `Select ${item.label}`);
+    checkbox.addEventListener("change", () => {
+      if (checkbox.checked) selectedResourceUrls.add(item.url);
+      else selectedResourceUrls.delete(item.url);
+      updateSendSelectedState();
+    });
+
+    const main = document.createElement("div");
+    main.className = "resource-main";
+
+    const labelEl = document.createElement("span");
+    labelEl.className = "resource-label";
+    labelEl.textContent = item.label;
+
+    const metaEl = document.createElement("span");
+    metaEl.className = "resource-meta";
+    const metaParts = [item.kind.toUpperCase()];
+    if (item.sizeLabel) metaParts.push(item.sizeLabel);
+    if (item.host) metaParts.push(item.host);
+    metaEl.textContent = metaParts.join(" · ");
+
+    main.appendChild(labelEl);
+    main.appendChild(metaEl);
+
+    const sendBtn = document.createElement("button");
+    sendBtn.type = "button";
+    sendBtn.className = "btn btn-sm";
+    sendBtn.textContent = "Send";
+    sendBtn.setAttribute("aria-label", `Send ${item.label} to Fetchlumo`);
+    sendBtn.addEventListener("click", () => {
+      void sendSingleResource(item, sendBtn);
+    });
+
+    li.appendChild(checkbox);
+    li.appendChild(main);
+    li.appendChild(sendBtn);
+    resourcesListEl.appendChild(li);
+  }
+
+  updateSendSelectedState();
+}
+
+async function loadPageResources() {
+  if (!resourcesSummaryEl) return;
+  if (activeTabInfo.incognito) {
+    rawPageResources = [];
+    pageResourcesIncognito = true;
+    renderPageResources();
+    return;
+  }
+  if (activeTabInfo.id < 0) {
+    rawPageResources = [];
+    pageResourcesIncognito = false;
+    renderPageResources();
+    return;
+  }
+  try {
+    const res = await api.runtime.sendMessage({
+      type: "resource-view-list",
+      tabId: activeTabInfo.id,
+      incognito: activeTabInfo.incognito,
+    });
+    pageResourcesIncognito = Boolean(res?.incognito);
+    rawPageResources = Array.isArray(res?.items) ? res.items : [];
+  } catch {
+    rawPageResources = [];
+    pageResourcesIncognito = false;
+  }
+  renderPageResources();
+}
+
+if (resourcesKindEl) {
+  resourcesKindEl.addEventListener("change", renderPageResources);
+}
+if (resourcesSearchEl) {
+  resourcesSearchEl.addEventListener("input", renderPageResources);
+}
+if (resourcesRefreshBtn) {
+  resourcesRefreshBtn.addEventListener("click", () => {
+    void loadPageResources();
+  });
+}
+if (resourcesSendSelectedBtn) {
+  resourcesSendSelectedBtn.addEventListener("click", async () => {
+    if (!resourcesStatusEl || selectedResourceUrls.size === 0) return;
+    const kind = resourcesKindEl?.value || "all";
+    const query = resourcesSearchEl?.value || "";
+    const targets = buildResourceList(rawPageResources, { kind, query })
+      .filter((item) => selectedResourceUrls.has(item.url));
+    if (targets.length === 0) return;
+
+    resourcesSendSelectedBtn.disabled = true;
+    resourcesStatusEl.textContent = `Sending ${targets.length}…`;
+    resourcesStatusEl.className = "recapture-msg";
+
+    let succeeded = 0;
+    let failed = 0;
+    for (const item of targets) {
+      try {
+        const res = await api.runtime.sendMessage({
+          type: "resource-view-send",
+          entry: item,
+          pageUrl: activeTabInfo.url,
+          incognito: activeTabInfo.incognito,
+        });
+        if (res?.ok) succeeded += 1;
+        else failed += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+
+    resourcesStatusEl.textContent = failed === 0
+      ? `Sent ${succeeded} of ${targets.length} to Fetchlumo.`
+      : `Sent ${succeeded} of ${targets.length} (${failed} failed).`;
+    resourcesStatusEl.className = failed === 0 ? "recapture-msg ok" : "recapture-msg err";
+    updateSendSelectedState();
+  });
+}
+
 refreshBtn.addEventListener("click", () => {
   void refreshStatus();
   void refreshCapture(true);
 });
 
-void prefillActiveTabUrl();
+void prefillActiveTabUrl().then(() => loadPageResources());
 void refreshStatus();
 void refreshCapture();
