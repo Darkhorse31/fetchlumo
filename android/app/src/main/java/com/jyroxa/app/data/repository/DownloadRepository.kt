@@ -473,12 +473,23 @@ class DownloadRepository(
     }
 
     @Synchronized
-    fun deleteDownload(id: Long) {
+    fun deleteDownload(id: Long, deleteFile: Boolean = false) {
+        val target = _downloads.value.find { it.id == id }
         pausedByWifiOnly.remove(id)
         ewmaSpeedMap.remove(id)
         nativeHandles.remove(id)?.let { engine.cancel(it) }
         _downloads.value = _downloads.value.filterNot { it.id == id }
         persistDownloads()
+        if (deleteFile && target != null && target.outputFile.isNotBlank()) {
+            try {
+                val base = File(target.outputFile)
+                base.delete()
+                listOf(".jxstate", ".sgstate", ".part", ".tmp").forEach { suffix ->
+                    File(target.outputFile + suffix).delete()
+                }
+            } catch (_: Exception) {
+            }
+        }
     }
 
     @Synchronized

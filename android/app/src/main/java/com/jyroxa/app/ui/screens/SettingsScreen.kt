@@ -102,7 +102,7 @@ fun SettingsScreen(
                 title = {
                     Text(
                         text = "Settings",
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -321,54 +321,14 @@ fun SettingsScreen(
             // Appearance & Dynamic Color
             SettingsSectionCard(title = "Appearance & Theme", icon = Icons.Default.Palette) {
                 Text(
-                    text = "Dark Theme",
+                    text = "Fetchlumo Dark Theme",
                     style = MaterialTheme.typography.titleMedium
                 )
-
-                DarkThemeConfig.values().forEach { mode ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = settings.darkThemeConfig == mode,
-                            onClick = { app.updateSettings(settings.copy(darkThemeConfig = mode)) }
-                        )
-                        Text(
-                            text = when (mode) {
-                                DarkThemeConfig.FOLLOW_SYSTEM -> "Follow System"
-                                DarkThemeConfig.LIGHT -> "Always Light"
-                                DarkThemeConfig.DARK -> "Always Dark"
-                            },
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 8.dp)
-                        )
-                    }
-                }
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Dynamic Colors (Material You)",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                text = "Adopt wallpaper accent colors across the UI",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = settings.dynamicColors,
-                            onCheckedChange = { app.updateSettings(settings.copy(dynamicColors = it)) }
-                        )
-                    }
-                }
+                Text(
+                    text = "Fetchlumo uses a high-contrast dark theme (#0E1116) with cyan accents (#00D8F5) across all screens.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             // About & Rust Engine

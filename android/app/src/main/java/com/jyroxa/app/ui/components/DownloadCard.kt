@@ -9,11 +9,11 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
@@ -32,22 +32,20 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VideoFile
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,11 +62,19 @@ import androidx.compose.ui.unit.dp
 import com.jyroxa.app.data.model.DownloadItem
 import com.jyroxa.app.data.model.DownloadState
 import com.jyroxa.app.data.model.LinkCategory
+import com.jyroxa.app.data.model.SegmentProgress
 import com.jyroxa.app.data.model.classifyDownloadCategory
+import com.jyroxa.app.ui.theme.BackgroundDark
+import com.jyroxa.app.ui.theme.DividerDark
+import com.jyroxa.app.ui.theme.OnSurfaceDark
+import com.jyroxa.app.ui.theme.OnSurfaceVariantDark
+import com.jyroxa.app.ui.theme.PrimaryDark
 import com.jyroxa.app.ui.theme.SpeedAmber
-import com.jyroxa.app.ui.theme.SpeedBlue
-import com.jyroxa.app.ui.theme.SpeedGreen
 import com.jyroxa.app.ui.theme.SpeedRed
+import com.jyroxa.app.ui.theme.SurfaceDark
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 @Composable
@@ -78,307 +84,364 @@ fun DownloadCard(
     onResume: (Long) -> Unit,
     onCancel: (Long) -> Unit,
     onRetry: (Long) -> Unit,
+    onDelete: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     var isExpanded by remember { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
     val category = classifyDownloadCategory(item.fileName)
 
-    Card(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable { isExpanded = !isExpanded },
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            .background(BackgroundDark)
+            .clickable { isExpanded = !isExpanded }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Header: Category Icon, Filename, Size, Status Pill, Expand Icon
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    FileTypeThumbnail(category = category.toLinkCategory())
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = item.fileName,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "${category.label} · ${item.formattedDownloaded} / ${item.formattedTotal} · ${item.connections} threads",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                FileTypeThumbnail(category = category.toLinkCategory())
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.fileName,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = OnSurfaceDark,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    val pctText = String.format(Locale.US, "%.1f%%", item.progressPercent)
+                    Text(
+                        text = "${item.formattedDownloaded} of ${item.formattedTotal} • $pctText",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = OnSurfaceVariantDark,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val secondLine = when {
+                        item.state.isRunning -> {
+                            val etaPart = if (item.formattedEta.isNotBlank()) " • ${item.formattedEta} left" else ""
+                            "${item.formattedSpeed}$etaPart"
+                        }
+                        item.state == DownloadState.PAUSED -> "Paused"
+                        item.state == DownloadState.QUEUED -> "Queued"
+                        item.state == DownloadState.FAILED -> item.errorMessage ?: "Failed"
+                        item.state == DownloadState.CANCELLED -> "Cancelled"
+                        else -> item.state.label
                     }
+                    Text(
+                        text = secondLine,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (item.state == DownloadState.FAILED) SpeedRed else if (item.state == DownloadState.PAUSED) SpeedAmber else OnSurfaceVariantDark,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
                 Spacer(modifier = Modifier.width(8.dp))
-                StatusPill(state = item.state)
 
-                IconButton(
-                    onClick = { isExpanded = !isExpanded },
-                    modifier = Modifier.size(28.dp)
-                ) {
-                    Icon(
-                        imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        contentDescription = "Expand details",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                when {
+                    item.state.isRunning -> {
+                        IconButton(
+                            onClick = { onPause(item.id) },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(PrimaryDark.copy(alpha = 0.14f))
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Pause,
+                                contentDescription = "Pause",
+                                tint = PrimaryDark,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    item.state == DownloadState.PAUSED || item.state == DownloadState.QUEUED -> {
+                        IconButton(
+                            onClick = { onResume(item.id) },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(PrimaryDark.copy(alpha = 0.14f))
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = "Resume",
+                                tint = PrimaryDark,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    item.state == DownloadState.FAILED || item.state == DownloadState.CANCELLED -> {
+                        IconButton(
+                            onClick = { onRetry(item.id) },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(PrimaryDark.copy(alpha = 0.14f))
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "Retry",
+                                tint = PrimaryDark,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
                 }
-            }
 
-            item.errorMessage?.let { message ->
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-
-            // Primary Progress Bar
-            if (item.state != DownloadState.COMPLETED) {
-                if (item.isIndeterminate) {
-                    LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                    )
-                } else {
-                    LinearProgressIndicator(
-                        progress = { item.progressPercent / 100f },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                    )
-                }
-            }
-
-            // Status Metrics Row: Speed + Avg, Percentage, EWMA ETA, Control Buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f, fill = false)
-                ) {
-                    if (item.state.isRunning) {
-                        Text(
-                            text = item.formattedSpeedAndAvg,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                Box {
+                    IconButton(
+                        onClick = { showMenu = true },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "More actions",
+                            tint = OnSurfaceVariantDark,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
-                    Text(
-                        text = "${String.format(Locale.US, "%.1f", item.progressPercent)}%",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = item.formattedEta,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    DropdownMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Copy URL", color = OnSurfaceDark) },
+                            leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null, tint = OnSurfaceVariantDark) },
+                            onClick = {
+                                showMenu = false
+                                copyUrlToClipboard(context, item.url)
+                            }
+                        )
+                        if (item.state == DownloadState.FAILED || item.state == DownloadState.CANCELLED) {
+                            DropdownMenuItem(
+                                text = { Text("Retry", color = OnSurfaceDark) },
+                                leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null, tint = PrimaryDark) },
+                                onClick = {
+                                    showMenu = false
+                                    onRetry(item.id)
+                                }
+                            )
+                        }
+                        if (item.state != DownloadState.COMPLETED && item.state != DownloadState.CANCELLED) {
+                            DropdownMenuItem(
+                                text = { Text("Cancel", color = SpeedRed) },
+                                leadingIcon = { Icon(Icons.Default.Close, contentDescription = null, tint = SpeedRed) },
+                                onClick = {
+                                    showMenu = false
+                                    onCancel(item.id)
+                                }
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text("Delete", color = SpeedRed) },
+                            leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = SpeedRed) },
+                            onClick = {
+                                showMenu = false
+                                onDelete(item.id)
+                            }
+                        )
+                    }
+                }
+            }
+
+            if (item.state != DownloadState.COMPLETED) {
+                val segmentsToShow = if (item.segments.isNotEmpty()) {
+                    item.segments
+                } else {
+                    listOf(
+                        SegmentProgress(
+                            segmentIndex = 0,
+                            startByte = 0L,
+                            endByte = item.totalBytes,
+                            downloadedBytes = item.downloadedBytes
+                        )
                     )
                 }
 
-                // Control Action Buttons
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    when (item.state) {
-                        DownloadState.RUNNING, DownloadState.STARTING -> {
-                            TextButton(
-                                onClick = { onPause(item.id) },
-                                modifier = Modifier.widthIn(min = 72.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Pause,
-                                    contentDescription = "Pause",
-                                    tint = SpeedAmber,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Pause", color = SpeedAmber, style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-                        DownloadState.PAUSED -> {
-                            TextButton(
-                                onClick = { onResume(item.id) },
-                                modifier = Modifier.widthIn(min = 80.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.PlayArrow,
-                                    contentDescription = "Resume",
-                                    tint = SpeedGreen,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Resume", color = SpeedGreen, style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-                        DownloadState.FAILED -> {
-                            IconButton(onClick = { onRetry(item.id) }, modifier = Modifier.size(40.dp)) {
-                                Icon(Icons.Default.Refresh, contentDescription = "Retry", tint = SpeedAmber)
-                            }
-                        }
-                        else -> {}
-                    }
-
-                    if (item.state != DownloadState.COMPLETED) {
-                        IconButton(onClick = { onCancel(item.id) }, modifier = Modifier.size(40.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = "Cancel", tint = SpeedRed)
-                        }
+                    SegmentProgressBar(segments = segmentsToShow, barHeight = 5)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        val connCount = if (item.segments.isNotEmpty()) item.segments.size else item.connections
+                        Text(
+                            text = if (connCount == 1) "1 connection" else "$connCount connections",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = OnSurfaceVariantDark
+                        )
                     }
                 }
             }
 
-            // Segment Overview Bar (when multi-connection)
-            if (item.segments.size > 1 && item.state != DownloadState.COMPLETED) {
-                SegmentProgressBar(segments = item.segments)
-            }
-
-            // Expanded Section: Real-time Speed Graph + Per-Segment Details
             AnimatedVisibility(
                 visible = isExpanded,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 8.dp),
+                        .padding(top = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    HorizontalDivider(color = DividerDark, thickness = 1.dp)
 
-                    Text(
-                        text = "Transfer Throughput",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    SpeedGraph(
-                        speedHistory = item.speedHistory,
-                        currentSpeedBps = item.speedBps,
-                        graphHeightDp = 90
-                    )
-
-                    // URL row with copy button
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                    if (item.speedHistory.isNotEmpty()) {
                         Text(
-                            text = item.url,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                            text = "Speed History",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = OnSurfaceVariantDark
                         )
-                        IconButton(
-                            onClick = {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                val clip = ClipData.newPlainText("Download URL", item.url)
-                                clipboard.setPrimaryClip(clip)
-                                Toast.makeText(context, "URL copied", Toast.LENGTH_SHORT).show()
-                            },
-                            modifier = Modifier.size(24.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.ContentCopy,
-                                contentDescription = "Copy URL",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
+                        SpeedGraph(
+                            speedHistory = item.speedHistory,
+                            currentSpeedBps = item.speedBps,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp)
+                        )
                     }
 
-                    // Detailed Per-Segment Chunk Breakdown
                     if (item.segments.isNotEmpty()) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                         Text(
-                            text = "Parallel Segment Breakdown (${item.segments.size} connections)",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
+                            text = "Segment Breakdown (${item.segments.size})",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = OnSurfaceVariantDark
                         )
-
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            item.segments.forEach { seg ->
-                                val segLength = (seg.endByte - seg.startByte).coerceAtLeast(0L)
-                                val segDownloaded = seg.downloadedBytes.coerceAtMost(segLength)
-                                val segPct = if (segLength > 0) ((segDownloaded.toDouble() / segLength) * 100).toFloat() else 0f
-
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .padding(vertical = 2.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "Segment #${seg.segmentIndex + 1} (${DownloadItem.formatBytes(seg.startByte)} - ${DownloadItem.formatBytes(seg.endByte)})",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Text(
-                                            text = if (seg.isCompleted) "Done" else "${String.format(Locale.US, "%.1f", segPct)}%",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = if (seg.isCompleted) SpeedGreen else MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                    LinearProgressIndicator(
-                                        progress = { (segPct / 100f).coerceIn(0f, 1f) },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(4.dp)
-                                            .clip(RoundedCornerShape(2.dp)),
-                                        color = if (seg.isCompleted) SpeedGreen else SpeedBlue,
-                                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                                    )
-                                }
+                        item.segments.forEach { seg ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Connection ${seg.segmentIndex + 1}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OnSurfaceVariantDark
+                                )
+                                Text(
+                                    text = "${String.format(Locale.US, "%.1f", seg.progressPercent)}%",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = PrimaryDark
+                                )
                             }
                         }
                     }
+
+                    Text(
+                        text = item.url,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = OnSurfaceVariantDark,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
+        HorizontalDivider(color = DividerDark, thickness = 1.dp)
     }
+}
+
+@Composable
+fun CompletedDownloadRow(
+    item: DownloadItem,
+    onDelete: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    var showMenu by remember { mutableStateOf(false) }
+    val category = classifyDownloadCategory(item.fileName)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(BackgroundDark)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FileTypeThumbnail(category = category.toLinkCategory())
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.fileName,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = OnSurfaceDark,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "${item.formattedTotal} • ${formatCompletedTime(item.completedAt ?: item.createdAt)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = OnSurfaceVariantDark,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Box {
+                IconButton(
+                    onClick = { showMenu = true },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "More actions",
+                        tint = OnSurfaceVariantDark,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Copy URL", color = OnSurfaceDark) },
+                        leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null, tint = OnSurfaceVariantDark) },
+                        onClick = {
+                            showMenu = false
+                            copyUrlToClipboard(context, item.url)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Delete", color = SpeedRed) },
+                        leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = SpeedRed) },
+                        onClick = {
+                            showMenu = false
+                            onDelete(item.id)
+                        }
+                    )
+                }
+            }
+        }
+        HorizontalDivider(color = DividerDark, thickness = 1.dp)
+    }
+}
+
+private fun copyUrlToClipboard(context: Context, url: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    clipboard?.setPrimaryClip(ClipData.newPlainText("Download URL", url))
+    Toast.makeText(context, "URL copied", Toast.LENGTH_SHORT).show()
 }
 
 @Composable
@@ -387,16 +450,16 @@ fun FileTypeThumbnail(
     modifier: Modifier = Modifier
 ) {
     val (icon, bgTint, iconTint) = when (category) {
-        LinkCategory.VIDEO -> Triple(Icons.Default.VideoFile, Color(0xFFEADDFF), Color(0xFF6750A4))
-        LinkCategory.AUDIO -> Triple(Icons.Default.AudioFile, Color(0xFFFFD8E4), Color(0xFF7D5260))
-        LinkCategory.IMAGE -> Triple(Icons.Default.Image, Color(0xFFC4EED0), Color(0xFF0F5223))
-        LinkCategory.ARCHIVE -> Triple(Icons.Default.FolderZip, Color(0xFFFFE0B2), Color(0xFFE65100))
-        LinkCategory.DOCUMENT -> Triple(Icons.Default.Description, Color(0xFFD3E3FD), Color(0xFF041E49))
-        LinkCategory.EXECUTABLE -> Triple(Icons.Default.Android, Color(0xFFC7EBF0), Color(0xFF004D61))
+        LinkCategory.VIDEO -> Triple(Icons.Default.VideoFile, Color(0xFF2B2142), Color(0xFFB794F4))
+        LinkCategory.AUDIO -> Triple(Icons.Default.AudioFile, Color(0xFF3A1F2D), Color(0xFFF687B3))
+        LinkCategory.IMAGE -> Triple(Icons.Default.Image, Color(0xFF1A3429), Color(0xFF68D391))
+        LinkCategory.ARCHIVE -> Triple(Icons.Default.FolderZip, Color(0xFF3B2A1A), Color(0xFFF6AD55))
+        LinkCategory.DOCUMENT -> Triple(Icons.Default.Description, Color(0xFF1A2B42), Color(0xFF63B3ED))
+        LinkCategory.EXECUTABLE -> Triple(Icons.Default.Android, Color(0xFF13333B), PrimaryDark)
         else -> Triple(
             Icons.AutoMirrored.Filled.InsertDriveFile,
-            MaterialTheme.colorScheme.surfaceVariant,
-            MaterialTheme.colorScheme.onSurfaceVariant
+            Color(0xFF1F2631),
+            OnSurfaceVariantDark
         )
     }
 
@@ -410,34 +473,18 @@ fun FileTypeThumbnail(
                 imageVector = icon,
                 contentDescription = category.displayName,
                 tint = iconTint,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(22.dp)
             )
         }
     }
 }
 
-@Composable
-private fun StatusPill(state: DownloadState) {
-    val (bgColor, textColor) = when (state) {
-        DownloadState.RUNNING -> SpeedGreen.copy(alpha = 0.15f) to SpeedGreen
-        DownloadState.COMPLETED -> SpeedGreen.copy(alpha = 0.15f) to SpeedGreen
-        DownloadState.STARTING -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-        DownloadState.PAUSED -> SpeedAmber.copy(alpha = 0.15f) to SpeedAmber
-        DownloadState.FAILED -> SpeedRed.copy(alpha = 0.15f) to SpeedRed
-        DownloadState.QUEUED -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
-        DownloadState.CANCELLED -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.outline
-    }
-
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = bgColor,
-        modifier = Modifier.padding(horizontal = 2.dp)
-    ) {
-        Text(
-            text = state.label,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-            color = textColor,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-        )
-    }
+private fun formatCompletedTime(timestampMs: Long): String {
+    if (timestampMs <= 0L) return "Completed"
+    val now = Calendar.getInstance()
+    val then = Calendar.getInstance().apply { timeInMillis = timestampMs }
+    val sameDay = now.get(Calendar.YEAR) == then.get(Calendar.YEAR) &&
+        now.get(Calendar.DAY_OF_YEAR) == then.get(Calendar.DAY_OF_YEAR)
+    val pattern = if (sameDay) "HH:mm" else "MMM d, HH:mm"
+    return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(timestampMs))
 }
