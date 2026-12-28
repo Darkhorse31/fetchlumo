@@ -1,6 +1,6 @@
 /* Layout and interaction tokens for warm luxury surfaces with subtle radius. */
-:root { --border-control: #d8d2ca; }
-[data-theme="dark"] { --border-control: #3a3028; }
+:root { --border-control: #cdd3dd; }
+[data-theme="dark"] { --border-control: #2c323c; }
 .form-input, .form-select, .form-textarea, .btn.secondary, .btn-icon { border-color: var(--border-control); }
 input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: 1; }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }

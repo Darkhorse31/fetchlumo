@@ -9,7 +9,7 @@
   height: max-content;
   overflow: visible;
   background: transparent;
-  color: #1c1712;
+  color: #131820;
   z-index: 2147483647;
   pointer-events: none;
   font-family: system-ui,Segoe UI,sans-serif;
@@ -23,8 +23,8 @@
   align-items: center;
   gap: 4px;
   padding: 3px 6px;
-  border: 1px solid #684e26;
-  background: #7a5c2e;
+  border: 1px solid #005f68;
+  background: #006b75;
   color: #fff;
   cursor: pointer;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
@@ -32,7 +32,7 @@
 }
 
 .jx-vgrab-btn:hover {
-  background: #684e26;
+  background: #005f68;
 }
 
 .jx-vgrab-menu {
@@ -44,9 +44,9 @@
   max-width: 260px;
   max-height: 220px;
   overflow: auto;
-  border: 1px solid #e6e1da;
+  border: 1px solid #dde2ea;
   background: #fff;
-  color: #1c1712;
+  color: #131820;
   border-radius: 4px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
@@ -64,7 +64,7 @@
 }
 
 .jx-vgrab-item:hover {
-  background: #f7f2e8;
+  background: #eaf9fa;
 }
 
 .jx-vgrab-item:last-child {
@@ -97,6 +97,6 @@
 }
 .jx-vgrab-host::backdrop { background: transparent; pointer-events: none; }
 .jx-vgrab-btn:focus-visible, .jx-vgrab-menu button:focus-visible {
-  outline: 2px solid #7a5c2e;
+  outline: 2px solid #006b75;
   outline-offset: -2px;
 }

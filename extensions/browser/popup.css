@@ -1,8 +1,8 @@
 :root {
-  --accent: #7a5c2e;
+  --accent: #006b75;
   --error: #b91c1c;
   --bg: #ffffff;
-  --text: #1c1712;
+  --text: #131820;
 }
 
 body {
@@ -18,7 +18,7 @@ body {
   gap: 10px;
   align-items: center;
   padding: 12px;
-  border-bottom: 1px solid #e6e1da;
+  border-bottom: 1px solid #dde2ea;
 }
 
 .muted {
@@ -48,8 +48,8 @@ body {
   font-size: 11px;
   padding: 2px 6px;
   border-radius: 999px;
-  background: #f3f0eb;
-  color: #4b433a;
+  background: #edf1f8;
+  color: #3e4550;
 }
 
 .health-dot {
@@ -75,7 +75,7 @@ body {
 .recapture-box {
   margin: 8px 12px;
   padding: 8px 10px;
-  border: 1px solid #e6e1da;
+  border: 1px solid #dde2ea;
   border-radius: 6px;
   display: flex;
   flex-direction: column;
@@ -97,14 +97,14 @@ body {
 .recapture-field input {
   font-size: 12px;
   padding: 4px 6px;
-  border: 1px solid #d6d0c7;
+  border: 1px solid #cbd1db;
   border-radius: 4px;
 }
 
 .resources-box {
   margin: 8px 12px;
   padding: 8px 10px;
-  border: 1px solid #e6e1da;
+  border: 1px solid #dde2ea;
   border-radius: 6px;
 }
 
@@ -130,7 +130,7 @@ body {
 .resources-controls input {
   font-size: 12px;
   padding: 4px 6px;
-  border: 1px solid #d6d0c7;
+  border: 1px solid #cbd1db;
   border-radius: 4px;
 }
 
@@ -165,7 +165,7 @@ body {
   align-items: center;
   gap: 6px;
   padding: 4px 0;
-  border-top: 1px solid #f0ece6;
+  border-top: 1px solid #e9edf4;
 }
 
 .resource-main {
@@ -218,14 +218,14 @@ body {
   border: 1px solid var(--accent);
   border-radius: 4px;
   background: var(--accent);
-  color: #faf6f0;
+  color: #f8fafc;
   font-weight: 600;
   cursor: pointer;
 }
 
 .btn:hover {
-  background: #684e26;
-  border-color: #684e26;
+  background: #005f68;
+  border-color: #005f68;
 }
 
 #toggle-enabled {
@@ -245,7 +245,7 @@ body {
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .policy-details {
-  border-top: 1px solid #e6e1da;
+  border-top: 1px solid #dde2ea;
   padding: 6px 12px 10px;
 }
 
@@ -283,7 +283,7 @@ body {
   font-family: inherit;
   font-size: 12px;
   padding: 4px 6px;
-  border: 1px solid #d4cdc3;
+  border: 1px solid #c8ced8;
   border-radius: 4px;
   background: var(--bg);
   color: var(--text);
@@ -314,12 +314,12 @@ body {
 }
 
 @media (prefers-color-scheme: dark) {
-  :root { color-scheme: dark; --accent: #c9a46a; --bg: #1c1712; --text: #f3eadf; --error: #f87171; }
-  .hdr { border-color: #2e2620; }
-  .policy-details { border-color: #2e2620; }
+  :root { color-scheme: dark; --accent: #00e6f0; --bg: #131820; --text: #f8fafc; --error: #f87171; }
+  .hdr { border-color: #232831; }
+  .policy-details { border-color: #232831; }
   .policy-field textarea,
   .policy-field input[type="text"],
-  .policy-field input[type="number"] { border-color: #3d332a; }
-  .btn { background: #f1e6d6; border-color: #e8dbc8; color: #14100d; }
-  .btn:hover { background: #e8dbc8; border-color: #ddd0bb; }
+  .policy-field input[type="number"] { border-color: #2f353f; }
+  .btn { background: #00e6f0; border-color: #00d0da; color: #080b14; }
+  .btn:hover { background: #00d0da; border-color: #00bcc5; }
 }
