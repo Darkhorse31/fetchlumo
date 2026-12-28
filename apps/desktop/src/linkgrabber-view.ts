@@ -15,9 +15,22 @@ import {
   getFileCategory,
 } from "./formatters";
 import { icons } from "./icons";
+import {
+  exportManifest,
+  filterLinks,
+  importManifest,
+  markDuplicates,
+  MAX_MANIFEST_LENGTH,
+  removeDuplicates,
+  type ImportResult,
+  type ReviewLink,
+} from "./linkgrabber-filters";
 import { showToast } from "./toast";
 
+const MAX_SHOWN_REJECTIONS = 20;
+
 interface LinkItemState {
+  id: number;
   link: LinkInfo;
   packageName: string;
   selected: boolean;
@@ -44,14 +57,38 @@ function fmtTotalSize(links: LinkInfo[]): string {
   return known.length < links.length ? `${total}+` : total;
 }
 
+function toReviewLink(item: LinkItemState): ReviewLink & { state: LinkItemState } {
+  return {
+    url: item.link.url,
+    filename: item.filename,
+    mime: item.link.mime,
+    size: linkSize(item.link),
+    category: item.category,
+    package: item.packageName,
+    state: item,
+  };
+}
+
+function safeBasename(url: string): string {
+  try {
+    return basenameFromUrl(url);
+  } catch {
+    return "download.bin";
+  }
+}
+
 export class LinkGrabberView {
   private container: HTMLElement;
   private settings: AppSettings | null = null;
   private onDownloadsChanged: () => Promise<void>;
 
   private itemStates: LinkItemState[] = [];
-  private activeCategoryFilter: string = "all";
+  private nextItemId = 1;
+  private activeCategories = new Set<FileCategory>();
   private resultSearchQuery = "";
+  private useRegex = false;
+  private domainFilter = "";
+  private hideDuplicates = false;
   private isProbing = false;
 
   constructor(container: HTMLElement, onDownloadsChanged: () => Promise<void>) {
@@ -129,16 +166,46 @@ export class LinkGrabberView {
           <button type="button" id="grab-run" class="btn primary">
             ${icons.search(15)} Probe links
           </button>
+          <button type="button" id="grab-import" class="btn secondary" title="Import a TXT, CSV or JSON manifest">
+            ${icons.fileText(15)} Import manifest
+          </button>
+          <input type="file" id="grab-import-file" class="hidden" accept=".txt,.csv,.json" tabindex="-1" aria-label="Manifest file" />
           <button type="button" id="grab-clear" class="btn secondary">Clear</button>
         </div>
+        <div id="grab-import-summary" class="grab-import-summary hidden" role="status"></div>
       </div>
 
       <div id="grab-results-area" class="grab-results-area hidden">
-        <div class="results-toolbar">
-          <div class="filter-chips-row" id="grab-chips-row"></div>
-          <div class="results-search-wrap">
-            ${icons.search(14)}
-            <input type="text" id="grab-filter-search" class="form-input input-sm" placeholder="Filter links..." />
+        <search class="results-toolbar" aria-label="Filter links">
+          <div class="filter-chips-row" id="grab-chips-row" role="group" aria-label="File categories"></div>
+          <div class="grab-filter-row">
+            <div class="results-search-wrap">
+              ${icons.search(14)}
+              <input type="search" id="grab-filter-search" name="grab-filter-search" class="form-input input-sm" placeholder="Filter links..." aria-label="Search links" aria-describedby="grab-regex-error" autocomplete="off" spellcheck="false" />
+            </div>
+            <label class="check-label grab-toggle">
+              <input type="checkbox" id="grab-regex-toggle" name="grab-regex-toggle" class="form-checkbox" />
+              <span>Regex</span>
+            </label>
+          </div>
+          <p id="grab-regex-error" class="grab-filter-error hidden"></p>
+          <input type="text" id="grab-domain-filter" name="grab-domain-filter" class="form-input grab-domain-input" placeholder="Domain or host, e.g. example.com" aria-label="Filter by domain or host" autocomplete="off" spellcheck="false" />
+        </search>
+
+        <div class="grab-review-tools">
+          <div class="grab-dupes">
+            <span class="selection-count-badge" id="grab-dupe-count">0 duplicates</span>
+            <label class="check-label grab-toggle">
+              <input type="checkbox" id="grab-hide-dupes" name="grab-hide-dupes" class="form-checkbox" />
+              <span>Hide duplicates</span>
+            </label>
+            <button type="button" class="btn-mini" id="grab-remove-dupes" disabled>Remove duplicates</button>
+          </div>
+          <div class="grab-export">
+            <span class="grab-export-note" id="grab-export-note">${icons.shield(12)} Sensitive tokens are removed on export</span>
+            <button type="button" class="btn secondary" id="grab-export" aria-describedby="grab-export-note">
+              ${icons.download(14)} Export manifest
+            </button>
           </div>
         </div>
 
@@ -195,9 +262,48 @@ export class LinkGrabberView {
     });
 
     filterSearch?.addEventListener("input", (e) => {
-      this.resultSearchQuery = (e.target as HTMLInputElement).value.toLowerCase().trim();
+      this.resultSearchQuery = (e.target as HTMLInputElement).value;
       this.renderPackageList();
     });
+
+    const regexToggle = this.container.querySelector("#grab-regex-toggle") as HTMLInputElement;
+    regexToggle.addEventListener("change", () => {
+      this.useRegex = regexToggle.checked;
+      filterSearch.placeholder = this.useRegex ? "Regex, e.g. \\.mp4$ or /movie/i" : "Filter links...";
+      this.renderPackageList();
+    });
+
+    const domainInput = this.container.querySelector("#grab-domain-filter") as HTMLInputElement;
+    domainInput.addEventListener("input", () => {
+      this.domainFilter = domainInput.value;
+      this.renderPackageList();
+    });
+
+    const hideDupes = this.container.querySelector("#grab-hide-dupes") as HTMLInputElement;
+    hideDupes.addEventListener("change", () => {
+      this.hideDuplicates = hideDupes.checked;
+      this.renderPackageList();
+      this.updateSelectionSummary();
+    });
+
+    this.container.querySelector("#grab-remove-dupes")?.addEventListener("click", () => {
+      const before = this.itemStates.length;
+      this.itemStates = removeDuplicates(this.itemStates.map(toReviewLink)).map((r) => r.state);
+      this.refreshResults();
+      const removed = before - this.itemStates.length;
+      showToast(`Removed ${removed} duplicate${removed === 1 ? "" : "s"}`);
+    });
+
+    const importBtn = this.container.querySelector("#grab-import") as HTMLButtonElement;
+    const importFile = this.container.querySelector("#grab-import-file") as HTMLInputElement;
+    importBtn.addEventListener("click", () => importFile.click());
+    importFile.addEventListener("change", async () => {
+      const file = importFile.files?.[0];
+      importFile.value = "";
+      if (file) await this.importFile(file);
+    });
+
+    this.container.querySelector("#grab-export")?.addEventListener("click", () => this.downloadManifest());
 
     selAllBtn?.addEventListener("click", () => {
       this.itemStates.forEach((i) => (i.selected = true));
@@ -222,7 +328,7 @@ export class LinkGrabberView {
     clearResultsBtn?.addEventListener("click", () => this.clearResults());
 
     queueBtn?.addEventListener("click", async () => {
-      const selected = this.itemStates.filter((i) => i.selected);
+      const selected = this.selectedItems();
       if (selected.length === 0) {
         showToast("No links selected");
         return;
@@ -256,10 +362,16 @@ export class LinkGrabberView {
       await this.onDownloadsChanged();
 
       // Remove queued items from results
-      this.itemStates = this.itemStates.filter((i) => !i.selected);
-      this.renderFilterChips();
-      this.renderPackageList();
-      this.updateSelectionSummary();
+      const queued = new Set(selected.map((i) => i.id));
+      if (this.hideDuplicates) {
+        const queuedUrls = new Set(selected.map((i) => i.link.url.trim()));
+        const { entries } = markDuplicates(this.itemStates.map(toReviewLink));
+        for (const entry of entries) {
+          if (entry.isDuplicate && queuedUrls.has(entry.item.url.trim())) queued.add(entry.item.state.id);
+        }
+      }
+      this.itemStates = this.itemStates.filter((i) => !queued.has(i.id));
+      this.refreshResults();
 
       if (this.itemStates.length === 0) {
         this.clearResults();
@@ -299,6 +411,9 @@ export class LinkGrabberView {
 
     this.isProbing = true;
     runBtn.disabled = true;
+    const importBtn = this.container.querySelector("#grab-import") as HTMLButtonElement;
+    importBtn.disabled = true;
+    this.clearImportSummary();
     runBtn.innerHTML = `${icons.refresh(15)} Probing links...`;
 
     const resultsArea = this.container.querySelector("#grab-results-area") as HTMLElement;
@@ -329,6 +444,7 @@ export class LinkGrabberView {
           }
 
           this.itemStates.push({
+            id: this.nextItemId++,
             link,
             packageName: pkg.name || "Default",
             selected: true,
@@ -339,20 +455,113 @@ export class LinkGrabberView {
         }
       }
 
-      this.renderFilterChips();
-      this.renderPackageList();
-      this.updateSelectionSummary();
+      this.refreshResults();
     } catch (e) {
       packagesList.innerHTML = `<div class="probe-error">${icons.alertCircle(18)} Failed to probe links: ${e}</div>`;
     } finally {
       this.isProbing = false;
       runBtn.disabled = false;
+      importBtn.disabled = false;
       runBtn.innerHTML = `${icons.search(15)} Probe links`;
     }
   }
 
+  private refreshResults() {
+    this.renderFilterChips();
+    this.renderPackageList();
+    this.updateSelectionSummary();
+  }
+
+  private selectedItems(): LinkItemState[] {
+    if (!this.hideDuplicates) return this.itemStates.filter((i) => i.selected);
+    return removeDuplicates(this.itemStates.map(toReviewLink))
+      .map((r) => r.state)
+      .filter((i) => i.selected);
+  }
+
+  private async importFile(file: File) {
+    if (this.isProbing) return;
+    if (file.size > MAX_MANIFEST_LENGTH) {
+      this.renderImportSummary(file.name, { kind: "txt", items: [], rejected: [{ line: 1, reason: "Manifest is too large" }] });
+      return;
+    }
+    let text: string;
+    try {
+      text = await file.text();
+    } catch {
+      this.renderImportSummary(file.name, { kind: "txt", items: [], rejected: [{ line: 1, reason: "Could not read file" }] });
+      return;
+    }
+    if (this.isProbing) return;
+
+    const result = importManifest(text, file.name);
+    for (const entry of result.items) {
+      const link: LinkInfo = { url: entry.url, filename: entry.filename, size: entry.size, resumable: false };
+      const filename = entry.filename || safeBasename(entry.url);
+      this.itemStates.push({
+        id: this.nextItemId++,
+        link,
+        packageName: entry.package || "Imported",
+        selected: true,
+        filename,
+        category: getFileCategory(filename),
+        isDirty: false,
+      });
+    }
+    this.renderImportSummary(file.name, result);
+    if (result.items.length > 0) {
+      this.container.querySelector("#grab-results-area")?.classList.remove("hidden");
+      this.refreshResults();
+    }
+  }
+
+  private renderImportSummary(name: string, result: ImportResult) {
+    const el = this.container.querySelector("#grab-import-summary") as HTMLElement;
+    const { items, rejected } = result;
+    const shown = rejected.slice(0, MAX_SHOWN_REJECTIONS);
+    const more = rejected.length - shown.length;
+    const reasons = shown
+      .map((r) => `<li>Line ${r.line}: ${this.escapeHtml(r.reason)}</li>`)
+      .join("");
+    el.innerHTML = `
+      <div class="grab-import-head">
+        <strong>${this.escapeHtml(name)}</strong>
+        <span>${items.length} imported, ${rejected.length} rejected</span>
+        <button type="button" class="btn-mini" id="grab-import-dismiss">Dismiss</button>
+      </div>
+      ${reasons ? `<ul class="grab-import-reasons">${reasons}${more > 0 ? `<li>…and ${more} more</li>` : ""}</ul>` : ""}
+    `;
+    el.classList.toggle("has-rejections", rejected.length > 0);
+    el.classList.remove("hidden");
+    el.querySelector("#grab-import-dismiss")?.addEventListener("click", () => this.clearImportSummary());
+  }
+
+  private clearImportSummary() {
+    const el = this.container.querySelector("#grab-import-summary") as HTMLElement;
+    el.innerHTML = "";
+    el.classList.add("hidden");
+  }
+
+  private downloadManifest() {
+    if (this.itemStates.length === 0) {
+      showToast("No links to export");
+      return;
+    }
+    const json = exportManifest(this.itemStates.map(toReviewLink));
+    const href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+    const anchor = document.createElement("a");
+    anchor.href = href;
+    anchor.download = "fetchlumo-linkgrabber-manifest.json";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 1000);
+    showToast("Manifest exported without sensitive tokens");
+  }
+
   private clearResults() {
     this.itemStates = [];
+    this.clearImportSummary();
     const resultsArea = this.container.querySelector("#grab-results-area") as HTMLElement;
     resultsArea.classList.add("hidden");
   }
@@ -389,27 +598,36 @@ export class LinkGrabberView {
       { id: "Other", label: "Other" },
     ];
 
+    for (const cat of this.activeCategories) {
+      if (!counts[cat]) this.activeCategories.delete(cat);
+    }
+
     chipsRow.innerHTML = categories
       .filter((c) => c.id === "all" || counts[c.id] > 0)
-      .map(
-        (c) => `
+      .map((c) => {
+        const active = c.id === "all" ? this.activeCategories.size === 0 : this.activeCategories.has(c.id as FileCategory);
+        return `
         <button
           type="button"
-          class="filter-chip ${this.activeCategoryFilter === c.id ? "active" : ""}"
+          class="filter-chip ${active ? "active" : ""}"
           data-category="${c.id}"
+          aria-pressed="${active}"
         >
           <span>${c.label}</span>
           <span class="chip-count">${counts[c.id]}</span>
         </button>
-      `
-      )
+      `;
+      })
       .join("");
 
     chipsRow.querySelectorAll(".filter-chip").forEach((btn) => {
       btn.addEventListener("click", () => {
         const cat = (btn as HTMLElement).dataset.category || "all";
-        this.activeCategoryFilter = cat;
+        if (cat === "all") this.activeCategories.clear();
+        else if (this.activeCategories.has(cat as FileCategory)) this.activeCategories.delete(cat as FileCategory);
+        else this.activeCategories.add(cat as FileCategory);
         this.renderFilterChips();
+        chipsRow.querySelector<HTMLElement>(`[data-category="${cat}"]`)?.focus();
         this.renderPackageList();
       });
     });
@@ -419,24 +637,41 @@ export class LinkGrabberView {
     const listEl = this.container.querySelector("#grab-packages-list") as HTMLElement;
     if (!listEl) return;
 
+    const review = this.itemStates.map(toReviewLink);
+    const dupes = markDuplicates(review);
+    const duplicateIds = new Set(dupes.entries.filter((e) => e.isDuplicate).map((e) => e.item.state.id));
+    const dupeCount = this.container.querySelector("#grab-dupe-count") as HTMLElement;
+    dupeCount.textContent = `${dupes.duplicateCount} duplicate${dupes.duplicateCount === 1 ? "" : "s"}`;
+    (this.container.querySelector("#grab-remove-dupes") as HTMLButtonElement).disabled = dupes.duplicateCount === 0;
+    (this.container.querySelector("#grab-export") as HTMLButtonElement).disabled = this.itemStates.length === 0;
+
+    const filtered = filterLinks(review, {
+      categories: Array.from(this.activeCategories),
+      domain: this.domainFilter,
+      search: this.resultSearchQuery,
+      useRegex: this.useRegex,
+      hideDuplicates: this.hideDuplicates,
+    });
+
+    const regexError = this.container.querySelector("#grab-regex-error") as HTMLElement;
+    const searchInput = this.container.querySelector("#grab-filter-search") as HTMLInputElement;
+    if (filtered.search.ok) {
+      regexError.textContent = "";
+      regexError.classList.add("hidden");
+      searchInput.removeAttribute("aria-invalid");
+    } else {
+      regexError.textContent = `${filtered.search.error} Matching as plain text instead.`;
+      searchInput.setAttribute("aria-invalid", "true");
+      regexError.classList.remove("hidden");
+    }
+
     if (this.itemStates.length === 0) {
       listEl.innerHTML = `<div class="empty">No links found matching your criteria.</div>`;
       return;
     }
 
     const grouped = new Map<string, LinkItemState[]>();
-    for (const item of this.itemStates) {
-      if (this.activeCategoryFilter !== "all" && item.category !== this.activeCategoryFilter) {
-        continue;
-      }
-      if (this.resultSearchQuery) {
-        const match =
-          item.filename.toLowerCase().includes(this.resultSearchQuery) ||
-          item.link.url.toLowerCase().includes(this.resultSearchQuery) ||
-          item.packageName.toLowerCase().includes(this.resultSearchQuery);
-        if (!match) continue;
-      }
-
+    for (const { state: item } of filtered.items) {
       const list = grouped.get(item.packageName) || [];
       list.push(item);
       grouped.set(item.packageName, list);
@@ -459,8 +694,13 @@ export class LinkGrabberView {
             ? `<span class="pill-mini yes" title="Resume supported">${icons.check(11)} Resumable</span>`
             : `<span class="pill-mini no" title="Resume unsupported">Non-resumable</span>`;
 
+          const isDuplicate = duplicateIds.has(item.id);
+          const duplicatePill = isDuplicate
+            ? `<span class="pill-mini duplicate" title="Same URL as an earlier link">Duplicate</span>`
+            : "";
+
           return `
-            <div class="grab-row ${item.selected ? "selected" : ""}" data-url="${this.escapeHtml(item.link.url)}">
+            <div class="grab-row ${item.selected ? "selected" : ""} ${isDuplicate ? "is-duplicate" : ""}" data-id="${item.id}" data-url="${this.escapeHtml(item.link.url)}">
               <input type="checkbox" class="form-checkbox item-checkbox" ${item.selected ? "checked" : ""} aria-label="Select ${this.escapeHtml(item.filename)}" />
               <span class="grab-row-icon">${getCategoryIcon(cat, 18)}</span>
               <div class="grab-row-main">
@@ -469,6 +709,7 @@ export class LinkGrabberView {
                   <span class="category-pill-mini cat-${cat.toLowerCase()}">${cat}</span>
                   <span class="grab-size ${linkSize(item.link) == null ? "unknown" : ""}">${fmtLinkSize(item.link)}</span>
                   ${resumablePill}
+                  ${duplicatePill}
                   <span class="grab-host code" title="${this.escapeHtml(item.link.url)}">${this.escapeHtml(host)}</span>
                 </div>
               </div>
@@ -507,9 +748,9 @@ export class LinkGrabberView {
       });
     });
 
+    const byId = new Map(this.itemStates.map((i) => [i.id, i]));
     listEl.querySelectorAll<HTMLElement>(".grab-row").forEach((row) => {
-      const url = row.dataset.url;
-      const item = this.itemStates.find((i) => i.link.url === url);
+      const item = byId.get(Number(row.dataset.id));
       if (!item) return;
 
       const cb = row.querySelector(".item-checkbox") as HTMLInputElement;
@@ -521,25 +762,26 @@ export class LinkGrabberView {
 
       const fnInput = row.querySelector(".input-filename-edit") as HTMLInputElement;
       fnInput?.addEventListener("input", () => {
-        item.filename = fnInput.value.trim() || basenameFromUrl(item.link.url);
+        item.filename = fnInput.value.trim() || safeBasename(item.link.url);
         item.isDirty = true;
       });
 
       const removeBtn = row.querySelector(".btn-remove-item");
       removeBtn?.addEventListener("click", () => {
-        this.itemStates = this.itemStates.filter((i) => i !== item);
-        this.renderFilterChips();
-        this.renderPackageList();
-        this.updateSelectionSummary();
+        this.itemStates = this.itemStates.filter((i) => i.id !== item.id);
+        this.refreshResults();
       });
     });
   }
 
   private updateSelectionSummary() {
-    const selected = this.itemStates.filter((i) => i.selected);
+    const selected = this.selectedItems();
+    const total = this.hideDuplicates
+      ? markDuplicates(this.itemStates.map(toReviewLink)).uniqueCount
+      : this.itemStates.length;
     const badge = this.container.querySelector("#grab-selection-badge");
     if (badge) {
-      badge.textContent = `${selected.length} of ${this.itemStates.length} selected (${fmtTotalSize(selected.map((i) => i.link))})`;
+      badge.textContent = `${selected.length} of ${total} selected (${fmtTotalSize(selected.map((i) => i.link))})`;
     }
 
     const queueBtn = this.container.querySelector("#grab-queue-selected") as HTMLButtonElement;

@@ -1,6 +1,6 @@
 // Utility formatters and file category detection
 import type { FileCategory } from "./api";
-import { icons } from "./icons";
+import { icons } from "./icons.ts";
 
 const VIDEO_EXTS = new Set([
   "mp4", "mkv", "avi", "mov", "wmv", "flv", "webm", "m4v", "ts", "m2ts", "3gp", "ogv",

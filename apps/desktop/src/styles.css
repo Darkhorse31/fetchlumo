@@ -2460,3 +2460,130 @@ dialog::backdrop {
   color: var(--status-failed-text);
   border-color: var(--status-failed-border);
 }
+
+.grab-filter-row,
+.grab-review-tools,
+.grab-dupes,
+.grab-export {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.grab-filter-row .results-search-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.results-search-wrap:focus-within {
+  border-color: var(--border-focus);
+}
+
+.results-search-wrap:has([aria-invalid="true"]) {
+  border-color: var(--status-failed-text);
+}
+
+.grab-toggle {
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.grab-domain-input {
+  height: 32px;
+  padding-block: 0;
+}
+
+.grab-filter-error {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--status-failed-text);
+  overflow-wrap: anywhere;
+}
+
+.grab-review-tools {
+  flex-direction: column;
+  align-items: stretch;
+  padding: var(--space-1) var(--space-15);
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-none);
+}
+
+.grab-dupes,
+.grab-export {
+  flex-wrap: wrap;
+}
+
+.grab-dupes .btn-mini {
+  margin-inline-start: auto;
+}
+
+.grab-dupes .btn-mini:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.grab-export {
+  justify-content: space-between;
+}
+
+.grab-export-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.grab-row.is-duplicate {
+  box-shadow: inset 3px 0 var(--status-paused-text);
+}
+
+.pill-mini.duplicate {
+  color: var(--status-paused-text);
+  background: var(--status-paused-bg);
+  border-color: var(--status-paused-border);
+  border-style: dashed;
+}
+
+.grab-import-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-1) var(--space-15);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  background: var(--status-completed-bg);
+  border: 1px solid var(--status-completed-border);
+  border-radius: var(--radius-none);
+}
+
+.grab-import-summary.has-rejections {
+  background: var(--status-paused-bg);
+  border-color: var(--status-paused-border);
+}
+
+.grab-import-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.grab-import-head strong {
+  color: var(--text-main);
+  overflow-wrap: anywhere;
+}
+
+.grab-import-head .btn-mini {
+  margin-inline-start: auto;
+}
+
+.grab-import-reasons {
+  margin: 0;
+  padding-inline-start: 18px;
+  max-height: 140px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
