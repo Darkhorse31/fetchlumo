@@ -1005,7 +1005,7 @@ impl Downloader {
         if let (Some(state), Some(file)) = (&saved_state, &existing_payload) {
             if Some(file.len()) != state.total_size {
                 return Err(Error::InvalidState(
-                    "payload length differs from saved progress",
+                    "payload length differs from saved progress".into(),
                 ));
             }
             if state.total_size != meta.size {
