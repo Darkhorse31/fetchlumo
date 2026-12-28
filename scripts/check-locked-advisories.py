@@ -19,6 +19,8 @@ REVIEWED = {
     ("crates.io", "proc-macro-error", "1.0.4", "RUSTSEC-2024-0370"): "outside Windows/Android target graphs",
     # librqbit-utp 0.7.0 uses SharedRb<Heap<u8>>; u8 has no panicking Drop.
     ("crates.io", "ringbuf", "0.4.8", "RUSTSEC-2026-0293"): "reviewed byte-buffer use; track upstream fix",
+    # The Tauri notification and opener plugins require zbus 5. The fix starts in 6.9.0.
+    ("crates.io", "zbus", "5.19.0", "RUSTSEC-2026-0724"): "Linux/BSD D-Bus dependency outside Windows/Android target graphs",
     ("crates.io", "zbus_names", "4.3.5", "RUSTSEC-2026-0371"): "outside Windows/Android target graphs",
     ("crates.io", "zvariant", "5.15.1", "RUSTSEC-2026-0370"): "outside Windows/Android target graphs",
     ("crates.io", "zvariant_derive", "5.15.1", "RUSTSEC-2026-0372"): "outside Windows/Android target graphs",
