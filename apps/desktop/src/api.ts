@@ -83,6 +83,10 @@ export interface AppSettings {
   scheduler_stop?: string | null;
   scheduler_days: number[];
   browser_integration: BrowserIntegrationSettings;
+  torrent_seeding?: boolean;
+  torrent_ratio_limit?: number;
+  torrent_peer_limit?: number;
+  torrent_merge_trackers?: boolean;
 }
 
 export interface BrowserFileTypes {

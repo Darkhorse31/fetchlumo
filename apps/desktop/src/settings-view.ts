@@ -3,6 +3,14 @@ import { api, type AppSettings, type TelegramAccountView } from "./api";
 import { APP_NAME } from "./brand";
 import { icons } from "./icons";
 import { requestNotificationPermission, showToast } from "./toast";
+import {
+  MAX_PEER_LIMIT,
+  MIN_PEER_LIMIT,
+  MIN_RATIO_LIMIT,
+  normalizeTorrentSettings,
+  parsePeerLimitInput,
+  parseRatioLimitInput,
+} from "./torrent-settings";
 
 export type SettingsTab =
   | "general"
@@ -38,6 +46,7 @@ export class SettingsView {
   private render() {
     if (!this.settings) return;
     const s = this.settings;
+    const torrent = normalizeTorrentSettings(this.settings);
 
     this.container.innerHTML = `
       <div class="panel-section-head">
@@ -277,6 +286,74 @@ export class SettingsView {
               <div class="setting-control">
                 <label class="switch-toggle">
                   <input type="checkbox" id="set-autotune" ${s.autotune ? "checked" : ""} />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-card">
+            <h4 class="settings-group-title">Torrents</h4>
+
+            <div class="setting-item">
+              <div class="setting-info">
+                <label class="setting-title" for="set-torrent-seeding">Seed after download completes</label>
+                <span class="setting-desc" id="set-torrent-seeding-desc">Seeding shares downloaded pieces with other peers, and those peers can see your IP address.</span>
+              </div>
+              <div class="setting-control">
+                <label class="switch-toggle">
+                  <input type="checkbox" id="set-torrent-seeding" aria-describedby="set-torrent-seeding-desc" ${torrent.torrent_seeding ? "checked" : ""} />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="setting-item">
+              <div class="setting-info">
+                <label class="setting-title" for="set-torrent-ratio-limit">Stop seeding at ratio</label>
+                <span class="setting-desc" id="set-torrent-ratio-limit-desc">Uploaded / downloaded. Seeding stops when this ratio is reached. A ratio of 0 stops the torrent as soon as the download finishes.</span>
+              </div>
+              <div class="setting-control">
+                <input
+                  type="number"
+                  id="set-torrent-ratio-limit"
+                  class="form-input input-number"
+                  min="${MIN_RATIO_LIMIT}"
+                  step="0.1"
+                  aria-describedby="set-torrent-ratio-limit-desc"
+                  value="${torrent.torrent_ratio_limit}"
+                  ${torrent.torrent_seeding ? "" : "disabled"}
+                />
+              </div>
+            </div>
+
+            <div class="setting-item">
+              <div class="setting-info">
+                <label class="setting-title" for="set-torrent-peer-limit">Peer limit</label>
+                <span class="setting-desc" id="set-torrent-peer-limit-desc">Max connected peers per torrent (${MIN_PEER_LIMIT}–${MAX_PEER_LIMIT}).</span>
+              </div>
+              <div class="setting-control">
+                <input
+                  type="number"
+                  id="set-torrent-peer-limit"
+                  class="form-input input-number"
+                  min="${MIN_PEER_LIMIT}"
+                  max="${MAX_PEER_LIMIT}"
+                  step="1"
+                  aria-describedby="set-torrent-peer-limit-desc"
+                  value="${torrent.torrent_peer_limit}"
+                />
+              </div>
+            </div>
+
+            <div class="setting-item">
+              <div class="setting-info">
+                <label class="setting-title" for="set-torrent-merge-trackers">Use built-in public trackers</label>
+                <span class="setting-desc" id="set-torrent-merge-trackers-desc">Adds ${APP_NAME}'s built-in public tracker list to every torrent.</span>
+              </div>
+              <div class="setting-control">
+                <label class="switch-toggle">
+                  <input type="checkbox" id="set-torrent-merge-trackers" aria-describedby="set-torrent-merge-trackers-desc" ${torrent.torrent_merge_trackers ? "checked" : ""} />
                   <span class="switch-slider"></span>
                 </label>
               </div>
@@ -662,6 +739,12 @@ export class SettingsView {
       }
     });
 
+    const seedingToggle = this.container.querySelector<HTMLInputElement>("#set-torrent-seeding");
+    const ratioInput = this.container.querySelector<HTMLInputElement>("#set-torrent-ratio-limit");
+    seedingToggle?.addEventListener("change", () => {
+      if (ratioInput) ratioInput.disabled = !seedingToggle.checked;
+    });
+
     const installBrowser = this.container.querySelector("#btn-install-browser") as HTMLButtonElement;
     installBrowser?.addEventListener("click", async () => {
       try {
@@ -851,6 +934,19 @@ export class SettingsView {
         "",
     };
 
+    const seedingToggle = this.container.querySelector<HTMLInputElement>("#set-torrent-seeding");
+    const ratioInput = this.container.querySelector<HTMLInputElement>("#set-torrent-ratio-limit");
+    const peerInput = this.container.querySelector<HTMLInputElement>("#set-torrent-peer-limit");
+    const trackersToggle = this.container.querySelector<HTMLInputElement>("#set-torrent-merge-trackers");
+    const torrent = normalizeTorrentSettings({
+      torrent_seeding: seedingToggle ? seedingToggle.checked : this.settings.torrent_seeding,
+      torrent_ratio_limit: ratioInput
+        ? parseRatioLimitInput(ratioInput.value, this.settings.torrent_ratio_limit)
+        : this.settings.torrent_ratio_limit,
+      torrent_peer_limit: peerInput ? parsePeerLimitInput(peerInput.value) : this.settings.torrent_peer_limit,
+      torrent_merge_trackers: trackersToggle ? trackersToggle.checked : this.settings.torrent_merge_trackers,
+    });
+
     const updated: AppSettings = {
       ...this.settings,
       max_concurrent: concurrentInput ? Math.max(1, Math.min(16, Number(concurrentInput.value) || 3)) : this.settings.max_concurrent,
@@ -872,12 +968,17 @@ export class SettingsView {
       scheduler_days: activeDays,
       theme: selectedThemeRadio?.value || this.settings.theme || "system",
       browser_integration,
+      torrent_seeding: torrent.torrent_seeding,
+      torrent_ratio_limit: torrent.torrent_ratio_limit,
+      torrent_peer_limit: torrent.torrent_peer_limit,
+      torrent_merge_trackers: torrent.torrent_merge_trackers,
     };
 
     try {
       const { default_folder: _legacy, ...settingsForBackend } = updated;
       await api.setSettings(settingsForBackend as AppSettings);
       this.settings = { ...settingsForBackend, default_folder: folderVal };
+      if (ratioInput) ratioInput.value = String(torrent.torrent_ratio_limit);
       this.onSettingsSaved(this.settings);
       showToast("Settings saved successfully");
     } catch (err) {
