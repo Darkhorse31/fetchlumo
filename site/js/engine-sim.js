@@ -13,6 +13,12 @@
   var outRanges = document.getElementById("sim-out-ranges");
   var outGen = document.getElementById("sim-out-gen");
   var outState = document.getElementById("sim-out-state");
+  var outMult = document.getElementById("sim-speedup-mult");
+  var outCoreLabel = document.getElementById("sim-core-label");
+  var outBaseSpeed = document.getElementById("sim-speed-base");
+  var outCoreSpeed = document.getElementById("sim-speed-core");
+  var barBase = document.getElementById("sim-bar-base");
+  var barCore = document.getElementById("sim-bar-core");
 
   var FILE_MIB = 128;
   var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -33,6 +39,7 @@
   var stealCooldown = 0;
   var stateLabel = "Downloading";
   var stitchProgress = 0;
+  var simElapsed = 0;
   var completed = false;
   var lastTime = 0;
   var rafId = 0;
@@ -110,6 +117,7 @@
     stealFlash = null;
     stealCooldown = 0;
     stitchProgress = 0;
+    simElapsed = 0;
     completed = false;
     stateLabel = keepPaused ? "Paused" : "Downloading";
     if (!keepPaused && !reducedMotion) {
@@ -263,6 +271,8 @@
       return;
     }
 
+    simElapsed += dt;
+
     if (restartFlash > 0) {
       restartFlash = Math.max(0, restartFlash - dt * 1.8);
     }
@@ -342,6 +352,38 @@
     }
     if (outState) {
       outState.textContent = stateLabel;
+    }
+
+    var baseSpeed = 5.5;
+    var n = lanes.length || 1;
+    var rawSum = 0;
+    for (var i = 0; i < n; i++) {
+      rawSum += lanes[i].speed;
+    }
+    var efficiency = 1 / (1 + 0.16 * (n - 1));
+    var coreSpeed = n === 1 ? baseSpeed : rawSum * efficiency;
+    var mult = coreSpeed / baseSpeed;
+    var maxScale = 40;
+
+    if (outCoreLabel) {
+      outCoreLabel.textContent = n === 1
+        ? "1 parallel stream (Fetchlumo Rust core)"
+        : n + " parallel streams (Fetchlumo Rust core)";
+    }
+    if (outBaseSpeed) {
+      outBaseSpeed.textContent = "1.0x";
+    }
+    if (outCoreSpeed) {
+      outCoreSpeed.textContent = mult.toFixed(1) + "x";
+    }
+    if (outMult) {
+      outMult.textContent = mult.toFixed(1) + "x vs 1 stream";
+    }
+    if (barBase) {
+      barBase.style.width = Math.min(100, Math.round((baseSpeed / maxScale) * 100)) + "%";
+    }
+    if (barCore) {
+      barCore.style.width = Math.min(100, Math.round((coreSpeed / maxScale) * 100)) + "%";
     }
   }
 
@@ -494,6 +536,25 @@
     ctx.fillRect(pad, mapY, mapW, 20);
     ctx.strokeStyle = c.border;
     ctx.strokeRect(pad, mapY, mapW, 20);
+
+    if (lanes.length > 1 && simElapsed > 0.1 && !completed) {
+      var ghostMiB = Math.min(FILE_MIB, simElapsed * 5.5);
+      var ghostX = pad + (ghostMiB / FILE_MIB) * mapW;
+      ctx.save();
+      ctx.strokeStyle = c.muted;
+      ctx.globalAlpha = 0.65;
+      ctx.setLineDash([3, 2]);
+      ctx.beginPath();
+      ctx.moveTo(ghostX, mapY - 2);
+      ctx.lineTo(ghostX, mapY + 22);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = c.muted;
+      ctx.font = "9px monospace";
+      ctx.textAlign = ghostX > pad + mapW - 56 ? "right" : "left";
+      ctx.fillText("1-stream", ghostX + (ghostX > pad + mapW - 56 ? -4 : 4), mapY + 13);
+      ctx.restore();
+    }
 
     for (var m = 0; m < lanes.length; m++) {
       var l = lanes[m];
