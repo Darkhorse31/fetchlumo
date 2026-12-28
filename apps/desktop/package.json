@@ -8,7 +8,7 @@
     "dev": "vite",
     "check": "node scripts/check-contract.mjs",
     "lint": "eslint src",
-    "test": "node --test scripts/design-unit.test.mjs scripts/video-url.test.mjs scripts/video-progress.test.mjs",
+    "test": "node --test scripts/design-unit.test.mjs scripts/video-url.test.mjs scripts/video-progress.test.mjs scripts/linkgrabber-filters.test.mjs",
     "test:video-ui": "node scripts/video-progress-ui.mjs",
     "test:design": "node scripts/design-v3-verify.mjs",
     "brand:design": "node scripts/generate-design-brand.mjs && node scripts/generate-fluent-icons.mjs",
