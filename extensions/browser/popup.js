@@ -4,6 +4,11 @@ import {
   refreshSettingsFromApp,
   getCachedSettings,
 } from "./native.js";
+import {
+  CAPTURE_POLICY_KEY,
+  normalizeCapturePolicy,
+  resolveCategoryOverrides,
+} from "./capture-policy.js";
 
 const api = globalThis.browser ?? globalThis.chrome;
 const statusEl = document.getElementById("status-text");
@@ -14,6 +19,11 @@ const toggleVideoGrab = document.getElementById("toggle-video-grab");
 const refreshBtn = document.getElementById("btn-refresh");
 const captureRecovery = document.getElementById("capture-recovery");
 const extIdEl = document.getElementById("ext-id");
+const excludedDomainsEl = document.getElementById("policy-excluded-domains");
+const includeExtEl = document.getElementById("policy-include-ext");
+const excludeExtEl = document.getElementById("policy-exclude-ext");
+const minSizeEl = document.getElementById("policy-min-size");
+const categoryEls = Array.from(document.querySelectorAll(".policy-cat"));
 
 if (extIdEl) {
   try {
@@ -65,6 +75,54 @@ async function refreshStatus() {
     const fromApp = s.videoGrabEnabled !== false;
     toggleVideoGrab.checked = local.jyroxaVideoGrab !== false && fromApp;
   }
+  await loadPolicyUI(s);
+}
+
+let loadedFileTypesOverride = null;
+let displayedCategories = {};
+
+async function loadPolicyUI(appSettings) {
+  const data = await api.storage.local.get(CAPTURE_POLICY_KEY);
+  const policy = normalizeCapturePolicy(data?.[CAPTURE_POLICY_KEY]);
+  loadedFileTypesOverride = policy.fileTypes;
+  if (excludedDomainsEl) excludedDomainsEl.value = policy.excludedDomains.join(", ");
+  if (includeExtEl) includeExtEl.value = policy.includeExtensions.join(", ");
+  if (excludeExtEl) excludeExtEl.value = policy.excludeExtensions.join(", ");
+  if (minSizeEl) minSizeEl.value = policy.minSizeMB > 0 ? String(policy.minSizeMB) : "";
+  const effectiveCats = policy.fileTypes || appSettings?.fileTypes || {};
+  displayedCategories = {};
+  for (const cb of categoryEls) {
+    const checked = effectiveCats[cb.value] !== false;
+    cb.checked = checked;
+    displayedCategories[cb.value] = checked;
+  }
+}
+
+async function savePolicyFromUI() {
+  const currentCategories = {};
+  for (const cb of categoryEls) {
+    currentCategories[cb.value] = cb.checked;
+  }
+  const fileTypes = resolveCategoryOverrides(
+    loadedFileTypesOverride,
+    displayedCategories,
+    currentCategories
+  );
+  const policy = normalizeCapturePolicy({
+    excludedDomains: excludedDomainsEl?.value || "",
+    includeExtensions: includeExtEl?.value || "",
+    excludeExtensions: excludeExtEl?.value || "",
+    minSizeMB: minSizeEl?.value || 0,
+    fileTypes,
+  });
+  loadedFileTypesOverride = policy.fileTypes;
+  await api.storage.local.set({ [CAPTURE_POLICY_KEY]: policy });
+}
+
+for (const el of [excludedDomainsEl, includeExtEl, excludeExtEl, minSizeEl, ...categoryEls]) {
+  el?.addEventListener("change", () => {
+    void savePolicyFromUI();
+  });
 }
 
 toggle.addEventListener("change", async () => {

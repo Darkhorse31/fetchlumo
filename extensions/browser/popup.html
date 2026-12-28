@@ -27,6 +27,38 @@
       <span>Video download button on pages</span>
       <input type="checkbox" id="toggle-video-grab" checked />
     </label>
+    <details class="policy-details">
+      <summary class="policy-summary">Capture filters</summary>
+      <div class="policy-body">
+        <label class="policy-field">
+          <span>Excluded domains</span>
+          <textarea id="policy-excluded-domains" rows="2" placeholder="example.com, cdn.site.org"></textarea>
+        </label>
+        <label class="policy-field">
+          <span>Include extensions</span>
+          <input type="text" id="policy-include-ext" placeholder="zip, pdf, mp4" />
+        </label>
+        <label class="policy-field">
+          <span>Exclude extensions</span>
+          <input type="text" id="policy-exclude-ext" placeholder="tmp, part" />
+        </label>
+        <label class="policy-field policy-inline">
+          <span>Min size (MB)</span>
+          <input type="number" id="policy-min-size" min="0" step="0.5" placeholder="0" />
+        </label>
+        <div class="policy-cats">
+          <span class="policy-cats-label">File categories</span>
+          <div class="policy-cats-grid">
+            <label><input type="checkbox" class="policy-cat" value="archives" /> Archives</label>
+            <label><input type="checkbox" class="policy-cat" value="programs" /> Programs</label>
+            <label><input type="checkbox" class="policy-cat" value="video" /> Video</label>
+            <label><input type="checkbox" class="policy-cat" value="audio" /> Audio</label>
+            <label><input type="checkbox" class="policy-cat" value="documents" /> Documents</label>
+            <label><input type="checkbox" class="policy-cat" value="iso" /> Disk images</label>
+          </div>
+        </div>
+      </div>
+    </details>
     <p class="muted ext-id-row">Extension ID: <code id="ext-id"></code></p>
     <button type="button" id="btn-refresh" class="btn">Refresh connection</button>
     <p id="capture-recovery" class="muted" role="status" hidden></p>
