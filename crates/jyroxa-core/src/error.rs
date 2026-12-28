@@ -1,6 +1,6 @@
 //! Error types for Jyroxa core.
 
-use std::fmt;
+use std::{borrow::Cow, fmt};
 
 /// The result type used throughout the crate.
 pub type Result<T> = std::result::Result<T, Error>;
@@ -24,7 +24,7 @@ pub enum Error {
     Checkpoint(#[source] Box<Error>),
 
     #[error("saved download progress is invalid ({0}); existing file was preserved")]
-    InvalidState(&'static str),
+    InvalidState(Cow<'static, str>),
 
     #[error("cannot safely resume this download ({0}); existing data was preserved")]
     UnsafeResume(&'static str),

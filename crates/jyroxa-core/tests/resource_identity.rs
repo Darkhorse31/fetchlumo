@@ -2,6 +2,7 @@
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use std::{fs, path::Path};
 
 use axum::body::Body;
 use axum::extract::State;
@@ -9,7 +10,10 @@ use axum::http::{header, HeaderMap, StatusCode, Uri};
 use axum::response::Response;
 use axum::routing::get;
 use axum::Router;
-use jyroxa_core::{Control, DownloadConfig, DownloadRequest, Downloader, HostStats, ProgressEvent};
+use jyroxa_core::{
+    Control, DownloadConfig, DownloadRequest, DownloadState, Downloader, Error, HostStats,
+    ProgressEvent,
+};
 use sha2::{Digest, Sha256};
 
 const SIZE: usize = 1024 * 1024;
@@ -356,6 +360,137 @@ async fn engine_written_checkpoint_resumes_after_interruption() {
     let (second, _) = run(dir.path(), request, None).await;
     assert!(second.unwrap().resumed);
     assert_eq!(std::fs::read(output).unwrap(), vec![71; SIZE]);
+    server.abort();
+}
+
+async fn interrupt_with_backup(dir: &Path, request: &DownloadRequest) {
+    // The first failure checkpoints received bytes. Keep the server cut off
+    // for one more attempt so its initial save rotates that nonzero generation
+    // into the backup, independent of the periodic writer's timing.
+    for _ in 0..2 {
+        let (result, events) = run(dir, request.clone(), None).await;
+        assert!(result.is_err());
+        no_completion(&events);
+        let state = DownloadState::load_for_output(&request.output)
+            .unwrap()
+            .unwrap();
+        assert!(state.bytes_downloaded() > 0 && state.bytes_downloaded() < SIZE as u64);
+    }
+}
+
+#[tokio::test]
+async fn truncated_primary_resumes_interrupted_download_from_backup() {
+    let (url, f, server) = fixture(Mode::Interrupted, Some(TAG)).await;
+    let dir = tempfile::tempdir().unwrap();
+    let output = dir.path().join("interrupted.bin");
+    let request = DownloadRequest::new(url.clone(), &output).connections(1);
+    interrupt_with_backup(dir.path(), &request).await;
+
+    let primary = DownloadState::state_path(&output);
+    let backup = dir.path().join("interrupted.bin.jxstate.bak");
+    let previous = DownloadState::load(&backup).unwrap().unwrap();
+    let saved = previous.bytes_downloaded();
+    assert!(saved > 0 && saved < SIZE as u64);
+    let original = fs::read(&output).unwrap();
+    assert_eq!(&original[..saved as usize], vec![71; saved as usize]);
+    let committed = fs::read(&primary).unwrap();
+    let truncated = &committed[..committed.len() / 2];
+    fs::write(&primary, truncated).unwrap();
+    let backup_bytes = fs::read(&backup).unwrap();
+    f.recovered.store(true, Ordering::Relaxed);
+
+    // The same ETag on a different resource cannot authorize recovered bytes.
+    let unrelated = DownloadRequest::new(url.replace("/file", "/other"), &output).connections(1);
+    let (wrong_source, events) = run(dir.path(), unrelated, None).await;
+    assert!(matches!(wrong_source, Err(Error::UnsafeResume(_))));
+    no_completion(&events);
+    assert_eq!(fs::read(&output).unwrap(), original);
+    assert_eq!(fs::read(&primary).unwrap(), truncated);
+    assert_eq!(fs::read(&backup).unwrap(), backup_bytes);
+
+    f.seen.lock().unwrap().clear();
+    let (result, events) = run(dir.path(), request, None).await;
+    assert!(result.unwrap().resumed);
+    assert!(events.iter().any(|event| matches!(event,
+        ProgressEvent::Started { resumed_from, .. } if *resumed_from == saved
+    )));
+    assert_eq!(fs::read(&output).unwrap(), vec![71; SIZE]);
+    let expected_range = format!("bytes={saved}-{}", SIZE - 1);
+    assert!(f.seen.lock().unwrap().iter().any(|request| {
+        request.if_range.as_deref() == Some(TAG)
+            && request.range.as_deref() == Some(expected_range.as_str())
+    }));
+    assert!(!primary.exists());
+    assert!(!backup.exists());
+    assert!(!dir.path().join("interrupted.bin.jxstate.bkt").exists());
+    server.abort();
+}
+
+#[tokio::test]
+async fn two_corrupt_checkpoints_preserve_an_interrupted_download() {
+    let (url, f, server) = fixture(Mode::Interrupted, Some(TAG)).await;
+    let dir = tempfile::tempdir().unwrap();
+    let output = dir.path().join("interrupted.bin");
+    let request = DownloadRequest::new(url, &output).connections(1);
+    interrupt_with_backup(dir.path(), &request).await;
+
+    let primary = DownloadState::state_path(&output);
+    let backup = dir.path().join("interrupted.bin.jxstate.bak");
+    let original = fs::read(&output).unwrap();
+    assert!(backup.is_file());
+    fs::write(&primary, b"{").unwrap();
+    fs::write(&backup, b"corrupt backup").unwrap();
+    f.recovered.store(true, Ordering::Relaxed);
+
+    let (result, events) = run(dir.path(), request, None).await;
+    let error = result.unwrap_err();
+    assert!(matches!(error, Error::Json(_)));
+    let message = error.to_string();
+    assert!(message.contains("primary checkpoint failed to parse"));
+    assert!(message.contains("backup checkpoint failed to load"));
+    no_completion(&events);
+    assert_eq!(fs::read(&output).unwrap(), original);
+    assert_eq!(fs::read(&primary).unwrap(), b"{");
+    assert_eq!(fs::read(&backup).unwrap(), b"corrupt backup");
+    server.abort();
+}
+
+#[tokio::test]
+async fn cancelling_a_resumed_download_removes_both_generations() {
+    let (url, _, server) = fixture(Mode::Interrupted, Some(TAG)).await;
+    let dir = tempfile::tempdir().unwrap();
+    let output = dir.path().join("interrupted.bin");
+    let mut request = DownloadRequest::new(url, &output).connections(1);
+    request.autotune = false;
+    interrupt_with_backup(dir.path(), &request).await;
+
+    let primary = DownloadState::state_path(&output);
+    let backup = dir.path().join("interrupted.bin.jxstate.bak");
+    let backup_tmp = dir.path().join("interrupted.bin.jxstate.bkt");
+    let engine = engine(dir.path());
+    let (tx, mut rx) = jyroxa_core::events::channel();
+    let control = Control::new();
+    let download = engine.download(request, Some(tx), control.clone(), None);
+    let cancel = async {
+        assert!(matches!(rx.recv().await,
+            Some(ProgressEvent::Started { resumed_from, .. }) if resumed_from > 0
+        ));
+        assert!(primary.is_file());
+        assert!(backup.is_file());
+        fs::write(&backup_tmp, b"interrupted backup staging").unwrap();
+        control.cancel();
+    };
+    let (result, ()) = tokio::time::timeout(Duration::from_secs(5), async {
+        tokio::join!(download, cancel)
+    })
+    .await
+    .expect("cancellation hung");
+    assert!(matches!(result, Err(Error::Cancelled)));
+    assert!(!output.exists());
+    assert!(!primary.exists());
+    assert!(!backup.exists());
+    assert!(!backup_tmp.exists());
+    assert!(DownloadState::load_for_output(&output).unwrap().is_none());
     server.abort();
 }
 

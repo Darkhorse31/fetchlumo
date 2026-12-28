@@ -124,10 +124,20 @@ fn corrupt_current_state_does_not_silently_fall_back_to_legacy() {
     invalid.segments.truncate(1);
     invalid.save(&current).unwrap();
     let saved_current = std::fs::read(&current).unwrap();
-    assert!(matches!(
-        DownloadState::load_for_output(&out),
-        Err(Error::InvalidState(_))
-    ));
-    assert_eq!(std::fs::read(current).unwrap(), saved_current);
-    assert_eq!(std::fs::read(legacy).unwrap(), saved_legacy);
+    let backup = dir.path().join("fixture.bin.jxstate.bak");
+    for damage in [None, Some(b"corrupt backup")] {
+        if let Some(bytes) = damage {
+            std::fs::write(&backup, bytes).unwrap();
+        }
+        let error = DownloadState::load_for_output(&out).unwrap_err();
+        assert!(matches!(error, Error::InvalidState(_)));
+        let expected = if damage.is_some() {
+            "backup checkpoint failed to load"
+        } else {
+            "backup checkpoint is missing"
+        };
+        assert!(error.to_string().contains(expected));
+        assert_eq!(std::fs::read(&current).unwrap(), saved_current);
+        assert_eq!(std::fs::read(&legacy).unwrap(), saved_legacy);
+    }
 }
