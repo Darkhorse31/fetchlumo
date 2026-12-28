@@ -17,6 +17,11 @@ import { urlHasKnownExtension } from "./handoff-dedupe.js";
 import { createDownloadCapture } from "./download-capture.js";
 import { buildRecapturePayload } from "./recapture.js";
 import {
+  buildResourceList,
+  summarizeResources,
+  buildResourceHandoffPayload,
+} from "./resource-view.js";
+import {
   recordMedia,
   listMediaForTab,
   clearTab,
@@ -61,6 +66,58 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       url: msg.url,
       referrer: msg.referrer,
       filename: msg.filename,
+      pageUrl: msg.pageUrl,
+    });
+    if (!built.ok) {
+      sendResponse({ ok: false, error: built.reason });
+      return false;
+    }
+    void sendNative(built.payload).then(
+      (res) => {
+        if (res?.ok) {
+          sendResponse({ ok: true });
+        } else {
+          const reason = connectionFailureReason(res?.error);
+          sendResponse({ ok: false, error: reason.detail || reason.short || "Failed to send to Fetchlumo." });
+        }
+      },
+      () => sendResponse({ ok: false, error: "Failed to communicate with Fetchlumo." }),
+    );
+    return true;
+  }
+  if (msg?.type === "resource-view-list" && sender.url === api.runtime.getURL("popup.html")) {
+    void (async () => {
+      const tabId = typeof msg.tabId === "number" ? msg.tabId : -1;
+      if (tabId < 0) {
+        sendResponse({ ok: true, items: [], summary: summarizeResources([]), incognito: false });
+        return;
+      }
+      let incognito = Boolean(msg.incognito);
+      try {
+        const tab = await api.tabs.get(tabId);
+        if (tab?.incognito) incognito = true;
+      } catch {
+      }
+      if (incognito) {
+        sendResponse({ ok: true, items: [], summary: summarizeResources([]), incognito: true });
+        return;
+      }
+      const items = buildResourceList(listMediaForTab(tabId));
+      sendResponse({
+        ok: true,
+        items,
+        summary: summarizeResources(items),
+        incognito: false,
+      });
+    })();
+    return true;
+  }
+  if (msg?.type === "resource-view-send" && sender.url === api.runtime.getURL("popup.html")) {
+    if (msg.incognito || sender.tab?.incognito) {
+      sendResponse({ ok: false, error: "Incognito tabs are not supported." });
+      return false;
+    }
+    const built = buildResourceHandoffPayload(msg.entry ?? { url: msg.url, filename: msg.filename, referrer: msg.referrer, initiator: msg.initiator }, {
       pageUrl: msg.pageUrl,
     });
     if (!built.ok) {
