@@ -10,7 +10,13 @@
   <header class="hdr">
       <img src="icons/icon-32.png" width="32" height="32" alt="" />
       <div>
-        <strong>Fetchlumo</strong>
+        <div class="hdr-title-row">
+          <strong>Fetchlumo</strong>
+          <span id="health-pill" class="health-pill disconnected" title="Connection health">
+            <span class="health-dot" aria-hidden="true"></span>
+            <span id="health-label">Disconnected</span>
+          </span>
+        </div>
         <p id="status-text" class="muted">Checking…</p>
         <p id="status-detail" class="muted"></p>
       </div>
@@ -59,6 +65,19 @@
         </div>
       </div>
     </details>
+    <section class="recapture-box" aria-label="Send URL or Recapture">
+      <div class="recapture-title">Send URL / Recapture</div>
+      <label class="recapture-field">
+        <span>URL</span>
+        <input type="text" id="recapture-url" placeholder="https://example.com/file.zip" />
+      </label>
+      <label class="recapture-field">
+        <span>Filename (optional)</span>
+        <input type="text" id="recapture-filename" placeholder="file.zip" />
+      </label>
+      <button type="button" id="btn-recapture" class="btn btn-primary">Send to Fetchlumo</button>
+      <p id="recapture-msg" class="recapture-msg" aria-live="polite"></p>
+    </section>
     <p class="muted ext-id-row">Extension ID: <code id="ext-id"></code></p>
     <button type="button" id="btn-refresh" class="btn">Refresh connection</button>
     <p id="capture-recovery" class="muted" role="status" hidden></p>

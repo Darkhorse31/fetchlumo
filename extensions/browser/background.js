@@ -15,6 +15,7 @@ import {
 } from "./context-menus.js";
 import { urlHasKnownExtension } from "./handoff-dedupe.js";
 import { createDownloadCapture } from "./download-capture.js";
+import { buildRecapturePayload } from "./recapture.js";
 import {
   recordMedia,
   listMediaForTab,
@@ -48,6 +49,34 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     void result.then(
       (pending) => sendResponse({ pending }),
       () => sendResponse({ error: true }),
+    );
+    return true;
+  }
+  if (msg?.type === "recapture-url" && sender.url === api.runtime.getURL("popup.html")) {
+    if (msg.incognito || sender.tab?.incognito) {
+      sendResponse({ ok: false, error: "Incognito tabs are not supported for recapture." });
+      return false;
+    }
+    const built = buildRecapturePayload({
+      url: msg.url,
+      referrer: msg.referrer,
+      filename: msg.filename,
+      pageUrl: msg.pageUrl,
+    });
+    if (!built.ok) {
+      sendResponse({ ok: false, error: built.reason });
+      return false;
+    }
+    void sendNative(built.payload).then(
+      (res) => {
+        if (res?.ok) {
+          sendResponse({ ok: true });
+        } else {
+          const reason = connectionFailureReason(res?.error);
+          sendResponse({ ok: false, error: reason.detail || reason.short || "Failed to send to Fetchlumo." });
+        }
+      },
+      () => sendResponse({ ok: false, error: "Failed to communicate with Fetchlumo." }),
     );
     return true;
   }
