@@ -119,6 +119,32 @@
             </div>
           </div>
 
+          <div class="sim-speedup" aria-live="polite">
+            <div class="sim-speedup-head">
+              <div class="sim-speedup-title">
+                <strong>Core speedup</strong>
+                <span class="sim-speedup-note">Simulation &mdash; illustrative, not a benchmark</span>
+              </div>
+              <span class="sim-speedup-mult" id="sim-speedup-mult">4.6x vs 1 stream</span>
+            </div>
+            <div class="sim-speedup-bars">
+              <div class="sim-speedup-row">
+                <span class="sim-speedup-label">1 stream (baseline)</span>
+                <div class="sim-speedup-track">
+                  <div class="sim-speedup-fill sim-speedup-fill-base" id="sim-bar-base" style="width: 14%"></div>
+                </div>
+                <span class="sim-speedup-val" id="sim-speed-base">1.0x</span>
+              </div>
+              <div class="sim-speedup-row">
+                <span class="sim-speedup-label" id="sim-core-label">6 parallel streams (Fetchlumo Rust core)</span>
+                <div class="sim-speedup-track">
+                  <div class="sim-speedup-fill sim-speedup-fill-core" id="sim-bar-core" style="width: 68%"></div>
+                </div>
+                <span class="sim-speedup-val" id="sim-speed-core">4.6x</span>
+              </div>
+            </div>
+          </div>
+
           <div class="sim-steps">
             <strong>How it works:</strong>
             (1) Splits the file into parallel HTTP byte-range lanes.
@@ -303,10 +329,109 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <span class="eyebrow">05 // ENGINEERING NOTES</span>
-            <h2 id="performance-title">Historical published measurements</h2>
+            <span class="eyebrow">05 // CORE PERFORMANCE</span>
+            <h2 id="performance-title">How Fetchlumo's Rust core increases speed</h2>
           </div>
-          <p>Recorded on 2026-11-13 on a single Windows host. See <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/README.md">README.md</a> and <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/docs/BENCHMARK.md">docs/BENCHMARK.md</a> for method details.</p>
+          <p>Parallel HTTP byte-range splitting, dynamic slow-tail work-stealing, adaptive connection auto-tuning, and low-overhead buffered writes. Historical measurements recorded 2026-11-13 on a single Windows host; internet throughput varies. See <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/README.md">README.md</a> and <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/docs/BENCHMARK.md">docs/BENCHMARK.md</a> for method details.</p>
+        </div>
+
+        <div class="perf-grid">
+          <div class="perf-card">
+            <h3>Core acceleration pipeline</h3>
+            <p class="perf-card-sub">Four mechanisms documented in the Rust engine work together to saturate available bandwidth without stalling on slow connections.</p>
+            <svg class="perf-diagram" viewBox="0 0 560 250" role="img" aria-label="Fetchlumo Rust core acceleration pipeline: multi-stream byte-range splitting, slow-tail work-stealing, adaptive auto-tuning from 8 up to 16 connections, and persistent buffered writes">
+              <rect x="8" y="10" width="260" height="106" rx="8" class="diag-box" />
+              <text x="22" y="34" class="diag-num">01</text>
+              <text x="48" y="34" class="diag-title">Multi-stream byte-range splitting</text>
+              <text x="22" y="56" class="diag-text">One file is split into parallel HTTP</text>
+              <text x="22" y="73" class="diag-text">Range requests so multiple TCP</text>
+              <text x="22" y="90" class="diag-text">streams transfer concurrently.</text>
+
+              <rect x="292" y="10" width="260" height="106" rx="8" class="diag-box" />
+              <text x="306" y="34" class="diag-num">02</text>
+              <text x="332" y="34" class="diag-title">Dynamic slow-tail work-stealing</text>
+              <text x="306" y="56" class="diag-text">When a worker finishes early, it</text>
+              <text x="306" y="73" class="diag-text">steals remaining byte ranges from</text>
+              <text x="306" y="90" class="diag-text">slower lanes to eliminate tail lag.</text>
+
+              <rect x="8" y="132" width="260" height="106" rx="8" class="diag-box" />
+              <text x="22" y="156" class="diag-num">03</text>
+              <text x="48" y="156" class="diag-title">Adaptive connection auto-tuning</text>
+              <text x="22" y="178" class="diag-text">Auto mode starts at 8 connections,</text>
+              <text x="22" y="195" class="diag-text">probes wider concurrency up to 16,</text>
+              <text x="22" y="212" class="diag-text">and reverts trials that do not help.</text>
+
+              <rect x="292" y="132" width="260" height="106" rx="8" class="diag-box" />
+              <text x="306" y="156" class="diag-num">04</text>
+              <text x="332" y="156" class="diag-title">Low-overhead Rust engine</text>
+              <text x="306" y="178" class="diag-text">Persistent buffered writes and fewer</text>
+              <text x="306" y="195" class="diag-text">metadata requests keep disk and</text>
+              <text x="306" y="212" class="diag-text">CPU overhead minimal.</text>
+            </svg>
+            <div class="perf-pipeline-list">
+              <div class="perf-pipeline-item">
+                <span class="perf-pipeline-num">01</span>
+                <div>
+                  <div class="perf-pipeline-title">Multi-stream byte-range splitting</div>
+                  <div class="perf-pipeline-text">One file is split into parallel HTTP Range requests so multiple TCP streams transfer concurrently.</div>
+                </div>
+              </div>
+              <div class="perf-pipeline-item">
+                <span class="perf-pipeline-num">02</span>
+                <div>
+                  <div class="perf-pipeline-title">Dynamic slow-tail work-stealing</div>
+                  <div class="perf-pipeline-text">When a worker finishes early, it steals remaining byte ranges from slower lanes to eliminate tail lag.</div>
+                </div>
+              </div>
+              <div class="perf-pipeline-item">
+                <span class="perf-pipeline-num">03</span>
+                <div>
+                  <div class="perf-pipeline-title">Adaptive connection auto-tuning</div>
+                  <div class="perf-pipeline-text">Auto mode starts at 8 connections, probes wider concurrency up to 16, and reverts trials that do not help.</div>
+                </div>
+              </div>
+              <div class="perf-pipeline-item">
+                <span class="perf-pipeline-num">04</span>
+                <div>
+                  <div class="perf-pipeline-title">Low-overhead Rust engine</div>
+                  <div class="perf-pipeline-text">Persistent buffered writes and fewer metadata requests keep disk and CPU overhead minimal.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="perf-card">
+            <h3>Fetchlumo core speedup (v0.1.2 &rarr; v0.1.3)</h3>
+            <p class="perf-card-sub">Same Windows PC, Hetzner 100 MiB payloads, median of 3 runs with 30s cooldowns (2026-11-13).</p>
+            <div class="perf-chart" role="img" aria-label="Bar chart comparing Fetchlumo auto v0.1.2 baseline against v0.1.3: Singapore 5.52 to 24.59 MB/s, Falkenstein 5.36 to 10.13 MB/s">
+              <div class="perf-chart-group">
+                <div class="perf-chart-label">Singapore (Hetzner 100 MiB)</div>
+                <div class="perf-bar-row">
+                  <span class="perf-bar-ver">v0.1.2</span>
+                  <div class="perf-bar-track"><div class="perf-bar-fill perf-bar-base" style="width: 22.4%"></div></div>
+                  <span class="perf-bar-val">5.52 MB/s</span>
+                </div>
+                <div class="perf-bar-row">
+                  <span class="perf-bar-ver">v0.1.3</span>
+                  <div class="perf-bar-track"><div class="perf-bar-fill perf-bar-new" style="width: 100%"></div></div>
+                  <span class="perf-bar-val">24.59 MB/s</span>
+                </div>
+              </div>
+              <div class="perf-chart-group">
+                <div class="perf-chart-label">Falkenstein (Hetzner 100 MiB)</div>
+                <div class="perf-bar-row">
+                  <span class="perf-bar-ver">v0.1.2</span>
+                  <div class="perf-bar-track"><div class="perf-bar-fill perf-bar-base" style="width: 21.8%"></div></div>
+                  <span class="perf-bar-val">5.36 MB/s</span>
+                </div>
+                <div class="perf-bar-row">
+                  <span class="perf-bar-ver">v0.1.3</span>
+                  <div class="perf-bar-track"><div class="perf-bar-fill perf-bar-new" style="width: 41.2%"></div></div>
+                  <span class="perf-bar-val">10.13 MB/s</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="table-wrap">
@@ -321,22 +446,34 @@
             </thead>
             <tbody>
               <tr>
-                <td>HTTP (v0.1.3)</td>
-                <td>Singapore (Hetzner 100 MiB)</td>
-                <td><strong>24.59 MB/s</strong></td>
-                <td>Median of 3 runs, 30s cooldowns (2026-11-13)</td>
+                <td data-label="Protocol &amp; Version">HTTP auto (v0.1.2 baseline)</td>
+                <td data-label="Target / Payload">Singapore (Hetzner 100 MiB)</td>
+                <td data-label="Published Median">5.52 MB/s</td>
+                <td data-label="Notes">Median of 3 runs, 30s cooldowns (2026-11-13)</td>
               </tr>
               <tr>
-                <td>HTTP (v0.1.3)</td>
-                <td>Falkenstein (Hetzner 100 MiB)</td>
-                <td><strong>10.13 MB/s</strong></td>
-                <td>Median of 3 runs, 30s cooldowns (2026-11-13)</td>
+                <td data-label="Protocol &amp; Version">HTTP auto (v0.1.3)</td>
+                <td data-label="Target / Payload">Singapore (Hetzner 100 MiB)</td>
+                <td data-label="Published Median"><strong>24.59 MB/s</strong></td>
+                <td data-label="Notes">Median of 3 runs, 30s cooldowns (2026-11-13)</td>
               </tr>
               <tr>
-                <td>BitTorrent (v0.1.8)</td>
-                <td>Debian 13.7.0 amd64 netinst (~756 MiB)</td>
-                <td><strong>~50 MiB/s</strong> (~16.4 s)</td>
-                <td>Median of 3 runs, ~282 ms metadata via <code>librqbit</code></td>
+                <td data-label="Protocol &amp; Version">HTTP auto (v0.1.2 baseline)</td>
+                <td data-label="Target / Payload">Falkenstein (Hetzner 100 MiB)</td>
+                <td data-label="Published Median">5.36 MB/s</td>
+                <td data-label="Notes">Median of 3 runs, 30s cooldowns (2026-11-13)</td>
+              </tr>
+              <tr>
+                <td data-label="Protocol &amp; Version">HTTP auto (v0.1.3)</td>
+                <td data-label="Target / Payload">Falkenstein (Hetzner 100 MiB)</td>
+                <td data-label="Published Median"><strong>10.13 MB/s</strong></td>
+                <td data-label="Notes">Median of 3 runs, 30s cooldowns (2026-11-13)</td>
+              </tr>
+              <tr>
+                <td data-label="Protocol &amp; Version">BitTorrent (v0.1.8)</td>
+                <td data-label="Target / Payload">Debian 13.7.0 amd64 netinst (~756 MiB)</td>
+                <td data-label="Published Median"><strong>~50 MiB/s</strong> (~16.4 s)</td>
+                <td data-label="Notes">Median of 3 runs, ~282 ms metadata via <code>librqbit</code></td>
               </tr>
             </tbody>
           </table>
