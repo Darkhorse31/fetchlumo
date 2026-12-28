@@ -1,7 +1,7 @@
 //! End-to-end tests against a local axum server with Range support.
 
 use std::net::SocketAddr;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -1352,19 +1352,228 @@ async fn autotune_scales_on_per_connection_rate_cap() {
     );
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn checksum_mismatch_is_reported() {
+async fn run_checksum_download(
+    mut request: DownloadRequest,
+) -> (
+    jyroxa_core::Result<jyroxa_core::DownloadOutcome>,
+    Vec<ProgressEvent>,
+) {
+    request.autotune = false;
+    let engine = test_engine().with_host_stats(Arc::new(HostStats::in_memory()));
+    let (tx, mut rx) = events::channel();
+    let result = tokio::time::timeout(
+        Duration::from_secs(10),
+        engine.download(request, Some(tx), Control::new(), None),
+    )
+    .await
+    .expect("checksum download timed out");
+    (result, std::iter::from_fn(|| rx.try_recv().ok()).collect())
+}
+
+fn assert_checksum_failure(
+    error: Error,
+    events: &[ProgressEvent],
+    algorithm: &str,
+    expected_digest: &str,
+    actual_digest: &str,
+) {
+    assert!(
+        matches!(
+            &error,
+            Error::Checksum { algo, expected, actual }
+                if *algo == algorithm && expected == expected_digest && actual == actual_digest
+        ),
+        "got {error:?}"
+    );
+    let message = error.to_string();
+    assert!(events.iter().any(|event| matches!(
+        event, ProgressEvent::Failed { error } if error == &message
+    )));
+    assert!(!events
+        .iter()
+        .any(|event| matches!(event, ProgressEvent::Completed { .. })));
+}
+
+#[tokio::test]
+async fn segmented_checksum_mismatch_is_quarantined_and_same_request_retries_fresh() {
+    let data = make_data(128 * 1024);
+    let bad_data = vec![0; data.len()];
+    let repaired = Arc::new(AtomicBool::new(false));
+    let handler = {
+        let repaired = repaired.clone();
+        let data = data.clone();
+        let bad_data = bad_data.clone();
+        move |headers: HeaderMap| async move {
+            let range = headers.get(header::RANGE).and_then(|v| v.to_str().ok());
+            let body = if repaired.load(Ordering::Relaxed) {
+                &data
+            } else {
+                &bad_data
+            };
+            build_response(body, "\"v1\"", range, true)
+        }
+    };
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/file", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        axum::serve(listener, Router::new().route("/file", get(handler)))
+            .await
+            .unwrap();
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("c.bin");
+    let quarantine = dir.path().join("c.bin.checksum-mismatch");
+    let legacy = DownloadState::legacy_state_path(&out);
+    DownloadState {
+        version: 1,
+        urls: vec![url.clone()],
+        output: out.clone(),
+        total_size: Some(data.len() as u64),
+        etag: None,
+        resource_scope: None,
+        last_modified: None,
+        supports_ranges: true,
+        connections: 4,
+        segments: vec![SegmentState {
+            index: 0,
+            start: 0,
+            end: data.len() as u64 - 1,
+            downloaded: 0,
+        }],
+    }
+    .save(&legacy)
+    .unwrap();
+
+    let expected = hex::encode(Sha256::digest(&data));
+    let mut req = DownloadRequest::new(url, &out).connections(4);
+    req.sha256 = Some(expected.clone());
+    let (result, events) = run_checksum_download(req.clone()).await;
+    assert_checksum_failure(
+        result.unwrap_err(),
+        &events,
+        "sha256",
+        &expected,
+        &hex::encode(Sha256::digest(&bad_data)),
+    );
+    assert!(events.iter().any(|event| matches!(
+        event,
+        ProgressEvent::Started {
+            supports_ranges: true,
+            connections: 4,
+            ..
+        }
+    )));
+    assert!(!out.exists());
+    assert!(!legacy.exists());
+    assert!(!DownloadState::state_path(&out).exists());
+    assert!(!dir.path().join("c.bin.jxstate.bak").exists());
+    assert_eq!(std::fs::read(&quarantine).unwrap(), bad_data);
+
+    repaired.store(true, Ordering::Relaxed);
+    let (retry, events) = run_checksum_download(req).await;
+    assert!(!retry.unwrap().resumed);
+    assert_eq!(std::fs::read(&out).unwrap(), data);
+    assert_eq!(std::fs::read(quarantine).unwrap(), bad_data);
+    assert!(!DownloadState::state_path(&out).exists());
+    assert!(events
+        .iter()
+        .any(|event| matches!(event, ProgressEvent::Completed { .. })));
+    server.abort();
+}
+
+#[tokio::test]
+async fn single_stream_checksum_mismatch_is_quarantined_without_overwriting() {
     let data = make_data(64 * 1024);
     let addr = spawn_server(data.clone()).await;
     let dir = tempfile::tempdir().unwrap();
     let out = dir.path().join("c.bin");
+    let quarantine = dir.path().join("c.bin.checksum-mismatch");
+    let sentinel = b"previous quarantine";
+    std::fs::write(&quarantine, sentinel).unwrap();
+    let mut req = DownloadRequest::new(format!("http://{addr}/noranges"), &out).connections(4);
+    let expected = "00000000000000000000000000000000";
+    req.md5 = Some(expected.into());
 
-    let mut req = DownloadRequest::new(format!("http://{addr}/file"), out.clone()).connections(4);
-    req.md5 = Some("00000000000000000000000000000000".into());
+    let (result, events) = run_checksum_download(req).await;
+    assert_checksum_failure(
+        result.unwrap_err(),
+        &events,
+        "md5",
+        expected,
+        &hex::encode(md5::Md5::digest(&data)),
+    );
+    assert!(events.iter().any(|event| matches!(
+        event,
+        ProgressEvent::Started {
+            supports_ranges: false,
+            ..
+        }
+    )));
+    assert!(!out.exists());
+    assert!(DownloadState::load_for_output(&out).unwrap().is_none());
+    assert_eq!(std::fs::read(quarantine).unwrap(), sentinel);
+    assert_eq!(
+        std::fs::read(dir.path().join("c.bin.checksum-mismatch.1")).unwrap(),
+        data
+    );
+}
 
-    let err = test_engine()
-        .download(req, None, Control::new(), None)
-        .await
-        .expect_err("should fail checksum");
-    assert!(matches!(err, Error::Checksum { .. }), "got {err:?}");
+#[tokio::test]
+async fn matching_checksum_completes_without_quarantine() {
+    let data = make_data(64 * 1024);
+    let addr = spawn_server(data.clone()).await;
+    let dir = tempfile::tempdir().unwrap();
+    for route in ["file", "noranges"] {
+        let out = dir.path().join(format!("{route}.bin"));
+        let mut req = DownloadRequest::new(format!("http://{addr}/{route}"), &out).connections(4);
+        req.sha256 = Some(hex::encode(Sha256::digest(&data)));
+        let (result, events) = run_checksum_download(req).await;
+        assert_eq!(result.unwrap().total_size, data.len() as u64);
+        assert_eq!(std::fs::read(&out).unwrap(), data);
+        assert!(DownloadState::load_for_output(&out).unwrap().is_none());
+        assert!(!dir
+            .path()
+            .join(format!("{route}.bin.checksum-mismatch"))
+            .exists());
+        assert!(events
+            .iter()
+            .any(|event| matches!(event, ProgressEvent::Completed { .. })));
+    }
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn checksum_mismatch_preserves_locked_payload_and_checkpoint() {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows::Win32::Storage::FileSystem::{FILE_SHARE_READ, FILE_SHARE_WRITE};
+
+    let data = make_data(64 * 1024);
+    let addr = spawn_server(data.clone()).await;
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("locked.bin");
+    std::fs::write(&out, []).unwrap();
+    let lock = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ.0 | FILE_SHARE_WRITE.0)
+        .open(&out)
+        .unwrap();
+    let mut req = DownloadRequest::new(format!("http://{addr}/file"), &out).connections(4);
+    let expected = "0".repeat(64);
+    req.sha256 = Some(expected.clone());
+
+    let (result, events) = run_checksum_download(req).await;
+    drop(lock);
+    assert_checksum_failure(
+        result.unwrap_err(),
+        &events,
+        "sha256",
+        &expected,
+        &hex::encode(Sha256::digest(&data)),
+    );
+    assert_eq!(std::fs::read(&out).unwrap(), data);
+    assert!(DownloadState::load_for_output(&out)
+        .unwrap()
+        .unwrap()
+        .is_complete());
+    assert!(!dir.path().join("locked.bin.checksum-mismatch").exists());
 }

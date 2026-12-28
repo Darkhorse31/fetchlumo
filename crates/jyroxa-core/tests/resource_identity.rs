@@ -652,21 +652,20 @@ async fn failed_digest_cannot_be_downgraded_to_a_hashless_resume() {
         .mirror(url.replace("/file", "/other"))
         .connections(2);
     request.sha256 = Some(hex::encode(Sha256::digest(vec![71; SIZE])));
-    let (result, events) = run(dir.path(), request, None).await;
+    let (result, events) = run(dir.path(), request.clone(), None).await;
     assert!(matches!(result, Err(jyroxa_core::Error::Checksum { .. })));
     no_completion(&events);
-    let bytes_after_failure = std::fs::read(&output).unwrap();
-    let (retry, events) = run(
-        dir.path(),
-        DownloadRequest::new(url, &output).connections(2),
-        None,
-    )
-    .await;
+    let quarantine = dir.path().join("fresh.bin.checksum-mismatch");
+    let bytes_after_failure = std::fs::read(&quarantine).unwrap();
+    assert!(!output.exists());
+    request.sha256 = None;
+    let (retry, events) = run(dir.path(), request, None).await;
     assert!(
-        retry.is_err(),
+        matches!(retry, Err(Error::UnsafeResume(_))),
         "unverified bytes were accepted without a digest"
     );
-    assert_eq!(std::fs::read(output).unwrap(), bytes_after_failure);
+    assert!(!output.exists());
+    assert_eq!(std::fs::read(quarantine).unwrap(), bytes_after_failure);
     no_completion(&events);
     server.abort();
 }
