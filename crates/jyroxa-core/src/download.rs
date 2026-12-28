@@ -2291,15 +2291,44 @@ fn spawn_checkpoint_writer(
     std::sync::mpsc::Sender<DownloadState>,
     tokio::task::JoinHandle<()>,
 ) {
+    spawn_checkpoint_writer_inner(
+        state_path,
+        on_error,
+        #[cfg(test)]
+        None,
+    )
+}
+
+fn spawn_checkpoint_writer_inner(
+    state_path: PathBuf,
+    on_error: impl FnOnce(Error) + Send + 'static,
+    #[cfg(test)] write_count: Option<Arc<std::sync::atomic::AtomicUsize>>,
+) -> (
+    std::sync::mpsc::Sender<DownloadState>,
+    tokio::task::JoinHandle<()>,
+) {
     let (tx, rx) = std::sync::mpsc::channel::<DownloadState>();
     let handle = tokio::task::spawn_blocking(move || {
+        let mut last_persisted: Option<DownloadState> = None;
         while let Ok(mut st) = rx.recv() {
             while let Ok(newer) = rx.try_recv() {
                 st = newer;
             }
-            if let Err(err) = persist_checkpoint(&st, &state_path) {
-                on_error(Error::Checkpoint(Box::new(err)));
-                break;
+            if last_persisted.as_ref() == Some(&st) && std::fs::metadata(&state_path).is_ok() {
+                continue;
+            }
+            match persist_checkpoint(&st, &state_path) {
+                Ok(_) => {
+                    #[cfg(test)]
+                    if let Some(ref counter) = write_count {
+                        counter.fetch_add(1, Ordering::Relaxed);
+                    }
+                    last_persisted = Some(st);
+                }
+                Err(err) => {
+                    on_error(Error::Checkpoint(Box::new(err)));
+                    break;
+                }
             }
         }
     });
@@ -2533,5 +2562,109 @@ mod tests {
 
         let guard = fatal.lock().unwrap();
         assert!(matches!(&*guard, Some(Error::Checkpoint(_))));
+    }
+
+    #[tokio::test]
+    async fn checkpoint_worker_skips_unchanged_snapshots_and_writes_on_change() {
+        let dir = tempfile::tempdir().unwrap();
+        let output = dir.path().join("payload.bin");
+        preallocate(&output, 100).unwrap();
+        let path = DownloadState::state_path(&output);
+        let fatal = Arc::new(std::sync::Mutex::new(None));
+        let writes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+
+        let (sender, worker) = spawn_checkpoint_writer_inner(
+            path.clone(),
+            {
+                let fatal = fatal.clone();
+                move |err| {
+                    *fatal.lock().unwrap() = Some(err);
+                }
+            },
+            Some(writes.clone()),
+        );
+
+        let make_state = |downloaded: u64| -> DownloadState {
+            serde_json::from_value(serde_json::json!({
+                "version": 1, "urls": [], "output": output,
+                "total_size": 100, "etag": null, "last_modified": null,
+                "supports_ranges": true, "connections": 1,
+                "segments": [{"index": 0, "start": 0, "end": 99, "downloaded": downloaded}]
+            }))
+            .unwrap()
+        };
+
+        sender.send(make_state(25)).unwrap();
+        for _ in 0..5 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            if writes.load(Ordering::Relaxed) == 1 {
+                break;
+            }
+        }
+        assert_eq!(writes.load(Ordering::Relaxed), 1);
+
+        sender.send(make_state(25)).unwrap();
+        sender.send(make_state(25)).unwrap();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(writes.load(Ordering::Relaxed), 1);
+
+        sender.send(make_state(50)).unwrap();
+        drop(sender);
+        worker.await.unwrap();
+
+        assert!(fatal.lock().unwrap().is_none());
+        assert_eq!(writes.load(Ordering::Relaxed), 2);
+        let loaded = DownloadState::load(&path).unwrap().unwrap();
+        assert_eq!(loaded.segments[0].downloaded, 50);
+    }
+
+    #[tokio::test]
+    async fn checkpoint_worker_rewrites_if_sidecar_deleted() {
+        let dir = tempfile::tempdir().unwrap();
+        let output = dir.path().join("payload.bin");
+        preallocate(&output, 100).unwrap();
+        let path = DownloadState::state_path(&output);
+        let fatal = Arc::new(std::sync::Mutex::new(None));
+        let writes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+
+        let (sender, worker) = spawn_checkpoint_writer_inner(
+            path.clone(),
+            {
+                let fatal = fatal.clone();
+                move |err| {
+                    *fatal.lock().unwrap() = Some(err);
+                }
+            },
+            Some(writes.clone()),
+        );
+
+        let st: DownloadState = serde_json::from_value(serde_json::json!({
+            "version": 1, "urls": [], "output": output,
+            "total_size": 100, "etag": null, "last_modified": null,
+            "supports_ranges": true, "connections": 1,
+            "segments": [{"index": 0, "start": 0, "end": 99, "downloaded": 25}]
+        }))
+        .unwrap();
+
+        sender.send(st.clone()).unwrap();
+        for _ in 0..10 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            if writes.load(Ordering::Relaxed) == 1 {
+                break;
+            }
+        }
+        assert_eq!(writes.load(Ordering::Relaxed), 1);
+        assert!(path.exists());
+
+        std::fs::remove_file(&path).unwrap();
+        assert!(!path.exists());
+
+        sender.send(st).unwrap();
+        drop(sender);
+        worker.await.unwrap();
+
+        assert!(fatal.lock().unwrap().is_none());
+        assert_eq!(writes.load(Ordering::Relaxed), 2);
+        assert!(path.exists());
     }
 }
