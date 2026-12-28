@@ -17,6 +17,7 @@ import com.jyroxa.app.R
 import com.jyroxa.app.JyroxaApp
 import com.jyroxa.app.data.model.DownloadItem
 import com.jyroxa.app.data.model.DownloadState
+import com.jyroxa.app.util.BatteryBlockReason
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -140,23 +141,32 @@ class DownloadService : Service() {
         val app = application as JyroxaApp
         val activeDownloads = downloads.filter { it.state.isRunning }
         val isWifiOnlyActive = app.settings.value.wifiOnly && app.networkMonitor.checkIsUnmetered().not()
-        // Manual pauses are not waiting for Wi-Fi, so they do not keep the notification.
-        val isPausedForWifi = isWifiOnlyActive &&
-            downloads.any { it.state == DownloadState.PAUSED && it.interrupted }
+        val hasInterrupted = downloads.any { it.state == DownloadState.PAUSED && it.interrupted }
+        val waitingMessageRes = if (hasInterrupted) {
+            when {
+                isWifiOnlyActive -> R.string.notification_paused_wifi_only
+                else -> when (app.downloadRepository.currentBatteryBlockReason()) {
+                    BatteryBlockReason.NOT_CHARGING -> R.string.notification_paused_charging_only
+                    BatteryBlockReason.LOW_BATTERY -> R.string.notification_paused_low_battery
+                    BatteryBlockReason.NONE -> null
+                }
+            }
+        } else {
+            null
+        }
 
         if (activeDownloads.isEmpty()) {
-            if (isPausedForWifi) {
-                // Show Wi-Fi paused notification with Resume All & Pause All
-                val wifiPausedNotification = NotificationCompat.Builder(this, CHANNEL_ID)
+            if (waitingMessageRes != null) {
+                val waitingNotification = NotificationCompat.Builder(this, CHANNEL_ID)
                     .setContentTitle(getString(R.string.app_name))
-                    .setContentText(getString(R.string.notification_paused_wifi_only))
+                    .setContentText(getString(waitingMessageRes))
                     .setSmallIcon(R.drawable.ic_notification)
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
                     .setContentIntent(createContentIntent())
                     .addActions(notificationActions(waitingForWifi = true))
                     .build()
-                startForegroundInternal(wifiPausedNotification)
+                startForegroundInternal(waitingNotification)
                 return
             }
 

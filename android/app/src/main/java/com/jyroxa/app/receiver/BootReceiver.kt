@@ -32,8 +32,13 @@ class BootReceiver : BroadcastReceiver() {
 
         if (isResumeTrigger(action)) {
             val app = context.applicationContext as? JyroxaApp
-            val wifiOnly = app?.settings?.value?.wifiOnly ?: false
-            WorkManagerHelper.enqueueResumeWork(context, wifiOnly)
+            val settings = app?.settings?.value
+            WorkManagerHelper.enqueueResumeWork(
+                context = context,
+                wifiOnly = settings?.wifiOnly ?: false,
+                chargingOnly = settings?.chargingOnly ?: false,
+                pauseOnLowBattery = settings?.pauseOnLowBattery ?: false
+            )
         }
     }
 }

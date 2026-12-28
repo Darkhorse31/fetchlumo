@@ -7,6 +7,9 @@ import androidx.work.WorkerParameters
 import com.jyroxa.app.JyroxaApp
 import com.jyroxa.app.data.repository.interruptedDownloadIds
 import com.jyroxa.app.service.DownloadService
+import com.jyroxa.app.util.BatteryBlockReason
+import com.jyroxa.app.util.BatteryPolicy
+import com.jyroxa.app.util.BatteryPolicyConfig
 
 /**
  * Fallback worker triggered by WorkManager (after reboot or process termination)
@@ -30,6 +33,19 @@ class ResumeDownloadsWorker(
         // If Wi-Fi only is enforced and network is currently metered, retry when unmetered
         if (settings.wifiOnly && !app.networkMonitor.checkIsUnmetered()) {
             Log.i(TAG, "Wi-Fi only constraint active and network is metered. Postponing resume.")
+            return Result.retry()
+        }
+
+        val batteryReason = BatteryPolicy.evaluate(
+            BatteryPolicyConfig(
+                pauseOnLowBattery = settings.pauseOnLowBattery,
+                lowBatteryThresholdPercent = settings.lowBatteryThresholdPercent,
+                chargingOnly = settings.chargingOnly
+            ),
+            app.batteryMonitor.currentBatteryState()
+        )
+        if (batteryReason != BatteryBlockReason.NONE) {
+            Log.i(TAG, "Battery constraint active ($batteryReason). Postponing resume.")
             return Result.retry()
         }
 

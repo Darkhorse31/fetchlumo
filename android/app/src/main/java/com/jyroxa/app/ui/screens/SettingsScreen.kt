@@ -197,6 +197,75 @@ fun SettingsScreen(
 
             // Background & Battery Optimization
             SettingsSectionCard(title = "Background Execution & Battery", icon = Icons.Default.BatteryAlert) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.settings_pause_low_battery_title),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_pause_low_battery_desc),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = settings.pauseOnLowBattery,
+                        onCheckedChange = {
+                            app.updateSettings(settings.copy(pauseOnLowBattery = it))
+                        }
+                    )
+                }
+
+                if (settings.pauseOnLowBattery) {
+                    val threshold = settings.lowBatteryThresholdPercent.coerceIn(5, 50)
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = stringResource(R.string.settings_low_battery_threshold_label, threshold),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Slider(
+                            value = threshold.toFloat(),
+                            onValueChange = { value ->
+                                app.updateSettings(
+                                    settings.copy(lowBatteryThresholdPercent = value.toInt().coerceIn(5, 50))
+                                )
+                            },
+                            valueRange = 5f..50f,
+                            steps = 8
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.settings_charging_only_title),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_charging_only_desc),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = settings.chargingOnly,
+                        onCheckedChange = {
+                            app.updateSettings(settings.copy(chargingOnly = it))
+                        }
+                    )
+                }
+
                 Text(
                     text = stringResource(R.string.settings_battery_opt_desc),
                     style = MaterialTheme.typography.bodyMedium,
