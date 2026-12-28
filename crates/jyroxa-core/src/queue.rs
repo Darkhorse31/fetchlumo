@@ -10,10 +10,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
-use tokio::sync::Semaphore;
+use tokio::sync::{Semaphore, SemaphorePermit};
 
-use crate::download::{Control, DownloadOutcome, DownloadRequest, Downloader, RefreshFn};
-use crate::error::Result;
+use crate::download::{Cmd, Control, DownloadOutcome, DownloadRequest, Downloader, RefreshFn};
+use crate::error::{Error, Result};
 use crate::events::ProgressEvent;
 
 /// Identifier assigned to each queued task.
@@ -91,6 +91,53 @@ pub fn order_indices(specs: &[TaskSpec]) -> Vec<usize> {
     idx
 }
 
+async fn acquire_download_slot<'a>(
+    semaphore: &'a Semaphore,
+    control: &Control,
+    start_at: Option<SystemTime>,
+) -> Result<SemaphorePermit<'a>> {
+    let mut changes = control.subscribe();
+    let start_delay = || {
+        start_at
+            .and_then(|when| when.duration_since(SystemTime::now()).ok())
+            .filter(|delay| !delay.is_zero())
+    };
+
+    loop {
+        let command = *changes.borrow_and_update();
+        match command {
+            Cmd::Cancelled => return Err(Error::Cancelled),
+            Cmd::Paused => {
+                let _ = changes.changed().await;
+                continue;
+            }
+            Cmd::Run => {}
+        }
+
+        if let Some(delay) = start_delay() {
+            tokio::select! {
+                _ = changes.changed() => {},
+                _ = tokio::time::sleep(delay) => {},
+            }
+            continue;
+        }
+
+        let permit = tokio::select! {
+            biased;
+            _ = changes.wait_for(|cmd| *cmd != Cmd::Run) => continue,
+            permit = semaphore.acquire() => permit.expect("semaphore not closed"),
+        };
+
+        // Recheck eligibility after acquiring the slot. The control or wall clock
+        // may have changed while the task was waiting for a permit.
+        match *changes.borrow() {
+            Cmd::Cancelled => return Err(Error::Cancelled),
+            Cmd::Run if start_delay().is_none() => return Ok(permit),
+            _ => {}
+        }
+    }
+}
+
 impl Scheduler {
     pub fn new(downloader: Arc<Downloader>, config: QueueConfig) -> Self {
         Scheduler {
@@ -144,14 +191,15 @@ impl Scheduler {
             let events = events.clone();
 
             set.spawn(async move {
-                let _permit = sem.acquire_owned().await.expect("semaphore not closed");
-
-                // Honour start-at time.
-                if let Some(when) = spec.start_at {
-                    if let Ok(delay) = when.duration_since(SystemTime::now()) {
-                        tokio::time::sleep(delay).await;
+                let _permit = match acquire_download_slot(&sem, &control, spec.start_at).await {
+                    Ok(permit) => permit,
+                    Err(error) => {
+                        return TaskOutcome {
+                            id,
+                            result: Err(error),
+                        }
                     }
-                }
+                };
 
                 // Forward per-task events tagged with the id.
                 let per_task_tx = events.as_ref().map(|agg| {
@@ -216,5 +264,19 @@ mod tests {
     fn priority_enum_order() {
         assert!(TaskPriority::High > TaskPriority::Normal);
         assert!(TaskPriority::Normal > TaskPriority::Low);
+    }
+
+    #[tokio::test]
+    async fn cancelling_a_permit_waiter_finishes_before_the_permit_is_released() {
+        let semaphore = Semaphore::new(1);
+        let _held_permit = semaphore.try_acquire().unwrap();
+        let control = Control::new();
+        let waiting = acquire_download_slot(&semaphore, &control, None);
+        tokio::pin!(waiting);
+        assert!(futures::poll!(&mut waiting).is_pending());
+
+        control.cancel();
+        let result = tokio::time::timeout(std::time::Duration::from_secs(5), waiting).await;
+        assert!(matches!(result, Ok(Err(Error::Cancelled))));
     }
 }

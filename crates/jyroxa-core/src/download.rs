@@ -31,7 +31,7 @@ const MIRROR_DEAD_PENALTY: i64 = 20;
 // ---------------------------------------------------------------------------
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Cmd {
+pub(crate) enum Cmd {
     Run,
     Paused,
     Cancelled,
@@ -69,7 +69,7 @@ impl Control {
     pub fn is_paused(&self) -> bool {
         *self.tx.borrow() == Cmd::Paused
     }
-    fn subscribe(&self) -> watch::Receiver<Cmd> {
+    pub(crate) fn subscribe(&self) -> watch::Receiver<Cmd> {
         self.tx.subscribe()
     }
 }
