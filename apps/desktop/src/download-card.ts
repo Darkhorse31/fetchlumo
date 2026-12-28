@@ -31,7 +31,21 @@ export interface DownloadCardCallbacks {
   onSelect: (id: number, selected: boolean, shiftKey: boolean) => void;
   onContextMenu: (e: MouseEvent, view: DownloadView) => void;
   onChanged: () => void;
+  onRemove?: (id: number) => void;
 }
+
+const STATUS_ICONS: Record<string, (size?: number) => string> = {
+  downloading: icons.download,
+  running: icons.download,
+  connecting: icons.wifi,
+  paused: icons.pause,
+  retrying: icons.retry,
+  verifying: icons.shield,
+  completed: icons.checkCircle,
+  failed: icons.alertCircle,
+  cancelled: icons.cancel,
+  queued: icons.clock,
+};
 
 export class DownloadCard {
   public readonly id: number;
@@ -118,43 +132,28 @@ export class DownloadCard {
   private buildDom() {
     this.root.innerHTML = `
       <div class="dl-main-row">
-        <div class="dl-check-col">
-          <input type="checkbox" class="form-checkbox dl-select-checkbox" data-slot="checkbox" aria-label="Select download item" />
-        </div>
-
-        <div class="dl-icon-col" data-slot="icon"></div>
-
-        <div class="dl-content-col">
-          <div class="dl-title-row">
+        <div class="dl-name-cell">
+          <div class="dl-check-col">
+            <input type="checkbox" class="form-checkbox dl-select-checkbox" data-slot="checkbox" aria-label="Select download item" />
+          </div>
+          <div class="dl-icon-col" data-slot="icon"></div>
+          <div class="dl-content-col">
             <span class="dl-name" data-slot="name" title="${this.escapeHtml(this.view.filename)}"></span>
-            <div class="dl-pills-wrap">
-              <span class="category-pill" data-slot="category"></span>
-              <span class="status-pill" data-slot="status"></span>
-            </div>
-          </div>
-
-          <div class="dl-summary" data-slot="summary"></div>
-          <div class="dl-progress-row">
-            <div class="progress-track" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
-              <span class="progress-fill" data-slot="progress-fill"></span>
-            </div>
-            <span class="progress-pct" data-slot="pct">0%</span>
-          </div>
-
-          <div class="dl-stats-row">
-            <span class="stat-item stat-size" data-slot="size">0 B / 0 B</span>
-            <span class="stat-divider">·</span>
-            <span class="stat-item stat-speed" data-slot="speed">0 B/s</span>
-            <span class="stat-divider">·</span>
-            <span class="stat-item stat-eta" data-slot="eta">—</span>
-            <span class="stat-divider">·</span>
-            <span class="stat-item stat-elapsed" data-slot="elapsed">0s</span>
-            <span class="stat-divider">·</span>
-            <span class="stat-item stat-conn" data-slot="conn">8 conns</span>
-            <span class="stat-divider">·</span>
-            <span class="badge-resumable" data-slot="resumable">Resumable</span>
+            <div class="dl-summary" data-slot="summary"></div>
           </div>
         </div>
+
+        <div class="dl-progress-row">
+          <div class="progress-track" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+            <span class="progress-fill" data-slot="progress-fill"></span>
+          </div>
+          <span class="progress-pct" data-slot="pct">0%</span>
+        </div>
+
+        <div class="dl-status-cell"><span class="status-pill" data-slot="status"></span></div>
+        <span class="stat-item stat-size" data-slot="size">0 B</span>
+        <span class="stat-item stat-speed" data-slot="speed">—</span>
+        <span class="stat-item stat-eta" data-slot="eta">—</span>
 
         <div class="dl-actions-col">
           <button type="button" class="btn-icon btn-pause" data-slot="btn-pause" title="Pause download" aria-label="Pause download">
@@ -166,19 +165,27 @@ export class DownloadCard {
           <button type="button" class="btn-icon btn-retry" data-slot="btn-retry" title="Retry download" aria-label="Retry download">
             ${icons.retry(16)}
           </button>
-          <button type="button" class="btn-icon btn-cancel" data-slot="btn-cancel" title="Cancel download" aria-label="Cancel download">
-            ${icons.cancel(16)}
-          </button>
-          <button type="button" class="btn-icon btn-details-toggle" data-slot="btn-toggle" title="Show details" aria-label="Show details" aria-expanded="false">
-            Show details
-          </button>
-          <button type="button" class="btn secondary btn-quick-open hidden" title="Open downloaded file">Open</button>
-          <button type="button" class="btn-icon btn-quick-folder" title="Open containing folder" aria-label="Open containing folder">${icons.folder(22)}</button>
+          <button type="button" class="btn-icon btn-quick-open hidden" title="Open downloaded file" aria-label="Open downloaded file">${icons.play(16)}</button>
+          <button type="button" class="btn-icon btn-quick-folder" title="Open containing folder" aria-label="Open containing folder">${icons.folder(16)}</button>
+          <button type="button" class="btn-icon btn-remove" data-slot="btn-remove" title="Remove download" aria-label="Remove download">${icons.trash(16)}</button>
+          <button type="button" class="btn-icon btn-details-toggle" data-slot="btn-toggle" title="Show details" aria-label="Show details" aria-expanded="false">${icons.chevronDown(16)}</button>
         </div>
       </div>
 
       <div class="dl-details-panel hidden" data-slot="details-panel">
-        <div class="detail-transfer-stats"></div>
+        <div class="detail-transfer-stats">
+          <div class="dl-stats-row">
+            <span class="category-pill" data-slot="category"></span>
+            <span class="stat-item stat-elapsed" data-slot="elapsed">0s</span>
+            <span class="stat-divider">·</span>
+            <span class="stat-item stat-conn" data-slot="conn">8 conns</span>
+            <span class="stat-divider">·</span>
+            <span class="badge-resumable" data-slot="resumable">Resumable</span>
+            <button type="button" class="btn-mini btn-cancel" data-slot="btn-cancel" title="Cancel download" aria-label="Cancel download">
+              ${icons.cancel(14)} Cancel download
+            </button>
+          </div>
+        </div>
         <div class="details-section">
           <div class="details-section-header">
             <span class="details-section-title">Segment Progress</span>
@@ -266,12 +273,9 @@ export class DownloadCard {
     this.pathTextEl = this.root.querySelector('[data-slot="path-val"]')!;
     this.summaryEl = this.root.querySelector('[data-slot="summary"]')!;
 
-    this.detailsPanel.querySelector(".detail-transfer-stats")!.appendChild(this.root.querySelector(".dl-stats-row")!);
-    this.root.querySelector(".dl-actions-col")!.prepend(this.speedText);
-    this.root.appendChild(this.btnToggleDetails);
-    this.detailsPanel.appendChild(this.btnCancel);
-    this.btnCancel.classList.add("btn-mini");
-    this.btnCancel.insertAdjacentText("beforeend", " Cancel download");
+    this.root.querySelector('[data-slot="btn-remove"]')!.addEventListener("click", () => {
+      this.callbacks.onRemove?.(this.id);
+    });
     this.root.querySelector(".btn-quick-folder")!.addEventListener("click", () => {
       (this.root.querySelector(".btn-open-folder") as HTMLButtonElement).click();
     });
@@ -463,7 +467,7 @@ export class DownloadCard {
     this.isExpanded = expanded;
     this.detailsPanel.classList.toggle("hidden", !expanded);
     this.btnToggleDetails.setAttribute("aria-expanded", String(expanded));
-    this.btnToggleDetails.textContent = expanded ? "Hide details" : "Show details";
+    this.btnToggleDetails.innerHTML = expanded ? icons.chevronUp(16) : icons.chevronDown(16);
     this.btnToggleDetails.title = expanded ? "Hide details" : "Show details";
     this.btnToggleDetails.setAttribute("aria-label", this.btnToggleDetails.title);
 
@@ -635,7 +639,7 @@ export class DownloadCard {
 
     // File category and icon
     const cat = getFileCategory(d.filename);
-    this.iconContainer.innerHTML = getCategoryIcon(cat, 22);
+    this.iconContainer.innerHTML = this.isTorrent() ? icons.network(20) : getCategoryIcon(cat, 20);
     this.iconContainer.className = `dl-icon-col cat-${cat.toLowerCase()}`;
 
     // Category pill
@@ -667,7 +671,7 @@ export class DownloadCard {
     else progressTrack?.removeAttribute("aria-valuenow");
 
     // Size stats
-    this.sizeText.textContent = `${fmtBytes(downloaded)}${total > 0 ? ` / ${fmtBytes(total)}` : ""}`;
+    this.sizeText.textContent = total > 0 ? fmtBytes(total) : downloaded > 0 ? fmtBytes(downloaded) : "—";
 
     // Speed stats (current + average)
     const isRunning =
@@ -686,32 +690,36 @@ export class DownloadCard {
       const text = videoProgressText(d.video_progress, compactSize, remainingTime);
       this.summaryEl.textContent = text.summary;
       this.pctText.textContent = text.percent;
-      this.sizeText.textContent = text.size;
+      if (d.video_progress.total_is_estimate && total > 0) this.sizeText.textContent = `~${fmtBytes(total)}`;
+      this.sizeText.title = text.size;
+    } else {
+      this.sizeText.title = size;
     }
+    this.summaryEl.title = this.summaryEl.textContent ?? "";
     this.root.querySelector(".btn-quick-open")!.classList.toggle("hidden", d.status !== "completed" && d.status !== "done");
-    this.speedText.classList.toggle("hidden", !isRunning);
+    this.speedText.classList.toggle("idle", !isRunning);
 
     if (isRunning && this.smoothedSpeed > 0) {
       this.speedText.textContent = fmtSpeed(this.smoothedSpeed);
-    } else if (d.status === "completed" || d.status === "done") {
-      this.speedText.textContent = this.avgSpeedBps ? `Avg ${fmtSpeed(this.avgSpeedBps)}` : "Finished";
     } else if (d.status_note && isRunning) {
       this.speedText.textContent = d.status_note;
-    } else {
+    } else if (isRunning) {
       this.speedText.textContent = "0 B/s";
+    } else {
+      this.speedText.textContent = "—";
     }
+    this.speedText.title = this.speedText.textContent ?? "";
 
     // ETA
     if (isRunning) {
-      this.etaText.textContent = fmtEta(this.smoothedEta);
-    } else if (d.status === "completed" || d.status === "done") {
-      this.etaText.textContent = "Done";
+      const etaValue = this.smoothedEta ?? (d.video_progress ? null : eta);
+      this.etaText.textContent = fmtEta(etaValue).replace(/ left$/, "");
     } else {
       this.etaText.textContent = "—";
     }
 
     // Elapsed time
-    this.elapsedText.textContent = `${fmtDuration(this.elapsedSecs)} elapsed`;
+    this.elapsedText.textContent = `${fmtDuration(this.elapsedSecs)} elapsed${this.avgSpeedBps ? ` · avg ${fmtSpeed(this.avgSpeedBps)}` : ""}`;
 
     // Connections count
     if (d.video_progress) {
@@ -832,7 +840,7 @@ export class DownloadCard {
         colorClass = "cancelled";
         break;
       default:
-        display = "Queued";
+        display = "Scheduled";
         colorClass = "queued";
     }
 
@@ -841,7 +849,8 @@ export class DownloadCard {
 
   private updateStatusPill(colorClass: string, text: string) {
     this.statusPill.className = `status-pill ${colorClass}`;
-    this.statusPill.textContent = text;
+    this.statusPill.innerHTML = (STATUS_ICONS[colorClass] ?? icons.clock)(16);
+    this.statusPill.append(text);
   }
 
   private renderSegments() {
