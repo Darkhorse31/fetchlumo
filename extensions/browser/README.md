@@ -23,3 +23,9 @@ If the browser confirms cancellation but loses its connection to Fetchlumo, star
 Run `npm test` here for the extension unit tests. Build the workspace release binaries and the desktop `release-gate` feature, prepare video sidecars with `scripts/fetch-video-sidecars.ps1`, then run `npm run test:integration`. Registration tests use temporary data and registry prefixes. Live video tests use the windowless engine with an isolated named pipe; they never start the desktop GUI or write into the user's Downloads folder.
 
 The Windows video bundle includes Node (with its license), yt-dlp (with EJS), and ffmpeg. Add Download accepts YouTube watch, short and Shorts URLs, shows qualities, and offers optional browser cookies plus Retry when YouTube asks for sign-in. Without sign-in requirements, browser cookies are unnecessary. Chromium cookie encryption may prevent yt-dlp from reading a browser profile; sending a link from the extension supplies its cookies directly.
+
+## Quick actions & shortcuts
+
+- **Popup quick actions**: Send the active HTTP/HTTPS page or all links on the active page to Fetchlumo, and pause/resume automatic capture for the current site's domain.
+- **Keyboard shortcuts**: `Ctrl+Shift+Y` sends the current page to Fetchlumo; `Ctrl+Shift+U` sends all links on the current page to Fetchlumo.
+- **Context menu**: Right-clicking a link or direct `<audio>`/`<video>` element sends its URL (`linkUrl` or `srcUrl`) to Fetchlumo.

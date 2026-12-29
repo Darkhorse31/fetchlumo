@@ -8,8 +8,10 @@ import {
   CAPTURE_POLICY_KEY,
   normalizeCapturePolicy,
   resolveCategoryOverrides,
+  normalizeDomain,
+  isDomainExcluded,
 } from "./capture-policy.js";
-import { createConnectionHealth } from "./recapture.js";
+import { createConnectionHealth, validateManualUrl } from "./recapture.js";
 import { buildResourceList, summarizeResources } from "./resource-view.js";
 
 const api = globalThis.browser ?? globalThis.chrome;
@@ -18,6 +20,10 @@ const statusDetailEl = document.getElementById("status-detail");
 const toggle = document.getElementById("toggle-enabled");
 const toggleSilent = document.getElementById("toggle-silent");
 const toggleVideoGrab = document.getElementById("toggle-video-grab");
+const quickSendPageBtn = document.getElementById("btn-quick-send-page");
+const quickSendLinksBtn = document.getElementById("btn-quick-send-links");
+const quickToggleDomainBtn = document.getElementById("btn-quick-toggle-domain");
+const quickActionsMsgEl = document.getElementById("quick-actions-msg");
 const refreshBtn = document.getElementById("btn-refresh");
 const captureRecovery = document.getElementById("capture-recovery");
 const extIdEl = document.getElementById("ext-id");
@@ -477,3 +483,135 @@ refreshBtn.addEventListener("click", () => {
 void prefillActiveTabUrl().then(() => loadPageResources());
 void refreshStatus();
 void refreshCapture();
+void initQuickActions();
+
+function setQuickActionsMessage(text, kind) {
+  if (!quickActionsMsgEl) return;
+  quickActionsMsgEl.textContent = text;
+  quickActionsMsgEl.className = kind ? `recapture-msg ${kind}` : "recapture-msg";
+}
+
+async function initQuickActions() {
+  if (!quickSendPageBtn || !quickSendLinksBtn || !api.tabs?.query) return;
+  let activeTab = null;
+  try {
+    const tabs = await api.tabs.query({ active: true, currentWindow: true });
+    activeTab = tabs?.[0] ?? null;
+  } catch {
+    activeTab = null;
+  }
+  const urlCheck = validateManualUrl(activeTab?.url || "");
+  if (!activeTab || activeTab.incognito || !urlCheck.ok) {
+    quickSendPageBtn.disabled = true;
+    quickSendLinksBtn.disabled = true;
+    if (activeTab?.incognito) {
+      setQuickActionsMessage("Incognito tabs are not supported.", "err");
+    } else if (activeTab) {
+      setQuickActionsMessage("Only HTTP/HTTPS pages are supported.", "err");
+    }
+    return;
+  }
+
+  let hostname = "";
+  try {
+    hostname = normalizeDomain(new URL(urlCheck.url).hostname);
+  } catch {
+    hostname = "";
+  }
+
+  if (quickToggleDomainBtn && hostname) {
+    const updateDomainButton = (excludedDomains) => {
+      const excluded = isDomainExcluded(hostname, excludedDomains);
+      quickToggleDomainBtn.textContent = excluded
+        ? `Resume capture on ${hostname}`
+        : `Pause capture on ${hostname}`;
+      quickToggleDomainBtn.hidden = false;
+    };
+    const stored = await api.storage.local.get(CAPTURE_POLICY_KEY);
+    let policy = normalizeCapturePolicy(stored?.[CAPTURE_POLICY_KEY]);
+    updateDomainButton(policy.excludedDomains);
+    quickToggleDomainBtn.disabled = false;
+
+    if (excludedDomainsEl) {
+      excludedDomainsEl.addEventListener("input", () => {
+        const draft = normalizeCapturePolicy({ excludedDomains: excludedDomainsEl.value });
+        updateDomainButton(draft.excludedDomains);
+      });
+    }
+
+    quickToggleDomainBtn.addEventListener("click", async () => {
+      quickToggleDomainBtn.disabled = true;
+      try {
+        const latest = await api.storage.local.get(CAPTURE_POLICY_KEY);
+        policy = normalizeCapturePolicy(latest?.[CAPTURE_POLICY_KEY]);
+        const currentlyExcluded = isDomainExcluded(hostname, policy.excludedDomains);
+        const nextDomains = currentlyExcluded
+          ? policy.excludedDomains.filter((d) => d !== hostname)
+          : [...policy.excludedDomains, hostname];
+        const nextPolicy = normalizeCapturePolicy({
+          ...policy,
+          excludedDomains: nextDomains,
+        });
+        await api.storage.local.set({ [CAPTURE_POLICY_KEY]: nextPolicy });
+        if (excludedDomainsEl) {
+          excludedDomainsEl.value = nextPolicy.excludedDomains.join(", ");
+        }
+        updateDomainButton(nextPolicy.excludedDomains);
+        const stillExcluded = isDomainExcluded(hostname, nextPolicy.excludedDomains);
+        if (currentlyExcluded && stillExcluded) {
+          const parent = nextPolicy.excludedDomains.find((d) => isDomainExcluded(hostname, [d]));
+          setQuickActionsMessage(
+            parent
+              ? `Still paused via ${parent}. Remove ${parent} in Filters to resume.`
+              : `Still paused by an excluded parent domain.`,
+            "err",
+          );
+        } else {
+          setQuickActionsMessage(
+            stillExcluded
+              ? `Capture paused on ${hostname}.`
+              : `Capture resumed on ${hostname}.`,
+            "ok",
+          );
+        }
+      } catch {
+        setQuickActionsMessage("Could not update site capture setting.", "err");
+      } finally {
+        updateDomainButton(policy.excludedDomains);
+        quickToggleDomainBtn.disabled = false;
+      }
+    });
+  }
+
+  const runQuickAction = async (type, successText) => {
+    quickSendPageBtn.disabled = true;
+    quickSendLinksBtn.disabled = true;
+    setQuickActionsMessage("Sending…", "");
+    try {
+      const res = await api.runtime.sendMessage({
+        type,
+        tabId: activeTab.id,
+        incognito: Boolean(activeTab.incognito),
+      });
+      if (res?.ok) {
+        setQuickActionsMessage(successText, "ok");
+      } else {
+        setQuickActionsMessage(res?.error || "Could not send to Fetchlumo.", "err");
+      }
+    } catch {
+      setQuickActionsMessage("Could not communicate with Fetchlumo.", "err");
+    } finally {
+      quickSendPageBtn.disabled = false;
+      quickSendLinksBtn.disabled = false;
+    }
+  };
+
+  quickSendPageBtn.addEventListener("click", () => {
+    void runQuickAction("quick-action-send-page", "Page sent to Fetchlumo.");
+  });
+  quickSendLinksBtn.addEventListener("click", () => {
+    void runQuickAction("quick-action-send-all-links", "Links sent to Fetchlumo.");
+  });
+  quickSendPageBtn.disabled = false;
+  quickSendLinksBtn.disabled = false;
+}

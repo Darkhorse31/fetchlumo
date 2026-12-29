@@ -12,6 +12,7 @@ import {
 import {
   registerContextMenus,
   onContextMenuClick,
+  grabPageLinks,
 } from "./context-menus.js";
 import { urlHasKnownExtension } from "./handoff-dedupe.js";
 import { createDownloadCapture } from "./download-capture.js";
@@ -54,6 +55,18 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     void result.then(
       (pending) => sendResponse({ pending }),
       () => sendResponse({ error: true }),
+    );
+    return true;
+  }
+  if (msg?.type === "quick-action-send-page" && sender.url === api.runtime.getURL("popup.html")) {
+    void sendPageToFetchlumo(msg.tabId, { allowActiveFallback: false }).then(sendResponse, () =>
+      sendResponse({ ok: false, error: "Failed to communicate with Fetchlumo." }),
+    );
+    return true;
+  }
+  if (msg?.type === "quick-action-send-all-links" && sender.url === api.runtime.getURL("popup.html")) {
+    void sendAllLinksToFetchlumo(msg.tabId, { allowActiveFallback: false }).then(sendResponse, () =>
+      sendResponse({ ok: false, error: "Failed to communicate with Fetchlumo." }),
     );
     return true;
   }
@@ -389,4 +402,103 @@ api.runtime.onStartup?.addListener(() => {
 
 api.runtime.onInstalled.addListener(() => {
   registerContextMenus();
+});
+
+const inFlightQuickActions = new Set();
+
+function notifyHandoffFailure(res) {
+  const raw = typeof res?.error === "string" ? res.error.trim() : "";
+  const message = raw && !/https?:\/\//i.test(raw) ? raw : "Failed to communicate with Fetchlumo.";
+  try {
+    const maybePromise = api.notifications?.create?.({
+      type: "basic",
+      iconUrl: api.runtime.getURL("icons/icon-48.png"),
+      title: "Fetchlumo",
+      message,
+    });
+    if (maybePromise && typeof maybePromise.catch === "function") {
+      maybePromise.catch(() => {});
+    }
+  } catch {
+  }
+}
+
+async function resolveTargetTab(tabOrId, { allowActiveFallback = true } = {}) {
+  if (tabOrId && typeof tabOrId === "object" && typeof tabOrId.id === "number") {
+    return tabOrId;
+  }
+  if (typeof tabOrId === "number" && Number.isInteger(tabOrId) && tabOrId >= 0) {
+    try {
+      return await api.tabs.get(tabOrId);
+    } catch {
+      return null;
+    }
+  }
+  if (!allowActiveFallback) {
+    return null;
+  }
+  try {
+    const tabs = await api.tabs.query({ active: true, currentWindow: true });
+    return tabs?.[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function sendPageToFetchlumo(tabOrId, options) {
+  const tab = await resolveTargetTab(tabOrId, options);
+  if (!tab) return { ok: false, error: "No active tab found." };
+  if (tab.incognito) return { ok: false, error: "Incognito tabs are not supported." };
+  const built = buildRecapturePayload({
+    url: tab.url || "",
+    referrer: tab.url || "",
+    pageUrl: tab.url || "",
+  });
+  if (!built.ok) return { ok: false, error: built.reason };
+  const lockKey = `send-page:${tab.id ?? "unknown"}`;
+  if (inFlightQuickActions.has(lockKey)) {
+    return { ok: false, error: "Request already in progress." };
+  }
+  inFlightQuickActions.add(lockKey);
+  try {
+    const res = await sendNative(built.payload);
+    if (res?.ok) return { ok: true };
+    const reason = connectionFailureReason(res?.error);
+    return { ok: false, error: reason.detail || reason.short || "Failed to send to Fetchlumo." };
+  } finally {
+    inFlightQuickActions.delete(lockKey);
+  }
+}
+
+async function sendAllLinksToFetchlumo(tabOrId, options) {
+  const tab = await resolveTargetTab(tabOrId, options);
+  if (!tab) return { ok: false, error: "No active tab found." };
+  const lockKey = `send-links:${tab.id ?? "unknown"}`;
+  if (inFlightQuickActions.has(lockKey)) {
+    return { ok: false, error: "Request already in progress." };
+  }
+  inFlightQuickActions.add(lockKey);
+  try {
+    const res = await grabPageLinks(tab);
+    if (res?.ok) return { ok: true };
+    const reason = connectionFailureReason(res?.error);
+    return {
+      ok: false,
+      error: reason.detail || reason.short || res?.error || "Failed to send links to Fetchlumo.",
+    };
+  } finally {
+    inFlightQuickActions.delete(lockKey);
+  }
+}
+
+api.commands?.onCommand?.addListener((command, tab) => {
+  if (command === "send-current-page") {
+    void sendPageToFetchlumo(tab).then((res) => {
+      if (!res.ok) notifyHandoffFailure({ error: res.error });
+    });
+  } else if (command === "send-all-links") {
+    void sendAllLinksToFetchlumo(tab).then((res) => {
+      if (!res.ok) notifyHandoffFailure({ error: res.error });
+    });
+  }
 });

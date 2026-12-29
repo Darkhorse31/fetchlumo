@@ -21,6 +21,14 @@
         <p id="status-detail" class="muted"></p>
       </div>
     </header>
+    <section class="quick-actions-box" aria-label="Quick actions">
+      <div class="quick-actions-grid">
+        <button type="button" id="btn-quick-send-page" class="btn btn-primary btn-sm" title="Send current page to Fetchlumo (Ctrl+Shift+Y)" disabled>Send page</button>
+        <button type="button" id="btn-quick-send-links" class="btn btn-sm" title="Send all links on current page to Fetchlumo (Ctrl+Shift+U)" disabled>Send all links</button>
+      </div>
+      <button type="button" id="btn-quick-toggle-domain" class="btn btn-sm quick-domain-btn" hidden disabled></button>
+      <p id="quick-actions-msg" class="recapture-msg" aria-live="polite"></p>
+    </section>
     <label class="row">
       <span>Capture downloads</span>
       <input type="checkbox" id="toggle-enabled" checked />
