@@ -24,48 +24,98 @@
       </symbol>
       <symbol id="file-segments" viewBox="0 0 640 92">
         <g class="file-blocks">
-          <path d="M0 5h57v82H0zM65 5h57v82H65zM130 5h57v82h-57zM195 5h57v82h-57zM260 5h57v82h-57zM325 5h57v82h-57zM390 5h57v82h-57zM455 5h57v82h-57zM520 5h57v82h-57z"/>
+          <rect x="0" y="5" width="57" height="82" rx="3"/>
+          <rect x="65" y="5" width="57" height="82" rx="3"/>
+          <rect x="130" y="5" width="57" height="82" rx="3"/>
+          <rect x="195" y="5" width="57" height="82" rx="3"/>
+          <rect x="260" y="5" width="57" height="82" rx="3"/>
+          <rect x="325" y="5" width="57" height="82" rx="3"/>
+          <rect x="390" y="5" width="57" height="82" rx="3"/>
+          <rect x="455" y="5" width="57" height="82" rx="3"/>
+          <rect x="520" y="5" width="57" height="82" rx="3"/>
         </g>
-        <path class="file-last" d="M585 5h54v82h-54z"/>
-        <path class="file-sliver" d="M586 6h12v80h-12z"/>
-        <path class="file-ticks" d="M9 16h11m54 0h11m54 0h11m54 0h11m54 0h11m54 0h11m54 0h11m54 0h11m54 0h11"/>
+        <rect class="file-last" x="585" y="5" width="55" height="82" rx="3"/>
+        <rect class="file-sliver" x="586" y="6" width="12" height="80" rx="2"/>
       </symbol>
     </defs>
   </svg>
 
   <header class="masthead">
-    <a class="wordmark" href="../index.html"><img src="assets/logo.svg" alt="Fetchlumo home" width="580" height="110"></a>
-    <span class="masthead-title">The download story</span>
+    <div class="masthead-left">
+      <a class="wordmark" href="../"><img src="assets/logo.svg" alt="Fetchlumo home" width="580" height="110"></a>
+      <span class="step-indicator" id="step-indicator" aria-live="polite">1 / 9 — Start</span>
+    </div>
+    <nav class="masthead-links" aria-label="Site links">
+      <a href="../">Home</a>
+      <a href="https://github.com/Darkhorse31/fetchlumo/releases/latest">Download</a>
+      <a href="https://github.com/Darkhorse31/fetchlumo">GitHub</a>
+      <a href="../sponsor/">Sponsor</a>
+    </nav>
   </header>
 
-  <nav class="chapter-nav" aria-label="Story chapters">
-    <ol>
-      <li><a href="#start" aria-current="location"><span>Start</span></a></li>
-      <li><a href="#waiting"><span>Waiting</span></a></li>
-      <li><a href="#engine"><span>Engine</span></a></li>
-      <li><a href="#finish"><span>Finish</span></a></li>
-      <li><a href="#trust"><span>Trust</span></a></li>
-      <li><a href="#everywhere"><span>Everywhere</span></a></li>
-      <li><a href="#smarter"><span>Smarter</span></a></li>
-    </ol>
-  </nav>
+  <aside class="side-nav" aria-label="Chapter navigation">
+    <nav class="chapter-nav" aria-label="Story chapters">
+      <ol>
+        <li><a href="#start" aria-current="location"><span class="nav-num">01</span><span class="nav-label">Start</span></a></li>
+        <li><a href="#waiting"><span class="nav-num">02</span><span class="nav-label">Waiting</span></a></li>
+        <li><a href="#meet"><span class="nav-num">03</span><span class="nav-label">Meet Fetchlumo</span></a></li>
+        <li><a href="#engine"><span class="nav-num">04</span><span class="nav-label">Engine</span></a></li>
+        <li><a href="#finish"><span class="nav-num">05</span><span class="nav-label">Finish</span></a></li>
+        <li><a href="#trust"><span class="nav-num">06</span><span class="nav-label">Trust</span></a></li>
+        <li><a href="#everywhere"><span class="nav-num">07</span><span class="nav-label">Everywhere</span></a></li>
+        <li><a href="#features"><span class="nav-num">08</span><span class="nav-label">Features</span></a></li>
+        <li><a href="#smarter"><span class="nav-num">09</span><span class="nav-label">Smarter</span></a></li>
+      </ol>
+    </nav>
+    <button type="button" class="contents-trigger" id="contents-btn-desktop" aria-haspopup="dialog" aria-expanded="false" aria-controls="contents-dialog">
+      <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 4.5h12M3 9h12M3 13.5h8"/></svg>
+      <span>Contents</span>
+    </button>
+  </aside>
 
   <div class="deck-dock">
     <div class="stream" aria-hidden="true">
       <div class="stream-fill"></div>
       <div class="stream-packets"></div>
     </div>
-    <a class="deck-next" href="#waiting" hidden>
-      <span>Next chapter</span>
-      <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 3v11m-5-5 5 5 5-5"/></svg>
-    </a>
+    <div class="deck-controls">
+      <a class="deck-btn deck-prev" href="#start" hidden>
+        <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M11 4L6 9l5 5"/></svg>
+        <span class="deck-btn-text">Prev</span>
+      </a>
+      <button type="button" class="deck-btn deck-contents-mobile" id="contents-btn-mobile" aria-haspopup="dialog" aria-expanded="false" aria-controls="contents-dialog">
+        <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 4.5h12M3 9h12M3 13.5h8"/></svg>
+        <span>Contents</span>
+      </button>
+      <a class="deck-btn deck-next" href="#waiting">
+        <span class="deck-btn-text">Next: Waiting</span>
+        <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M7 4l5 5-5 5"/></svg>
+      </a>
+    </div>
+  </div>
+
+  <div class="visit-hint" id="visit-hint" role="status" hidden>
+    <span class="visit-hint-text">Use <strong>Arrow keys</strong>, <strong>Space</strong>, <strong>scroll</strong>, or <strong>swipe</strong> to navigate.</span>
+    <button type="button" class="visit-hint-close" id="visit-hint-close" aria-label="Dismiss navigation hint">Got it</button>
+  </div>
+
+  <div class="contents-backdrop" id="contents-dialog" role="dialog" aria-modal="true" aria-labelledby="contents-title" hidden>
+    <div class="contents-panel">
+      <div class="contents-header">
+        <h2 id="contents-title">Story Contents</h2>
+        <button type="button" class="contents-close" id="contents-close" aria-label="Close contents">
+          <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14"/></svg>
+        </button>
+      </div>
+      <ol class="contents-list" id="contents-list"></ol>
+    </div>
   </div>
 
   <main aria-label="The Fetchlumo story">
-    <section class="chapter chapter-start is-active" id="start" aria-labelledby="start-title" tabindex="-1">
+    <section class="chapter chapter-start is-active" id="start" data-title="Start" data-summary="The cold open: why downloads stall at the end." aria-labelledby="start-title" tabindex="-1">
       <div class="chapter-inner">
         <div class="chapter-copy">
-          <p class="chapter-index"><span>01 / 07</span> — The cold open</p>
+          <p class="chapter-index"><span>01 / 09</span> — The cold open</p>
           <h1 id="start-title">Downloads shouldn't feel like <em>waiting.</em></h1>
           <p class="lede">Fetchlumo is not just another download manager. It's a smarter way to manage downloads.</p>
         </div>
@@ -78,17 +128,17 @@
                 Waiting for the final segment
               </div>
             </div>
-            <svg class="file-bar" viewBox="0 0 640 92"><use href="#file-segments"/></svg>
+            <svg class="file-bar" viewBox="0 0 640 92"><use href="#file-segments"/><rect class="file-merged" x="0" y="5" width="640" height="82" rx="6"/></svg>
             <div class="file-labels"><span>Downloaded</span><span>Stalled segment</span></div>
           </div>
         </figure>
       </div>
     </section>
 
-    <section class="chapter chapter-waiting" id="waiting" aria-labelledby="waiting-title" tabindex="-1">
+    <section class="chapter chapter-waiting" id="waiting" data-title="Waiting" data-summary="Four common ways a download stalls or fails." aria-labelledby="waiting-title" tabindex="-1">
       <div class="chapter-inner">
         <div class="chapter-copy">
-          <p class="chapter-index"><span>02 / 07</span> — The problem</p>
+          <p class="chapter-index"><span>02 / 09</span> — The problem</p>
           <h2 id="waiting-title">Almost done. <em>Still waiting.</em></h2>
         </div>
         <ol class="storyboard" aria-label="Four ways a download can stall or cost more">
@@ -137,10 +187,41 @@
       </div>
     </section>
 
-    <section class="chapter chapter-engine" id="engine" aria-labelledby="engine-title" tabindex="-1">
+    <section class="chapter chapter-meet" id="meet" data-title="Meet Fetchlumo" data-summary="Free, open-source download manager for Windows, Android, and browsers." aria-labelledby="meet-title" tabindex="-1">
+      <div class="chapter-inner meet-layout">
+        <div class="chapter-copy">
+          <p class="chapter-index"><span>03 / 09</span> — Meet Fetchlumo</p>
+          <h2 id="meet-title">One Rust core. <em>Desktop, Android, and browser.</em></h2>
+          <p class="lede">Fetchlumo is a free, open-source (MIT) download manager built on a shared Rust engine for Windows and Android, paired with Chrome and Firefox extensions.</p>
+          <ul class="meet-pills" aria-label="Platforms and license">
+            <li>Windows Desktop</li>
+            <li>Android App</li>
+            <li>Chrome &amp; Firefox</li>
+            <li>MIT Open Source</li>
+          </ul>
+        </div>
+        <div class="device-showcase" aria-label="Fetchlumo desktop and Android screenshots">
+          <figure class="device-frame device-desktop">
+            <div class="device-chrome" aria-hidden="true">
+              <span class="chrome-dot"></span>
+              <span class="chrome-dot"></span>
+              <span class="chrome-dot"></span>
+              <span class="chrome-title">Fetchlumo — Desktop</span>
+            </div>
+            <img src="assets/dark-main.png" alt="Fetchlumo desktop application showing active and completed downloads in dark mode" width="1280" height="800" loading="lazy">
+          </figure>
+          <figure class="device-frame device-phone">
+            <div class="phone-notch" aria-hidden="true"></div>
+            <img src="assets/android-home.png" alt="Fetchlumo Android app showing completed downloads and navigation bar" width="450" height="960" loading="lazy">
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter chapter-engine" id="engine" data-title="Engine" data-summary="Adaptive connections that scale only when the server caps speed." aria-labelledby="engine-title" tabindex="-1">
       <div class="chapter-inner engine-layout">
         <div class="chapter-copy">
-          <p class="chapter-index"><span>03 / 07</span> — The engine</p>
+          <p class="chapter-index"><span>04 / 09</span> — The engine</p>
           <h2 id="engine-title">One Rust core. <em>Adaptive connections.</em></h2>
           <p class="lede">Fetchlumo checks whether opening more connections would help.</p>
         </div>
@@ -188,10 +269,10 @@
       </div>
     </section>
 
-    <section class="chapter chapter-finish" id="finish" aria-labelledby="finish-title" tabindex="-1">
+    <section class="chapter chapter-finish" id="finish" data-title="Finish" data-summary="Tail work-stealing splits the slowest remaining segment." aria-labelledby="finish-title" tabindex="-1">
       <div class="chapter-inner">
         <div class="chapter-copy">
-          <p class="chapter-index"><span>04 / 07</span> — The finish</p>
+          <p class="chapter-index"><span>05 / 09</span> — The finish</p>
           <h2 id="finish-title">Finish <em>together.</em></h2>
           <p class="lede">With tail work-stealing, connections that finish early split the slowest remaining part.</p>
         </div>
@@ -247,10 +328,10 @@
       </div>
     </section>
 
-    <section class="chapter chapter-trust" id="trust" aria-labelledby="trust-title" tabindex="-1">
+    <section class="chapter chapter-trust" id="trust" data-title="Trust" data-summary="Durable checkpoints and checksum verification keep files safe." aria-labelledby="trust-title" tabindex="-1">
       <div class="chapter-inner">
         <div class="chapter-copy">
-          <p class="chapter-index"><span>05 / 07</span> — Trust the file</p>
+          <p class="chapter-index"><span>06 / 09</span> — Trust the file</p>
           <h2 id="trust-title">Keep your progress. <em>Trust the file.</em></h2>
         </div>
         <div class="trust-flow" role="group" aria-label="Download, checkpoint, and file verification workflow">
@@ -303,10 +384,10 @@
       </div>
     </section>
 
-    <section class="chapter chapter-everywhere" id="everywhere" aria-labelledby="everywhere-title" tabindex="-1">
+    <section class="chapter chapter-everywhere" id="everywhere" data-title="Everywhere" data-summary="From browser capture and LinkGrabber to desktop and Android." aria-labelledby="everywhere-title" tabindex="-1">
       <div class="chapter-inner">
         <div class="chapter-copy">
-          <p class="chapter-index"><span>06 / 07</span> — Everywhere</p>
+          <p class="chapter-index"><span>07 / 09</span> — Everywhere</p>
           <h2 id="everywhere-title">Start in the browser. <em>Download your way.</em></h2>
         </div>
         <ol class="pipeline" aria-label="Browser to LinkGrabber to Engine to Done">
@@ -368,10 +449,71 @@
       </div>
     </section>
 
-    <section class="chapter chapter-smarter" id="smarter" aria-labelledby="smarter-title" tabindex="-1">
+    <section class="chapter chapter-features" id="features" data-title="Features" data-summary="Speed, reliability, browser capture, control, Android, and open source." aria-labelledby="features-title" tabindex="-1">
+      <div class="chapter-inner features-layout">
+        <div class="chapter-copy">
+          <p class="chapter-index"><span>08 / 09</span> — Features</p>
+          <h2 id="features-title">Built for <em>real downloads.</em></h2>
+          <p class="lede">Explore what Fetchlumo handles out of the box.</p>
+        </div>
+        <div class="feature-tabs" role="tablist" aria-label="Feature categories">
+          <button type="button" class="feature-tab" role="tab" id="tab-speed" aria-selected="true" aria-controls="panel-speed">Speed</button>
+          <button type="button" class="feature-tab" role="tab" id="tab-reliability" aria-selected="false" aria-controls="panel-reliability" tabindex="-1">Reliability</button>
+          <button type="button" class="feature-tab" role="tab" id="tab-capture" aria-selected="false" aria-controls="panel-capture" tabindex="-1">Capture</button>
+          <button type="button" class="feature-tab" role="tab" id="tab-control" aria-selected="false" aria-controls="panel-control" tabindex="-1">Control</button>
+          <button type="button" class="feature-tab" role="tab" id="tab-android" aria-selected="false" aria-controls="panel-android" tabindex="-1">Android</button>
+          <button type="button" class="feature-tab" role="tab" id="tab-open" aria-selected="false" aria-controls="panel-open" tabindex="-1">Open</button>
+        </div>
+        <div class="feature-panels">
+          <div class="feature-panel" role="tabpanel" id="panel-speed" aria-labelledby="tab-speed">
+            <ul class="feature-grid">
+              <li><h3><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>Adaptive connections</h3><p>Probes server throughput and opens extra lanes only when they help.</p></li>
+              <li><h3><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h16M18 10l3 2-3 2"/></svg>Tail sharing</h3><p>Finished connections split the slowest remaining segment so downloads finish together.</p></li>
+            </ul>
+          </div>
+          <div class="feature-panel" role="tabpanel" id="panel-reliability" aria-labelledby="tab-reliability" hidden>
+            <ul class="feature-grid">
+              <li><h3><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Crash-safe resume</h3><p>Durable checkpoints survive crashes and power cuts without losing progress.</p></li>
+              <li><h3><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/><path d="m9.5 12 2 2 3.5-4"/></svg>Checksum quarantine</h3><p>Verifies checksums and sets mismatched files aside so retries start clean.</p></li>
+              <li><h3><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h4l2-5 4 10 2-5h4"/></svg>HLS &amp; DASH recovery</h3><p>Resumes interrupted adaptive streams directly from disk.</p></li>
+            </ul>
+          </div>
+          <div class="feature-panel" role="tabpanel" id="panel-capture" aria-labelledby="tab-capture" hidden>
+            <ul class="feature-grid">
+              <li><h3><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Chrome &amp; Firefox</h3><p>Browser extensions with quick actions and keyboard shortcuts.</p></li>
+              <li><h3><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 10h6M9 14h4"/></svg>Context menu</h3><p>Right-click “Download with Fetchlumo” on links, audio, and video.</p></li>
+              <li><h3><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg>Per-site pause</h3><p>Disable capture on specific sites whenever you want.</p></li>
+              <li><h3><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.5-1.5"/></svg>LinkGrabber</h3><p>Collects and filters page links with a safe page-size limit.</p></li>
+            </ul>
+          </div>
+          <div class="feature-panel" role="tabpanel" id="panel-control" aria-labelledby="tab-control" hidden>
+            <ul class="feature-grid">
+              <li><h3><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/></svg>Queue &amp; scheduling</h3><p>Pause, resume, delete, and schedule downloads your way.</p></li>
+              <li><h3><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10v4M10 10l-2 2h3l-2 2"/></svg>Battery-aware Android</h3><p>Pause on metered networks, low battery, or download only while charging.</p></li>
+              <li><h3><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15a6 6 0 0 1 12 0"/><path d="M9 15a3 3 0 0 1 6 0"/><circle cx="12" cy="15" r="1"/></svg>Torrents &amp; magnets</h3><p>Desktop support for torrent files and magnet links with dedicated settings.</p></li>
+            </ul>
+          </div>
+          <div class="feature-panel" role="tabpanel" id="panel-android" aria-labelledby="tab-android" hidden>
+            <ul class="feature-grid">
+              <li><h3><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M10.3 21a1.7 1.7 0 0 0 3.4 0"/></svg>Actionable notifications</h3><p>Alerts for finished and failed downloads with one-tap Retry.</p></li>
+              <li><h3><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.9 17.9A10 10 0 0 1 12 20c-7 0-10-8-10-8a18 18 0 0 1 5.1-5.9M9.9 4.2A10 10 0 0 1 12 4c7 0 10 8 10 8a18 18 0 0 1-2.2 3.2"/><path d="m3 3 18 18"/></svg>Privacy mode</h3><p>Hide sensitive file names in Android notifications.</p></li>
+              <li><h3><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share sheet</h3><p>Share links from any Android app directly into Fetchlumo.</p></li>
+            </ul>
+          </div>
+          <div class="feature-panel" role="tabpanel" id="panel-open" aria-labelledby="tab-open" hidden>
+            <ul class="feature-grid">
+              <li><h3><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-4.5-9-9.5A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9 5.5c-2 5-9 9.5-9 9.5z"/></svg>Free &amp; no ads</h3><p>Free to use, with no ads and no paywalls.</p></li>
+              <li><h3><svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg>MIT licensed</h3><p>Open-source Rust core and apps available on GitHub.</p></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter chapter-smarter" id="smarter" data-title="Smarter" data-summary="Verified download complete — get Fetchlumo." aria-labelledby="smarter-title" tabindex="-1">
       <div class="chapter-inner close-inner">
         <div class="chapter-copy">
-          <p class="chapter-index"><span>07 / 07</span> — Complete</p>
+          <p class="chapter-index"><span>09 / 09</span> — Complete</p>
           <h2 id="smarter-title">A smarter way <em>to download.</em></h2>
           <p class="lede">Not just another download manager.</p>
         </div>
@@ -379,20 +521,25 @@
           <div class="file-shape" aria-hidden="true">
             <div class="file-heading">
               <div class="file-value">100<span>%</span></div>
-              <div class="file-status">
-                <svg viewBox="0 0 32 32" class="line-art"><use href="#icon-check"/></svg>
-                Download complete
+              <div class="verified-panel">
+                <div class="verified-icon">
+                  <svg viewBox="0 0 32 32" class="line-art"><use href="#icon-check"/></svg>
+                </div>
+                <div class="verified-copy">
+                  <div class="verified-title">Download complete</div>
+                  <div class="verified-sub">All segments complete</div>
+                </div>
               </div>
             </div>
-            <svg class="file-bar" viewBox="0 0 640 92"><use href="#file-segments"/></svg>
-            <div class="file-labels"><span>Downloaded</span><span>All segments complete</span></div>
+            <svg class="file-bar" viewBox="0 0 640 92"><use href="#file-segments"/><rect class="file-merged" x="0" y="5" width="640" height="82" rx="6"/></svg>
+            <div class="file-labels"><span>Downloaded</span><span>Verified file</span></div>
           </div>
         </figure>
         <div class="actions">
           <a class="button primary" href="https://github.com/Darkhorse31/fetchlumo/releases/latest">Download</a>
           <a class="button secondary" href="https://github.com/Darkhorse31/fetchlumo">GitHub repository</a>
         </div>
-        <a class="back-link" href="../index.html">Back to Fetchlumo</a>
+        <a class="back-link" href="../"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg><span>Back to Fetchlumo</span></a>
       </div>
     </section>
   </main>
