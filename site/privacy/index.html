@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fetchlumo Privacy</title>
+  <meta name="description" content="How Fetchlumo handles data: no analytics or telemetry in the apps or this site, local storage, GitHub hosting, torrents, and optional features." />
+  <link rel="canonical" href="https://darkhorse31.github.io/fetchlumo/privacy/" />
+  <meta property="og:site_name" content="Fetchlumo" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content="Fetchlumo Privacy" />
+  <meta property="og:description" content="How Fetchlumo handles data: no analytics or telemetry in the apps or this site, local storage, GitHub hosting, torrents, and optional features." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://darkhorse31.github.io/fetchlumo/privacy/" />
+  <meta property="og:image" content="https://darkhorse31.github.io/fetchlumo/assets/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Fetchlumo logo beside a dark desktop download queue with example files" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Fetchlumo Privacy" />
+  <meta name="twitter:description" content="How Fetchlumo handles data: no analytics or telemetry in the apps or this site, local storage, GitHub hosting, torrents, and optional features." />
+  <meta name="twitter:image" content="https://darkhorse31.github.io/fetchlumo/assets/og-image.png" />
+  <meta name="twitter:image:alt" content="Fetchlumo logo beside a dark desktop download queue with example files" />
+  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#f8fafc" />
+  <link rel="icon" href="../assets/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../css/home.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <div class="masthead-brand">
+        <a class="brand" href="../index.html">
+          <img src="../assets/logo.svg" alt="" width="28" height="28" />
+          <span>Fetchlumo</span>
+        </a>
+      </div>
+      <nav class="nav" aria-label="Primary">
+        <a href="../index.html">Overview</a>
+        <a href="../features.html">Features</a>
+        <a href="../install.html">Install</a>
+        <a href="../screenshots.html">Screenshots</a>
+        <a href="../faq.html">FAQ</a>
+        <a href="../story/">Story</a>
+        <a href="../sponsor/">Sponsor</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="section wrap privacy-page">
+      <p class="folio"><span class="folio-num">01</span> Privacy</p>
+      <h1 class="page-title" id="privacy-title">Privacy</h1>
+      <p class="page-date">Last updated 29 December 2026</p>
+
+      <div class="prose">
+        <h2>What this page covers</h2>
+        <p>Fetchlumo does not collect analytics or telemetry from its apps or this website. The apps also do not include crash-reporting services, and Fetchlumo does not check GitHub for updates on its own.</p>
+
+        <h2>This website</h2>
+        <p>The site is static HTML, CSS, and JavaScript. Fonts are self-hosted. There are no third-party trackers, ads, or analytics scripts.</p>
+        <p>Features, Install, FAQ, Screenshots, and the classic page store a theme preference in <code>localStorage</code> under <code>fetchlumo-site-theme</code>, and may also read the older <code>jyroxa-site-theme</code> key. That preference stays in your browser.</p>
+        <p>GitHub Pages and GitHub host this site and the release downloads. Those hosts may process visitor IP addresses and request data under the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>.</p>
+
+        <h2>Downloads and local files</h2>
+        <p>When you start a download, Fetchlumo connects to the URL, mirror, or media host you chose. Those servers receive your IP address and the request, the same as any other download client. Queue history, settings, and resume checkpoints stay on your device.</p>
+        <p>On Windows, a panic writes a local <code>crash.log</code> under <code>%LOCALAPPDATA%\Jyroxa</code>. That file is not uploaded.</p>
+        <p>The desktop clipboard monitor is on by default. It reads clipboard text on the machine to detect download URLs. You can turn it off in Settings.</p>
+
+        <h2>Browser extension</h2>
+        <p>The extension can read browser downloads and page content or resources so it can capture files and links. Capture settings are stored in the browser. For video handoff, the extension may read cookies for the media URL and send those cookies to the local desktop app through native messaging, so the app can request the same file. Downloads that already need browser cookies are left in the browser rather than intercepted.</p>
+        <p>Native messaging talks to the desktop app on the same computer. It is not a remote Fetchlumo server.</p>
+
+        <h2>Android</h2>
+        <p>On resume, the Android app checks the clipboard for <code>http</code> or <code>https</code> links. That check is enabled by default and can be turned off in Settings. Notification privacy mode can hide file names and error details from notifications.</p>
+        <p>Android backup is enabled. Shared preferences and most app files can be included in Android backup or device transfer. Downloaded files and the download list cache are excluded, because the list can contain source URLs that carry access tokens.</p>
+
+        <h2>Torrents</h2>
+        <p>BitTorrent downloads talk to peers, trackers, DHT, and related peer-discovery services. Those parties can see your IP address and the torrent identifiers needed to transfer the files.</p>
+
+        <h2>Optional Telegram feature</h2>
+        <p>Telegram support is compiled into the desktop app. Public posts are fetched from Telegram pages or CDNs. If you sign in, Fetchlumo talks to Telegram with the API credentials you enter. Session data is stored on your machine. Fetchlumo does not send Telegram data to other third-party servers beyond Telegram.</p>
+
+        <h2>GitHub issues</h2>
+        <p>Do not paste secrets, private URLs, or personal data into an issue. Contact and bug reports: <a href="https://github.com/Darkhorse31/fetchlumo/issues">https://github.com/Darkhorse31/fetchlumo/issues</a>.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <p>Fetchlumo — Free, open-source download manager for Windows and Android. (MIT License)</p>
+      <nav aria-label="Footer">
+        <a href="../features.html">Features</a>
+        <a href="../install.html">Install</a>
+        <a href="../screenshots.html">Screenshots</a>
+        <a href="../faq.html">FAQ</a>
+        <a href="../story/">Story</a>
+        <a href="./" aria-current="page">Privacy</a>
+        <a href="../sponsor/">Sponsor</a>
+        <a href="https://github.com/Darkhorse31/fetchlumo">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

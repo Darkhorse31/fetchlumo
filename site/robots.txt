@@ -1,0 +1,6 @@
+# GitHub project pages are served under /fetchlumo/. Crawlers read robots.txt from the domain root
+# (https://darkhorse31.github.io/robots.txt). This file is published with the project site anyway.
+User-agent: *
+Allow: /
+
+Sitemap: https://darkhorse31.github.io/fetchlumo/sitemap.xml

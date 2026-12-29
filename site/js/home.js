@@ -643,7 +643,7 @@
         btn.addEventListener("click", function () {
           var theme = btn.getAttribute("data-shot");
           img.src = "assets/" + theme + "-main.png";
-          img.alt = "Fetchlumo Windows desktop main window in " + theme + " theme";
+          img.alt = "Fetchlumo Windows desktop main queue in " + theme + " theme, with example download rows";
           caption.textContent = "Windows desktop main queue, " + theme + " theme";
           buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
         });
