@@ -15,6 +15,7 @@ pub mod events;
 pub mod hoststats;
 pub mod limiter;
 pub mod linkgrabber;
+pub mod media;
 pub mod naming;
 pub mod probe;
 #[cfg(windows)]
