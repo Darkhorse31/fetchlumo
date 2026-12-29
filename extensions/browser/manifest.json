@@ -19,6 +19,20 @@
       "32": "icons/icon-32.png"
     }
   },
+  "commands": {
+    "send-current-page": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Y"
+      },
+      "description": "Send current page to Fetchlumo"
+    },
+    "send-all-links": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+U"
+      },
+      "description": "Send all links on current page to Fetchlumo"
+    }
+  },
   "background": {
     "service_worker": "background.js",
     "type": "module"
