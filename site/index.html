@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -11,16 +11,15 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://darkhorse31.github.io/fetchlumo/" />
   <meta property="og:image" content="https://darkhorse31.github.io/fetchlumo/assets/og-image.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Fetchlumo — Faster downloads. Reliable from start to finish." />
+  <meta name="twitter:description" content="Free, open-source download manager for Windows and Android with adaptive connections, smart tail sharing, and crash-safe resume." />
+  <meta name="twitter:image" content="https://darkhorse31.github.io/fetchlumo/assets/og-image.png" />
+  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#f8fafc" />
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
-  <script>
-    (function () {
-      try {
-        var t = localStorage.getItem("fetchlumo-site-theme") || localStorage.getItem("jyroxa-site-theme");
-        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
-      } catch (_) {}
-    })();
-  </script>
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/home.css" />
+  <script src="js/home.js" defer></script>
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -36,696 +35,256 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
-  <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand" href="index.html">
-        <img src="assets/logo.svg" alt="Fetchlumo logo" width="28" height="28" />
-        <span>Fetchlumo</span>
-        <span class="brand-tag">v0.1.15</span>
-      </a>
-
-      <nav class="site-nav" id="site-nav" data-site-nav aria-label="Primary">
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <div class="masthead-brand">
+        <a class="brand" href="index.html">
+          <img src="assets/logo.svg" alt="Fetchlumo logo" width="28" height="28" />
+          <span>Fetchlumo</span>
+        </a>
+      </div>
+      <nav class="nav" aria-label="Primary">
         <a href="index.html" aria-current="page">Overview</a>
         <a href="features.html">Features</a>
         <a href="install.html">Install</a>
         <a href="screenshots.html">Screenshots</a>
         <a href="faq.html">FAQ</a>
+        <a href="story/">Story</a>
       </nav>
-
-      <div class="header-actions">
-        <button type="button" class="btn btn-sm" data-theme-toggle aria-pressed="false">Light</button>
-        <button type="button" class="btn btn-sm nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="site-nav">Menu</button>
-      </div>
     </div>
   </header>
 
-  <main id="main">
-    <section class="hero">
-      <div class="container hero-grid">
-        <div>
-          <div class="hero-index" aria-hidden="true">01</div>
-          <span class="eyebrow">01 // RUST DOWNLOAD ENGINE</span>
-          <h1>Faster downloads. Reliable from start to finish.</h1>
-          <p class="hero-lead">
-            Most downloaders open a fixed number of connections and leave you waiting when one slows down. Fetchlumo adapts to server speed limits, shares slow remaining parts so downloads don't drag out at 99%, and keeps your progress safe across restarts.
+  <main id="main" tabindex="-1">
+    <!-- Hero -->
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <p class="folio"><span class="folio-num">01</span> Open-source download manager</p>
+      <h1 id="hero-title">Faster downloads. <span>Reliable from start to finish.</span></h1>
+
+      <div class="grid hero-body">
+        <p class="lead">Most downloaders open a fixed number of connections and leave you waiting when one slows down. Fetchlumo adapts to server speed limits, shares slow remaining parts so downloads don't drag out at 99%, and keeps your progress safe across restarts.</p>
+
+        <div class="hero-actions">
+          <div class="actions">
+            <a class="btn btn-primary" href="https://github.com/Darkhorse31/fetchlumo/releases/latest">
+              Download v0.1.15 (Windows)
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2v10M3.5 7.5 8 12l4.5-4.5M3 14.5h10" /></svg>
+            </a>
+            <a class="btn btn-quiet" href="https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.2.0-beta.1">Try the v0.2.0-beta.1 preview</a>
+          </div>
+          <p class="hero-story">
+            <a class="arrow-link" href="story/">See the Fetchlumo story</a>
           </p>
-          <div class="hero-cta">
-            <a class="btn btn-primary" href="https://github.com/Darkhorse31/fetchlumo/releases/latest">Download v0.1.15 (Windows)</a>
-            <a class="btn" href="install.html">Install guide</a>
-            <a class="btn" href="features.html">Explore features</a>
-          </div>
-          <p class="hero-meta">
-            Latest stable release: v0.1.15 (Windows NSIS installer &amp; portable zip, MIT).<br />
-            Newer features shown on this page arrive with v0.2 — <a href="https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.2.0-beta.1">try the v0.2.0-beta.1 preview</a> (unsigned preview for Windows and Android).
-          </p>
-        </div>
-
-        <div class="sim-panel" aria-labelledby="sim-title">
-          <div class="sim-header">
-            <strong id="sim-title" class="mono">MULTI-STREAM ENGINE</strong>
-            <div class="hero-view-switch" role="group" aria-label="Hero visual mode">
-              <button type="button" class="btn btn-sm is-active" data-hero-view="3d" aria-pressed="true">3D View</button>
-              <button type="button" class="btn btn-sm" data-hero-view="sim" aria-pressed="false">Simulation</button>
-            </div>
-          </div>
-
-          <div id="hero-view-3d" class="hero-view-pane">
-            <div id="hero-three-wrap" class="hero-three-wrap">
-              <svg class="hero-three-fallback-svg" viewBox="0 0 420 260" aria-hidden="true">
-                <defs>
-                  <linearGradient id="fb-grad" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stop-color="#0b1d26" />
-                    <stop offset="100%" stop-color="#133844" />
-                  </linearGradient>
-                </defs>
-                <path d="M52 54 Q130 48 168 96 M40 130 Q120 130 164 130 M52 206 Q130 212 168 164 M368 54 Q290 48 252 96 M380 130 Q300 130 256 130 M368 206 Q290 212 252 164" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="6 6" />
-                <path d="M168 54 L234 54 L252 72 L252 206 L168 206 Z" fill="url(#fb-grad)" stroke="currentColor" stroke-opacity="0.75" stroke-width="2" />
-                <rect x="182" y="88" width="56" height="14" rx="3" fill="currentColor" fill-opacity="0.85" />
-                <rect x="182" y="112" width="56" height="14" rx="3" fill="currentColor" fill-opacity="0.65" />
-                <rect x="182" y="136" width="56" height="14" rx="3" fill="currentColor" fill-opacity="0.45" />
-                <rect x="182" y="160" width="56" height="14" rx="3" fill="currentColor" fill-opacity="0.3" />
-              </svg>
-              <button type="button" class="btn btn-sm hero-three-pause" id="hero-three-pause" aria-pressed="false">Pause</button>
-            </div>
-            <p class="hero-three-caption">
-              3D illustration: parallel byte-range streams assembling into a verified file block.
-            </p>
-          </div>
-
-          <div id="hero-view-sim" class="hero-view-pane" hidden>
-            <div class="sim-badge-row">
-              <span class="sim-badge mono">SIMULATION // MECHANICS ILLUSTRATION</span>
-            </div>
-            <div class="sim-canvas-wrap">
-              <canvas id="engine-sim-canvas" width="520" height="200" aria-label="Interactive multi-stream download engine simulation"></canvas>
-            </div>
-
-          <div class="sim-controls">
-            <button type="button" class="btn btn-sm btn-primary" id="sim-toggle">Pause</button>
-            <button type="button" class="btn btn-sm" id="sim-restart">Simulate restart</button>
-            <button type="button" class="btn btn-sm" id="sim-reset">Reset</button>
-            <label class="sim-slider-wrap" for="sim-streams">
-              <span>Streams</span>
-              <input id="sim-streams" type="range" min="1" max="16" value="6" />
-            </label>
-          </div>
-
-          <div class="sim-readout" aria-live="polite">
-            <div class="readout-cell">
-              <span class="readout-label">Streams active</span>
-              <span class="readout-val" id="sim-out-streams">6 / 6</span>
-            </div>
-            <div class="readout-cell">
-              <span class="readout-label">Transferred</span>
-              <span class="readout-val" id="sim-out-ranges">0 / 128 MiB</span>
-            </div>
-            <div class="readout-cell">
-              <span class="readout-label">Checkpoint</span>
-              <span class="readout-val" id="sim-out-gen">.jxstate #1</span>
-            </div>
-            <div class="readout-cell">
-              <span class="readout-label">State</span>
-              <span class="readout-val" id="sim-out-state">Downloading</span>
-            </div>
-          </div>
-
-          <div class="sim-speedup" aria-live="polite">
-            <div class="sim-speedup-head">
-              <div class="sim-speedup-title">
-                <strong>Core speedup</strong>
-                <span class="sim-speedup-note">Simulation &mdash; illustrative, not a benchmark</span>
-              </div>
-              <span class="sim-speedup-mult" id="sim-speedup-mult">4.6x vs 1 stream</span>
-            </div>
-            <div class="sim-speedup-bars">
-              <div class="sim-speedup-row">
-                <span class="sim-speedup-label">1 stream (baseline)</span>
-                <div class="sim-speedup-track">
-                  <div class="sim-speedup-fill sim-speedup-fill-base" id="sim-bar-base" style="width: 14%"></div>
-                </div>
-                <span class="sim-speedup-val" id="sim-speed-base">1.0x</span>
-              </div>
-              <div class="sim-speedup-row">
-                <span class="sim-speedup-label" id="sim-core-label">6 parallel streams (Fetchlumo Rust core)</span>
-                <div class="sim-speedup-track">
-                  <div class="sim-speedup-fill sim-speedup-fill-core" id="sim-bar-core" style="width: 68%"></div>
-                </div>
-                <span class="sim-speedup-val" id="sim-speed-core">4.6x</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="sim-steps">
-            <strong>How it works:</strong>
-            (1) Splits the file into parallel HTTP byte-range lanes.
-            (2) Idle workers steal remaining ranges from slower lanes.
-            (3) Writes atomic <code>.jxstate</code> checkpoints (keeping <code>.jxstate.bak</code>).
-            (4) On restart, drops only uncheckpointed in-flight bytes and resumes.
-            (5) Verifies full range coverage on completion (plus optional MD5/SHA-256 when supplied).
-          </div>
+          <div class="release-note">
+            <p>Latest stable release: v0.1.15 (Windows NSIS installer &amp; portable zip, MIT).</p>
+            <p>Newer features shown on this page arrive with v0.2 — <a href="https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.2.0-beta.1">try the v0.2.0-beta.1 preview</a> (unsigned preview for Windows and Android).</p>
           </div>
         </div>
       </div>
+
+      <figure class="streams" data-streams>
+        <div class="streams-head">
+          <p class="streams-title">Adaptive streams, one finished file</p>
+          <div class="streams-meta">
+            <span>Illustration, not a benchmark</span>
+            <button type="button" class="text-btn" data-streams-toggle hidden>Pause<span class="sr-only"> animation</span></button>
+          </div>
+        </div>
+        <div class="streams-stage">
+          <canvas data-streams-canvas role="img" aria-label="Illustration of a file being assembled from several streams. A few lanes start, more lanes join, a lane that finishes early takes over part of the slowest lane, and all lanes finish together and converge into one complete file."></canvas>
+        </div>
+        <ol class="phases" data-phases>
+          <li data-phase="0">Starts lean</li>
+          <li data-phase="1">Adds connections when helpful</li>
+          <li data-phase="2">Shares the slowest part <span class="swatch" aria-hidden="true"></span></li>
+          <li data-phase="3">Finishes together</li>
+        </ol>
+        <figcaption class="sr-only">Starts lean, adds connections when helpful, and shares slow parts so all lanes finish together.</figcaption>
+      </figure>
     </section>
 
-    <section class="section" id="differentiation">
-      <div class="container">
-        <div class="section-head section-head-with-accent">
-          <div>
-            <span class="eyebrow">02 // WHY FETCHLUMO IS DIFFERENT</span>
-            <h2>Why Fetchlumo is different</h2>
-            <p>Typical downloaders open a fixed number of connections and wait when one slows down. Fetchlumo adjusts to the server and shares remaining work so downloads finish together.</p>
-          </div>
-          <div class="section-accent-slot" data-accent="icosahedron" aria-hidden="true"></div>
+    <!-- How it works -->
+    <section class="band" id="how-it-works" aria-labelledby="how-title">
+      <div class="wrap">
+        <div class="grid section-head">
+          <p class="folio"><span class="folio-num">02</span> How it works</p>
+          <h2 id="how-title">Five stages from range split to verified file</h2>
+          <p class="section-intro">Fetchlumo splits the file into parallel byte ranges, lets idle workers take on the remaining ranges from slower lanes, checkpoints atomically, and verifies full coverage on completion.</p>
         </div>
 
-        <div class="diff-compare" id="diff-compare" aria-labelledby="diff-compare-title">
-          <div class="diff-compare-head">
-            <div>
-              <strong id="diff-compare-title" class="mono">ADAPTIVE &amp; TAIL-SHARING COMPARISON</strong>
-              <span class="sim-badge">ILLUSTRATION // NOT A BENCHMARK</span>
-            </div>
-            <div class="diff-compare-controls">
-              <button type="button" class="btn btn-sm btn-primary" id="diff-toggle">Pause</button>
-              <button type="button" class="btn btn-sm" id="diff-replay">Replay</button>
-            </div>
-          </div>
-
-          <div class="diff-phase-caption" id="diff-phase-caption" aria-live="polite">
-            1. Fetchlumo starts with 2 connections and adds more when speed is capped.
-          </div>
-
-          <div class="diff-lanes-grid">
-            <div class="diff-panel">
-              <div class="diff-panel-head">
-                <strong>Typical fixed connections</strong>
-                <span class="diff-status" id="diff-status-typical">Waiting on slow C3</span>
+        <div class="grid story" data-story>
+          <ol class="steps">
+            <li class="step" data-step="0">
+              <div class="step-copy">
+                <p class="step-num">Stage 01</p>
+                <h3>Split ranges</h3>
+                <p>Before opening parallel connections, Fetchlumo probes range support and divides the target file into contiguous byte intervals. Each lane tracks its own start, cursor, durable offset, and end.</p>
               </div>
-              <div class="diff-lanes" id="diff-lanes-typical">
-                <div class="diff-lane">
-                  <span class="diff-lane-label">C1</span>
-                  <div class="diff-lane-track"><div class="diff-lane-fill diff-fill-idle" data-typical-lane="0" style="width:100%"></div></div>
-                  <span class="diff-lane-pct" data-typical-pct="0">100%</span>
-                </div>
-                <div class="diff-lane">
-                  <span class="diff-lane-label">C2</span>
-                  <div class="diff-lane-track"><div class="diff-lane-fill diff-fill-idle" data-typical-lane="1" style="width:100%"></div></div>
-                  <span class="diff-lane-pct" data-typical-pct="1">100%</span>
-                </div>
-                <div class="diff-lane">
-                  <span class="diff-lane-label">C3</span>
-                  <div class="diff-lane-track"><div class="diff-lane-fill diff-fill-slow" data-typical-lane="2" style="width:62%"></div></div>
-                  <span class="diff-lane-pct" data-typical-pct="2">62%</span>
-                </div>
-                <div class="diff-lane">
-                  <span class="diff-lane-label">C4</span>
-                  <div class="diff-lane-track"><div class="diff-lane-fill diff-fill-idle" data-typical-lane="3" style="width:100%"></div></div>
-                  <span class="diff-lane-pct" data-typical-pct="3">100%</span>
-                </div>
+              <div class="step-figure" data-figure><svg class="diagram" viewBox="0 0 560 400" data-diagram="0" role="img" aria-label="Diagram: the full length of a file divided into contiguous byte ranges, each with its own start and end."></svg><p class="figure-caption" aria-hidden="true">Ranges together equal the full Content-Length</p></div>
+            </li>
+            <li class="step" data-step="1">
+              <div class="step-copy">
+                <p class="step-num">Stage 02</p>
+                <h3>Parallel streams</h3>
+                <p>Each lane opens an independent HTTP range request and streams incoming chunks directly to its assigned offset in the pre-allocated file map.</p>
               </div>
-              <p class="diff-panel-note">Fast connections sit idle while one slow segment drags the finish out.</p>
-            </div>
-
-            <div class="diff-panel diff-panel-accent">
-              <div class="diff-panel-head">
-                <strong>Fetchlumo</strong>
-                <span class="diff-status diff-status-accent" id="diff-status-fetchlumo">Finished together</span>
+              <div class="step-figure" data-figure><svg class="diagram" viewBox="0 0 560 400" data-diagram="1" role="img" aria-label="Diagram: lanes stream in parallel and write into their own offsets in the pre-allocated file."></svg><p class="figure-caption" aria-hidden="true">Each lane writes to its own offset</p></div>
+            </li>
+            <li class="step" data-step="2">
+              <div class="step-copy">
+                <p class="step-num">Stage 03</p>
+                <h3>Work-stealing rebalance</h3>
+                <p>When a fast lane finishes its assigned interval early, it inspects the slowest active lane and steals the tail half of its remaining range.</p>
               </div>
-              <div class="diff-lanes" id="diff-lanes-fetchlumo">
-                <div class="diff-lane">
-                  <span class="diff-lane-label">C1</span>
-                  <div class="diff-lane-track">
-                    <div class="diff-lane-fill diff-fill-active" data-fetchlumo-lane="0" style="width:100%"></div>
-                    <div class="diff-lane-share" data-fetchlumo-share="0" style="width:0%"></div>
-                  </div>
-                  <span class="diff-lane-pct" data-fetchlumo-pct="0">100%</span>
-                </div>
-                <div class="diff-lane">
-                  <span class="diff-lane-label">C2</span>
-                  <div class="diff-lane-track">
-                    <div class="diff-lane-fill diff-fill-active" data-fetchlumo-lane="1" style="width:100%"></div>
-                    <div class="diff-lane-share" data-fetchlumo-share="1" style="width:0%"></div>
-                  </div>
-                  <span class="diff-lane-pct" data-fetchlumo-pct="1">100%</span>
-                </div>
-                <div class="diff-lane">
-                  <span class="diff-lane-label">C3</span>
-                  <div class="diff-lane-track">
-                    <div class="diff-lane-fill diff-fill-active" data-fetchlumo-lane="2" style="width:100%"></div>
-                    <div class="diff-lane-share" data-fetchlumo-share="2" style="width:0%"></div>
-                  </div>
-                  <span class="diff-lane-pct" data-fetchlumo-pct="2">100%</span>
-                </div>
-                <div class="diff-lane">
-                  <span class="diff-lane-label">C4</span>
-                  <div class="diff-lane-track">
-                    <div class="diff-lane-fill diff-fill-active" data-fetchlumo-lane="3" style="width:100%"></div>
-                    <div class="diff-lane-share" data-fetchlumo-share="3" style="width:0%"></div>
-                  </div>
-                  <span class="diff-lane-pct" data-fetchlumo-pct="3">100%</span>
-                </div>
+              <div class="step-figure" data-figure><svg class="diagram" viewBox="0 0 560 400" data-diagram="2" role="img" aria-label="Diagram: a finished lane moves to the slowest lane and takes the tail half of its remaining range."></svg><p class="figure-caption" aria-hidden="true">A finished lane takes the tail half of the slowest</p></div>
+            </li>
+            <li class="step" data-step="3">
+              <div class="step-copy">
+                <p class="step-num">Stage 04</p>
+                <h3>Atomic checkpoint &amp; restart recovery</h3>
+                <p>Durable offsets flush periodically through a temporary write, a sync, and an atomic rename to <code>.jxstate</code>, keeping the previous generation as <code>.jxstate.bak</code>. On restart, only uncheckpointed <span class="nowrap">in-flight</span> bytes are dropped.</p>
               </div>
-              <p class="diff-panel-note">Starts lean, adds connections when helpful, and shares slow parts so all lanes finish together.</p>
-            </div>
-          </div>
-        </div>
+              <div class="step-figure" data-figure><svg class="diagram" viewBox="0 0 560 400" data-diagram="3" role="img" aria-label="Diagram: checkpointed bytes are kept while in-flight bytes are dropped. Offsets pass through temp, sync and rename into .jxstate, with .jxstate.bak as a fallback."></svg><p class="figure-caption" aria-hidden="true">Restarts resume from the last checkpoint</p></div>
+            </li>
+            <li class="step" data-step="4">
+              <div class="step-copy">
+                <p class="step-num">Stage 05</p>
+                <h3>Stitch &amp; verify</h3>
+                <p>Once every lane reaches its end offset, Fetchlumo verifies contiguous byte coverage (plus optional MD5/SHA-256 checksums) and removes temporary <code>.jxstate</code> files.</p>
+              </div>
+              <div class="step-figure" data-figure><svg class="diagram" viewBox="0 0 560 400" data-diagram="4" role="img" aria-label="Diagram: all ranges joined into one continuous file, with coverage verified, an optional checksum, and temporary state files removed."></svg><p class="figure-caption" aria-hidden="true">Coverage verified, state files cleaned up</p></div>
+            </li>
+          </ol>
 
-        <div class="diff-cards">
-          <article class="diff-card">
-            <span class="diff-card-num">01</span>
-            <h3>Adapts to server speed limits</h3>
-            <p>Adds connections when a server caps each one, and stops adding connections when they wouldn't help.</p>
-          </article>
-          <article class="diff-card">
-            <span class="diff-card-num">02</span>
-            <h3>Finish the last few percent faster</h3>
-            <p>When a connection finishes early, it helps with the slowest remaining part so downloads don't drag out at the end.</p>
-          </article>
-          <article class="diff-card">
-            <span class="diff-card-num">03</span>
-            <h3>Pick up after a crash</h3>
-            <p>Saves your progress along the way so restarts resume cleanly, and sets a damaged file aside if a supplied checksum fails.</p>
-          </article>
-          <article class="diff-card">
-            <span class="diff-card-num">04</span>
-            <h3>Windows &amp; Android</h3>
-            <p>Built on one shared engine. On Android, save mobile data and battery with Wi-Fi-only, low-battery pause, and charging-only options.</p>
-          </article>
-          <article class="diff-card">
-            <span class="diff-card-num">05</span>
-            <h3>LinkGrabber &amp; browser handoff</h3>
-            <p>Capture browser downloads and send links or media straight to Fetchlumo, then filter by file type and group into packages.</p>
-          </article>
-          <article class="diff-card">
-            <span class="diff-card-num">06</span>
-            <h3>Free, open source, no ads</h3>
-            <p>MIT-licensed and open source on GitHub, with no ads or paywalls.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="engine-showcase">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="eyebrow">03 // ENGINEERING SHOWCASE</span>
-            <h2>Five stages from range split to verified file</h2>
-          </div>
-          <p>Select any stage to inspect the mechanics and sync the live stream simulation above.</p>
-        </div>
-
-        <div class="showcase-grid">
-          <div class="showcase-steps" role="tablist" aria-label="Engine stages">
-            <button type="button" class="showcase-step is-active" data-stage="0" role="tab" aria-selected="true">
-              <span class="showcase-step-num">STAGE 01</span>
-              <span class="showcase-step-title">Split ranges</span>
-              <span class="showcase-step-desc">Content-Length is partitioned into N byte-range lanes (S1..Sn) with independent cursors.</span>
-            </button>
-            <button type="button" class="showcase-step" data-stage="1" role="tab" aria-selected="false">
-              <span class="showcase-step-num">STAGE 02</span>
-              <span class="showcase-step-title">Parallel streams</span>
-              <span class="showcase-step-desc">Each lane streams HTTP range responses into its assigned offset in the pre-allocated file map.</span>
-            </button>
-            <button type="button" class="showcase-step" data-stage="2" role="tab" aria-selected="false">
-              <span class="showcase-step-num">STAGE 03</span>
-              <span class="showcase-step-title">Work-stealing rebalance</span>
-              <span class="showcase-step-desc">When a fast lane finishes early, it steals the tail half of the slowest lane's remaining range.</span>
-            </button>
-            <button type="button" class="showcase-step" data-stage="3" role="tab" aria-selected="false">
-              <span class="showcase-step-num">STAGE 04</span>
-              <span class="showcase-step-title">Atomic checkpoint &amp; restart recovery</span>
-              <span class="showcase-step-desc">Durable offsets flush via temp -> sync -> rename to .jxstate; restarts drop only uncheckpointed bytes.</span>
-            </button>
-            <button type="button" class="showcase-step" data-stage="4" role="tab" aria-selected="false">
-              <span class="showcase-step-num">STAGE 05</span>
-              <span class="showcase-step-title">Stitch &amp; verify</span>
-              <span class="showcase-step-desc">Once all ranges report complete, coverage is verified (plus optional MD5/SHA-256) and state files clean up.</span>
-            </button>
-          </div>
-
-          <div class="showcase-stage-panel" id="showcase-detail" aria-live="polite">
-            <span class="eyebrow" id="showcase-detail-tag">STAGE 01 // RANGE PARTITIONING</span>
-            <h3 id="showcase-detail-title">Deterministic byte-range partitioning</h3>
-            <p id="showcase-detail-body">Before opening parallel connections, Fetchlumo probes range support and divides the target file into contiguous byte intervals. Each lane tracks its own start, cursor, durable offset, and end.</p>
-            <div class="showcase-diagram-wrap">
-              <canvas id="showcase-diagram-canvas" width="560" height="220" aria-label="Interactive engineering stage diagram"></canvas>
-            </div>
-            <div class="mono" style="font-size:12px; color:var(--text-dim); margin-top:12px;" id="showcase-detail-meta">
-              INVARIANT: sum(lane.end - lane.start) == Content-Length
+          <div class="story-aside" aria-hidden="true">
+            <div class="story-sticky" data-sticky>
+              <div class="story-progress" data-progress><span></span><span></span><span></span><span></span><span></span></div>
+              <div class="story-stack" data-stack></div>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="section" id="platforms">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="eyebrow">04 // PLATFORMS</span>
-            <h2>Windows desktop, Android, and browser handoff</h2>
-          </div>
-          <p>Shared Rust core across desktop and mobile, paired with a native WebExtension.</p>
-        </div>
-
-        <div class="grid-2">
-          <article class="panel">
-            <h3>Windows Desktop</h3>
-            <p>Native Rust engine with a Tauri UI, LinkGrabber filters and packages, categories, scheduler, system tray, and light/dark themes.</p>
-            <div class="device-frame">
-              <div class="device-bar" aria-hidden="true">
-                <span class="device-dot"></span><span class="device-dot"></span><span class="device-dot"></span>
-              </div>
-              <figure class="shot-frame" style="margin:0; border:0;">
-                <img src="assets/dark-main.png" alt="Fetchlumo Windows desktop main window in dark theme" width="1280" height="800" loading="lazy" />
-                <figcaption>Windows desktop main queue (example fixture data)</figcaption>
-              </figure>
-            </div>
-          </article>
-
-          <article class="panel">
-            <h3>Browser Extension</h3>
-            <p>Captures downloads from Chrome, Edge, and Firefox with capture policy filters, URL recapture, connection health status, video grab, and direct handoff to the desktop app.</p>
-            <div class="ext-mock" aria-label="Browser extension popup illustration">
-              <div class="ext-mock-head">
-                <strong>Fetchlumo Companion</strong>
-                <span class="sim-badge">Illustration</span>
-              </div>
-              <div class="ext-mock-row">
-                <span>Native Host</span>
-                <span style="color:var(--ok);">Connected</span>
-              </div>
-              <div class="ext-mock-row">
-                <span>Capture Policy</span>
-                <span>Auto (&gt;= 1 MiB)</span>
-              </div>
-              <div class="ext-mock-row">
-                <span>Detected Media</span>
-                <span>2 streams ready</span>
-              </div>
-              <div class="ext-mock-row">
-                <span>Last Handoff</span>
-                <span>ubuntu-24.04.iso</span>
-              </div>
-              <div class="ext-mock-row">
-                <span>Browsers</span>
-                <span>Chrome / Edge / Firefox</span>
-              </div>
-              <div class="ext-mock-row">
-                <span>Transport</span>
-                <span>Native Messaging</span>
-              </div>
-            </div>
-            <p class="mono" style="font-size:12px; color:var(--text-dim); margin:12px 0 0;">Supports URL recapture, site rules, and one-click video grab.</p>
-          </article>
-        </div>
-
-        <div class="panel" style="margin-top: 20px;">
-          <h3>Android (<code>com.fetchlumo.app</code>)</h3>
-          <p>
-            Material 3 UI with pause/resume, categories/filters, foreground service notification, and Wi-Fi-only mode.
-            <strong>Status:</strong> Android source is in the repository; the latest public release (v0.1.15) does not attach an APK. Emulator qualification passed for <code>com.fetchlumo.app.debug</code>; physical device testing and release signing are pending.
-          </p>
-          <div class="android-trio">
-            <figure class="shot-frame">
-              <img src="assets/android-home.png" alt="Fetchlumo Android downloads screen" width="540" height="1170" loading="lazy" />
-              <figcaption>Android Downloads</figcaption>
-            </figure>
-            <figure class="shot-frame">
-              <img src="assets/android-add-download.png" alt="Fetchlumo Android add download screen" width="540" height="1170" loading="lazy" />
-              <figcaption>Add Download</figcaption>
-            </figure>
-            <figure class="shot-frame">
-              <img src="assets/android-settings.png" alt="Fetchlumo Android settings screen" width="540" height="1170" loading="lazy" />
-              <figcaption>Settings &amp; Wi-Fi-only</figcaption>
-            </figure>
-          </div>
-        </div>
+    <!-- Differences -->
+    <section class="section wrap" id="different" aria-labelledby="diff-title">
+      <div class="grid section-head">
+        <p class="folio"><span class="folio-num">03</span> The difference</p>
+        <h2 id="diff-title">Why Fetchlumo is different</h2>
+        <p class="section-intro">Typical downloaders open a fixed number of connections and wait when one slows down. Fetchlumo adjusts to the server and shares remaining work so downloads finish together.</p>
       </div>
+
+      <ol class="ledger">
+        <li class="grid"><span class="ledger-num" aria-hidden="true">01</span><h3>Adapts to server speed limits</h3><p>Adds connections when a server caps each one, and stops adding connections when they wouldn't help.</p></li>
+        <li class="grid"><span class="ledger-num" aria-hidden="true">02</span><h3>Finish the last few percent faster</h3><p>When a connection finishes early, it helps with the slowest remaining part so downloads don't drag out at the end.</p></li>
+        <li class="grid"><span class="ledger-num" aria-hidden="true">03</span><h3>Pick up after a crash</h3><p>Saves your progress along the way so restarts resume cleanly, and sets a damaged file aside if a supplied checksum fails.</p></li>
+        <li class="grid"><span class="ledger-num" aria-hidden="true">04</span><h3>Windows &amp; Android</h3><p>Built on one shared engine. On Android, save mobile data and battery with Wi-Fi-only, low-battery pause, and charging-only options. <a href="#android-title">See Android status</a>.</p></li>
+        <li class="grid"><span class="ledger-num" aria-hidden="true">05</span><h3>LinkGrabber &amp; browser handoff</h3><p>Capture browser downloads and send links or media straight to Fetchlumo, then filter by file type and group into packages.</p></li>
+        <li class="grid"><span class="ledger-num" aria-hidden="true">06</span><h3>Free, open source, no ads</h3><p>MIT-licensed and open source <a href="https://github.com/Darkhorse31/fetchlumo">on GitHub</a>, with no ads or paywalls.</p></li>
+      </ol>
     </section>
 
-    <section class="section" id="media-platforms">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="eyebrow">05 // MEDIA &amp; TORRENTS</span>
-            <h2 id="media-platforms-title">Media preview and BitTorrent</h2>
-          </div>
-          <p>Inspect video/audio formats before downloading, or fetch legal torrents via <code>librqbit</code>.</p>
-        </div>
+    <!-- Showcase -->
+    <section class="section wrap showcase" id="showcase" aria-labelledby="showcase-title">
+      <div class="grid section-head">
+        <p class="folio"><span class="folio-num">04</span> The apps</p>
+        <h2 id="showcase-title">One shared engine on desktop and mobile</h2>
+        <p class="section-intro"><a class="arrow-link" href="screenshots.html">See all screenshots</a></p>
+      </div>
 
-        <div class="grid-2 media-grid">
-          <div class="panel">
-            <h3>Video &amp; Audio Format Selection</h3>
-            <p>Preview available resolutions, codecs, and audio tracks, then queue the exact stream you want with optional checksum verification.</p>
-            <ul class="clean-list">
-              <li>Format and quality picker before transfer starts</li>
-              <li>Audio-only extraction and container selection</li>
-              <li>Works with browser extension video grab</li>
-            </ul>
+      <article class="exhibit" aria-labelledby="desk-title">
+        <div class="grid exhibit-head">
+          <h3 id="desk-title">Windows desktop</h3>
+          <p>A native Rust engine with LinkGrabber filters and packages, categories, a scheduler, system tray, and light and dark themes.</p>
+          <div class="switch" role="group" aria-label="Desktop screenshot theme" data-theme-switch hidden>
+            <button type="button" aria-pressed="true" data-shot="light">Light</button>
+            <button type="button" aria-pressed="false" data-shot="dark">Dark</button>
           </div>
-          <figure class="shot-frame">
-            <img src="assets/video-preview-dark.png" alt="Fetchlumo video format and quality selection dialog" width="1280" height="800" loading="lazy" />
-            <figcaption>Video format and quality selection</figcaption>
+        </div>
+        <figure class="plate">
+          <div class="plinth plinth-wide">
+            <img class="shot" data-desktop-shot src="assets/light-main.png" alt="Fetchlumo Windows desktop main window in light theme" width="1280" height="800" loading="lazy" decoding="async" />
+          </div>
+          <figcaption><span data-desktop-caption>Windows desktop main queue, light theme</span><span>Example fixture data</span></figcaption>
+        </figure>
+      </article>
+
+      <article class="grid exhibit exhibit-split" aria-labelledby="android-title">
+        <div class="exhibit-copy">
+          <h3 id="android-title">Android</h3>
+          <p>Pause and resume, categories and filters, a foreground service notification, and Wi-Fi-only mode.</p>
+          <p class="caveat"><strong>Status:</strong> Android source is in the repository; the latest public release (v0.1.15) does not attach an APK. Emulator qualification passed for <code>com.fetchlumo.app.debug</code>; physical device testing and release signing are pending.</p>
+        </div>
+        <div class="plinth phones" data-phones>
+          <figure>
+            <div class="phone"><img src="assets/android-home.png" alt="Fetchlumo Android downloads screen" width="1080" height="2400" loading="lazy" decoding="async" /></div>
+            <figcaption>Android Downloads</figcaption>
+          </figure>
+          <figure>
+            <div class="phone"><img src="assets/android-add-download.png" alt="Fetchlumo Android add download screen" width="1080" height="2400" loading="lazy" decoding="async" /></div>
+            <figcaption>Add Download</figcaption>
+          </figure>
+          <figure>
+            <div class="phone"><img src="assets/android-settings.png" alt="Fetchlumo Android settings screen" width="1080" height="2400" loading="lazy" decoding="async" /></div>
+            <figcaption>Settings &amp; Wi-Fi-only</figcaption>
           </figure>
         </div>
-      </div>
+      </article>
     </section>
 
-    <section class="section" id="performance">
-      <div class="container">
-        <div class="section-head section-head-with-accent">
+    <!-- Closing -->
+    <section class="closing wrap" id="get" aria-labelledby="closing-title">
+      <div class="grid section-head">
+        <p class="folio"><span class="folio-num">05</span> Get Fetchlumo</p>
+        <h2 id="closing-title">Follow development on GitHub</h2>
+      </div>
+
+      <div class="grid closing-body">
+        <dl class="platforms">
           <div>
-            <span class="eyebrow">06 // CORE PERFORMANCE</span>
-            <h2 id="performance-title">How Fetchlumo's Rust core increases speed</h2>
-            <p>Parallel HTTP byte-range splitting, dynamic slow-tail work-stealing, adaptive connection auto-tuning, and low-overhead buffered writes. Historical measurements recorded 2026-11-13 on a single Windows host; internet throughput varies. See <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/README.md">README.md</a> and <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/docs/BENCHMARK.md">docs/BENCHMARK.md</a> for method details.</p>
+            <dt>Windows</dt>
+            <dd>NSIS installer and portable zip. <a href="install.html">Read the install guide</a>.</dd>
           </div>
-          <div class="section-accent-slot" data-accent="torus" aria-hidden="true"></div>
-        </div>
-
-        <div class="perf-grid">
-          <div class="perf-card">
-            <h3>Core acceleration pipeline</h3>
-            <p class="perf-card-sub">Four mechanisms documented in the Rust engine work together to saturate available bandwidth without stalling on slow connections.</p>
-            <svg class="perf-diagram" viewBox="0 0 560 250" role="img" aria-label="Fetchlumo Rust core acceleration pipeline: multi-stream byte-range splitting, slow-tail work-stealing, adaptive auto-tuning from 8 up to 16 connections, and persistent buffered writes">
-              <rect x="8" y="10" width="260" height="106" rx="8" class="diag-box" />
-              <text x="22" y="34" class="diag-num">01</text>
-              <text x="48" y="34" class="diag-title">Multi-stream byte-range splitting</text>
-              <text x="22" y="56" class="diag-text">One file is split into parallel HTTP</text>
-              <text x="22" y="73" class="diag-text">Range requests so multiple TCP</text>
-              <text x="22" y="90" class="diag-text">streams transfer concurrently.</text>
-
-              <rect x="292" y="10" width="260" height="106" rx="8" class="diag-box" />
-              <text x="306" y="34" class="diag-num">02</text>
-              <text x="332" y="34" class="diag-title">Dynamic slow-tail work-stealing</text>
-              <text x="306" y="56" class="diag-text">When a worker finishes early, it</text>
-              <text x="306" y="73" class="diag-text">steals remaining byte ranges from</text>
-              <text x="306" y="90" class="diag-text">slower lanes to eliminate tail lag.</text>
-
-              <rect x="8" y="132" width="260" height="106" rx="8" class="diag-box" />
-              <text x="22" y="156" class="diag-num">03</text>
-              <text x="48" y="156" class="diag-title">Adaptive connection auto-tuning</text>
-              <text x="22" y="178" class="diag-text">Auto mode starts at 8 connections,</text>
-              <text x="22" y="195" class="diag-text">probes wider concurrency up to 16,</text>
-              <text x="22" y="212" class="diag-text">and reverts trials that do not help.</text>
-
-              <rect x="292" y="132" width="260" height="106" rx="8" class="diag-box" />
-              <text x="306" y="156" class="diag-num">04</text>
-              <text x="332" y="156" class="diag-title">Low-overhead Rust engine</text>
-              <text x="306" y="178" class="diag-text">Persistent buffered writes and fewer</text>
-              <text x="306" y="195" class="diag-text">metadata requests keep disk and</text>
-              <text x="306" y="212" class="diag-text">CPU overhead minimal.</text>
-            </svg>
-            <div class="perf-pipeline-list">
-              <div class="perf-pipeline-item">
-                <span class="perf-pipeline-num">01</span>
-                <div>
-                  <div class="perf-pipeline-title">Multi-stream byte-range splitting</div>
-                  <div class="perf-pipeline-text">One file is split into parallel HTTP Range requests so multiple TCP streams transfer concurrently.</div>
-                </div>
-              </div>
-              <div class="perf-pipeline-item">
-                <span class="perf-pipeline-num">02</span>
-                <div>
-                  <div class="perf-pipeline-title">Dynamic slow-tail work-stealing</div>
-                  <div class="perf-pipeline-text">When a worker finishes early, it steals remaining byte ranges from slower lanes to eliminate tail lag.</div>
-                </div>
-              </div>
-              <div class="perf-pipeline-item">
-                <span class="perf-pipeline-num">03</span>
-                <div>
-                  <div class="perf-pipeline-title">Adaptive connection auto-tuning</div>
-                  <div class="perf-pipeline-text">Auto mode starts at 8 connections, probes wider concurrency up to 16, and reverts trials that do not help.</div>
-                </div>
-              </div>
-              <div class="perf-pipeline-item">
-                <span class="perf-pipeline-num">04</span>
-                <div>
-                  <div class="perf-pipeline-title">Low-overhead Rust engine</div>
-                  <div class="perf-pipeline-text">Persistent buffered writes and fewer metadata requests keep disk and CPU overhead minimal.</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="perf-card">
-            <h3>Fetchlumo core speedup (v0.1.2 &rarr; v0.1.3)</h3>
-            <p class="perf-card-sub">Same Windows PC, Hetzner 100 MiB payloads, median of 3 runs with 30s cooldowns (2026-11-13).</p>
-            <div class="perf-chart" role="img" aria-label="Bar chart comparing Fetchlumo auto v0.1.2 baseline against v0.1.3: Singapore 5.52 to 24.59 MB/s, Falkenstein 5.36 to 10.13 MB/s">
-              <div class="perf-chart-group">
-                <div class="perf-chart-label">Singapore (Hetzner 100 MiB)</div>
-                <div class="perf-bar-row">
-                  <span class="perf-bar-ver">v0.1.2</span>
-                  <div class="perf-bar-track"><div class="perf-bar-fill perf-bar-base" style="width: 22.4%"></div></div>
-                  <span class="perf-bar-val">5.52 MB/s</span>
-                </div>
-                <div class="perf-bar-row">
-                  <span class="perf-bar-ver">v0.1.3</span>
-                  <div class="perf-bar-track"><div class="perf-bar-fill perf-bar-new" style="width: 100%"></div></div>
-                  <span class="perf-bar-val">24.59 MB/s</span>
-                </div>
-              </div>
-              <div class="perf-chart-group">
-                <div class="perf-chart-label">Falkenstein (Hetzner 100 MiB)</div>
-                <div class="perf-bar-row">
-                  <span class="perf-bar-ver">v0.1.2</span>
-                  <div class="perf-bar-track"><div class="perf-bar-fill perf-bar-base" style="width: 21.8%"></div></div>
-                  <span class="perf-bar-val">5.36 MB/s</span>
-                </div>
-                <div class="perf-bar-row">
-                  <span class="perf-bar-ver">v0.1.3</span>
-                  <div class="perf-bar-track"><div class="perf-bar-fill perf-bar-new" style="width: 41.2%"></div></div>
-                  <span class="perf-bar-val">10.13 MB/s</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Protocol &amp; Version</th>
-                <th>Target / Payload</th>
-                <th>Published Median</th>
-                <th>Notes</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td data-label="Protocol &amp; Version">HTTP auto (v0.1.2 baseline)</td>
-                <td data-label="Target / Payload">Singapore (Hetzner 100 MiB)</td>
-                <td data-label="Published Median">5.52 MB/s</td>
-                <td data-label="Notes">Median of 3 runs, 30s cooldowns (2026-11-13)</td>
-              </tr>
-              <tr>
-                <td data-label="Protocol &amp; Version">HTTP auto (v0.1.3)</td>
-                <td data-label="Target / Payload">Singapore (Hetzner 100 MiB)</td>
-                <td data-label="Published Median"><strong>24.59 MB/s</strong></td>
-                <td data-label="Notes">Median of 3 runs, 30s cooldowns (2026-11-13)</td>
-              </tr>
-              <tr>
-                <td data-label="Protocol &amp; Version">HTTP auto (v0.1.2 baseline)</td>
-                <td data-label="Target / Payload">Falkenstein (Hetzner 100 MiB)</td>
-                <td data-label="Published Median">5.36 MB/s</td>
-                <td data-label="Notes">Median of 3 runs, 30s cooldowns (2026-11-13)</td>
-              </tr>
-              <tr>
-                <td data-label="Protocol &amp; Version">HTTP auto (v0.1.3)</td>
-                <td data-label="Target / Payload">Falkenstein (Hetzner 100 MiB)</td>
-                <td data-label="Published Median"><strong>10.13 MB/s</strong></td>
-                <td data-label="Notes">Median of 3 runs, 30s cooldowns (2026-11-13)</td>
-              </tr>
-              <tr>
-                <td data-label="Protocol &amp; Version">BitTorrent (v0.1.8)</td>
-                <td data-label="Target / Payload">Debian 13.7.0 amd64 netinst (~756 MiB)</td>
-                <td data-label="Published Median"><strong>~50 MiB/s</strong> (~16.4 s)</td>
-                <td data-label="Notes">Median of 3 runs, ~282 ms metadata via <code>librqbit</code></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="highlights">
-      <div class="container">
-        <div class="section-head">
           <div>
-            <span class="eyebrow">07 // CAPABILITIES</span>
-            <h2>Built for recovery and predictability</h2>
+            <dt>Android</dt>
+            <dd>Source in the repository. The latest public release (v0.1.15) does not attach an APK.</dd>
           </div>
-        </div>
+          <div>
+            <dt>Browser extension</dt>
+            <dd>Captures downloads with policy filters and hands them off directly to the desktop app.</dd>
+          </div>
+        </dl>
 
-        <div class="editorial-rows">
-          <div class="editorial-row">
-            <div class="editorial-num">01</div>
-            <div>
-              <h3>Atomic State</h3>
-            </div>
-            <div>
-              <p>Periodic <code>.jxstate</code> checkpoints use write-temp, sync, and rename, keeping <code>.jxstate.bak</code> as a fallback so restarts only drop uncheckpointed in-flight bytes.</p>
-            </div>
+        <div class="closing-cta">
+          <p class="lead">Fetchlumo is open-source software under the MIT License. Report issues, inspect the Rust engine, or track v0.2 progress in the repository.</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="https://github.com/Darkhorse31/fetchlumo/releases/latest">
+              Download v0.1.15 (Windows)
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2v10M3.5 7.5 8 12l4.5-4.5M3 14.5h10" /></svg>
+            </a>
+            <a class="btn btn-quiet" href="https://github.com/Darkhorse31/fetchlumo">View repository</a>
           </div>
-          <div class="editorial-row">
-            <div class="editorial-num">02</div>
-            <div>
-              <h3>Adaptive Tuning</h3>
-            </div>
-            <div>
-              <p>Tests wider connection counts when ranges are supported and reverts trials that do not improve throughput, while idle workers steal tail ranges from slower lanes.</p>
-            </div>
-          </div>
-          <div class="editorial-row">
-            <div class="editorial-num">03</div>
-            <div>
-              <h3>Local-First Privacy</h3>
-            </div>
-            <div>
-              <p>Open source under the MIT License—inspect and build the source code yourself on Windows and Android.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="sponsor">
-      <div class="container">
-        <div class="panel panel-with-accent">
-          <div class="panel-accent-body">
-            <span class="eyebrow">08 // OPEN SOURCE</span>
-            <h2>Follow development on GitHub</h2>
-            <p>Fetchlumo is open-source software under the MIT License. Report issues, inspect the Rust engine, or track v0.2 progress in the repository.</p>
-            <div class="hero-cta" style="margin-top: 14px; margin-bottom: 0;">
-              <a class="btn btn-primary" href="https://github.com/Darkhorse31/fetchlumo">View repository</a>
-              <a class="btn" href="https://github.com/Darkhorse31/fetchlumo/releases/latest">Releases (v0.1.15)</a>
-              <a class="btn" href="https://github.com/sponsors/Darkhorse31">Sponsor on GitHub</a>
-            </div>
-          </div>
-          <div class="section-accent-slot" data-accent="cube" aria-hidden="true"></div>
+          <ul class="link-row">
+            <li><a href="https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.2.0-beta.1">v0.2.0-beta.1 preview</a></li>
+            <li><a href="https://github.com/sponsors/Darkhorse31">Sponsor on GitHub</a></li>
+            <li><a href="features.html">Explore features</a></li>
+          </ul>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <span>Fetchlumo — Reliable, fast downloads on Windows and Android. (MIT License)</span>
-      <div class="footer-links">
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <p>Fetchlumo — Reliable, fast downloads on Windows and Android. (MIT License)</p>
+      <nav aria-label="Footer">
         <a href="features.html">Features</a>
         <a href="install.html">Install</a>
         <a href="screenshots.html">Screenshots</a>
         <a href="faq.html">FAQ</a>
         <a href="story/">Story</a>
         <a href="https://github.com/Darkhorse31/fetchlumo">GitHub</a>
-      </div>
+      </nav>
     </div>
   </footer>
-
-  <script src="js/main.js"></script>
-  <script src="js/engine-sim.js"></script>
-  <script type="module" src="js/three-scene.js"></script>
 </body>
 </html>
