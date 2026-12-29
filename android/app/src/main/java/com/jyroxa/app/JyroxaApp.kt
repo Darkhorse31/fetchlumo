@@ -8,8 +8,10 @@ import com.jyroxa.app.data.repository.AesGcmStorageCipher
 import com.jyroxa.app.data.repository.DownloadRepository
 import com.jyroxa.app.data.repository.LinkProbeRepository
 import com.jyroxa.app.data.repository.androidKeystoreKey
+import com.jyroxa.app.service.DownloadService
 import com.jyroxa.app.util.BatteryMonitor
 import com.jyroxa.app.util.NetworkMonitor
+import com.jyroxa.app.service.ResultNotificationHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -58,7 +60,8 @@ class JyroxaApp : Application() {
             storageFile = cacheFile,
             networkMonitor = networkMonitor,
             cipher = AesGcmStorageCipher(::androidKeystoreKey),
-            batteryMonitor = batteryMonitor
+            batteryMonitor = batteryMonitor,
+            onResultNotificationCleared = { id -> DownloadService.cancelResultNotification(this, id) }
         )
         downloadRepository.setWifiOnlyEnforced(_settings.value.wifiOnly)
         downloadRepository.setBatteryPolicy(
@@ -100,7 +103,14 @@ class JyroxaApp : Application() {
     }
 
     fun updateSettings(newSettings: AppSettings) {
+        val previousSettings = _settings.value
         _settings.value = newSettings
+        ResultNotificationHelper.syncExistingResultNotifications(
+            context = this,
+            downloads = downloadRepository.downloads.value,
+            previousSettings = previousSettings,
+            newSettings = newSettings
+        )
         downloadRepository.setWifiOnlyEnforced(newSettings.wifiOnly)
         downloadRepository.setBatteryPolicy(
             pauseOnLowBattery = newSettings.pauseOnLowBattery,

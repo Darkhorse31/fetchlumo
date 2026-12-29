@@ -51,7 +51,8 @@ class DownloadRepository(
     private val cipher: StorageCipher? = null,
     private val engine: TransferEngine = JyroxaNative,
     private val persistDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val batteryMonitor: BatteryState? = null
+    private val batteryMonitor: BatteryState? = null,
+    private val onResultNotificationCleared: ((Long) -> Unit)? = null
 ) {
     companion object {
         private const val TAG = "DownloadRepository"
@@ -562,6 +563,7 @@ class DownloadRepository(
     @Synchronized
     fun retryDownload(id: Long) {
         if (_downloads.value.none { it.id == id && it.state == DownloadState.FAILED }) return
+        onResultNotificationCleared?.invoke(id)
         nativeHandles.remove(id)?.let { engine.cancel(it) }
         ewmaSpeedMap.remove(id)
         resumeDownload(id)
@@ -570,6 +572,7 @@ class DownloadRepository(
     @Synchronized
     fun deleteDownload(id: Long, deleteFile: Boolean = false) {
         val target = _downloads.value.find { it.id == id }
+        onResultNotificationCleared?.invoke(id)
         pausedByWifiOnly.remove(id)
         pausedByBattery.remove(id)
         ewmaSpeedMap.remove(id)

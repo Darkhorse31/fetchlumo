@@ -360,6 +360,33 @@ fun SettingsScreen(
                         }
                     }
                 }
+
+                NotificationToggleRow(
+                    title = stringResource(R.string.settings_notify_completion_title),
+                    description = stringResource(R.string.settings_notify_completion_desc),
+                    checked = settings.notifyOnCompletion,
+                    onCheckedChange = { checked ->
+                        app.updateSettings(settings.copy(notifyOnCompletion = checked))
+                    }
+                )
+
+                NotificationToggleRow(
+                    title = stringResource(R.string.settings_notify_failure_title),
+                    description = stringResource(R.string.settings_notify_failure_desc),
+                    checked = settings.notifyOnFailure,
+                    onCheckedChange = { checked ->
+                        app.updateSettings(settings.copy(notifyOnFailure = checked))
+                    }
+                )
+
+                NotificationToggleRow(
+                    title = stringResource(R.string.settings_notify_privacy_title),
+                    description = stringResource(R.string.settings_notify_privacy_desc),
+                    checked = settings.notificationPrivacyMode,
+                    onCheckedChange = { checked ->
+                        app.updateSettings(settings.copy(notificationPrivacyMode = checked))
+                    }
+                )
             }
 
             // Clipboard Detection Settings
@@ -432,6 +459,37 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun NotificationToggleRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge
+            )
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange
+        )
     }
 }
 
