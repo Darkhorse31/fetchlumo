@@ -83,12 +83,28 @@
         <div class="sim-panel" aria-labelledby="sim-title">
           <div class="sim-header">
             <strong id="sim-title" class="mono">MULTI-STREAM ENGINE</strong>
-            <span class="sim-badge">SIMULATION // MECHANICS ILLUSTRATION</span>
+            <div class="hero-view-switch" role="group" aria-label="Hero visual mode">
+              <button type="button" class="btn btn-sm" data-hero-view="3d" aria-pressed="false">3D View</button>
+              <button type="button" class="btn btn-sm is-active" data-hero-view="sim" aria-pressed="true">Simulation</button>
+            </div>
           </div>
 
-          <div class="sim-canvas-wrap">
-            <canvas id="engine-sim-canvas" width="520" height="200" aria-label="Interactive multi-stream download engine simulation"></canvas>
+          <div id="hero-view-3d" class="hero-view-pane" hidden>
+            <div id="hero-three-wrap" class="hero-three-wrap">
+              <button type="button" class="btn btn-sm hero-three-pause" id="hero-three-pause" aria-pressed="false">Pause</button>
+            </div>
+            <p class="hero-three-caption">
+              3D illustration: parallel byte-range streams assembling into a verified file block.
+            </p>
           </div>
+
+          <div id="hero-view-sim" class="hero-view-pane">
+            <div class="sim-badge-row">
+              <span class="sim-badge mono">SIMULATION // MECHANICS ILLUSTRATION</span>
+            </div>
+            <div class="sim-canvas-wrap">
+              <canvas id="engine-sim-canvas" width="520" height="200" aria-label="Interactive multi-stream download engine simulation"></canvas>
+            </div>
 
           <div class="sim-controls">
             <button type="button" class="btn btn-sm btn-primary" id="sim-toggle">Pause</button>
@@ -153,18 +169,20 @@
             (4) On restart, drops only uncheckpointed in-flight bytes and resumes.
             (5) Verifies full range coverage on completion (plus optional MD5/SHA-256 when supplied).
           </div>
+          </div>
         </div>
       </div>
     </section>
 
     <section class="section" id="differentiation">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head section-head-with-accent">
           <div>
             <span class="eyebrow">02 // WHY FETCHLUMO IS DIFFERENT</span>
             <h2>Why Fetchlumo is different</h2>
+            <p>Typical downloaders open a fixed number of connections and wait when one slows down. Fetchlumo adjusts to the server and shares remaining work so downloads finish together.</p>
           </div>
-          <p>Typical downloaders open a fixed number of connections and wait when one slows down. Fetchlumo adjusts to the server and shares remaining work so downloads finish together.</p>
+          <div class="section-accent-slot" data-accent="icosahedron" aria-hidden="true"></div>
         </div>
 
         <div class="diff-compare" id="diff-compare" aria-labelledby="diff-compare-title">
@@ -463,12 +481,13 @@
 
     <section class="section" id="performance">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head section-head-with-accent">
           <div>
             <span class="eyebrow">06 // CORE PERFORMANCE</span>
             <h2 id="performance-title">How Fetchlumo's Rust core increases speed</h2>
+            <p>Parallel HTTP byte-range splitting, dynamic slow-tail work-stealing, adaptive connection auto-tuning, and low-overhead buffered writes. Historical measurements recorded 2026-11-13 on a single Windows host; internet throughput varies. See <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/README.md">README.md</a> and <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/docs/BENCHMARK.md">docs/BENCHMARK.md</a> for method details.</p>
           </div>
-          <p>Parallel HTTP byte-range splitting, dynamic slow-tail work-stealing, adaptive connection auto-tuning, and low-overhead buffered writes. Historical measurements recorded 2026-11-13 on a single Windows host; internet throughput varies. See <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/README.md">README.md</a> and <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/docs/BENCHMARK.md">docs/BENCHMARK.md</a> for method details.</p>
+          <div class="section-accent-slot" data-accent="torus" aria-hidden="true"></div>
         </div>
 
         <div class="perf-grid">
@@ -660,15 +679,18 @@
 
     <section class="section" id="sponsor">
       <div class="container">
-        <div class="panel">
-          <span class="eyebrow">08 // OPEN SOURCE</span>
-          <h2>Follow development on GitHub</h2>
-          <p>Fetchlumo is open-source software under the MIT License. Report issues, inspect the Rust engine, or track v0.2 progress in the repository.</p>
-          <div class="hero-cta" style="margin-top: 14px; margin-bottom: 0;">
-            <a class="btn btn-primary" href="https://github.com/Darkhorse31/fetchlumo">View repository</a>
-            <a class="btn" href="https://github.com/Darkhorse31/fetchlumo/releases/latest">Releases (v0.1.15)</a>
-            <a class="btn" href="https://github.com/sponsors/Darkhorse31">Sponsor on GitHub</a>
+        <div class="panel panel-with-accent">
+          <div class="panel-accent-body">
+            <span class="eyebrow">08 // OPEN SOURCE</span>
+            <h2>Follow development on GitHub</h2>
+            <p>Fetchlumo is open-source software under the MIT License. Report issues, inspect the Rust engine, or track v0.2 progress in the repository.</p>
+            <div class="hero-cta" style="margin-top: 14px; margin-bottom: 0;">
+              <a class="btn btn-primary" href="https://github.com/Darkhorse31/fetchlumo">View repository</a>
+              <a class="btn" href="https://github.com/Darkhorse31/fetchlumo/releases/latest">Releases (v0.1.15)</a>
+              <a class="btn" href="https://github.com/sponsors/Darkhorse31">Sponsor on GitHub</a>
+            </div>
           </div>
+          <div class="section-accent-slot" data-accent="cube" aria-hidden="true"></div>
         </div>
       </div>
     </section>
@@ -689,5 +711,6 @@
 
   <script src="js/main.js"></script>
   <script src="js/engine-sim.js"></script>
+  <script type="module" src="js/three-scene.js"></script>
 </body>
 </html>
