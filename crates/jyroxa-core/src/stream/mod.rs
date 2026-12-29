@@ -1,5 +1,6 @@
 //! HLS / DASH manifest parsing and parallel segment download.
 
+mod cache;
 mod dash;
 mod hls;
 mod runner;
