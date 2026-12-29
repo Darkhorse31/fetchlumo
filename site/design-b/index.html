@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Fetchlumo — Faster downloads. Reliable from start to finish.</title>
+  <meta name="description" content="Fetchlumo is a free, open-source download manager. Adaptive connections, smart tail sharing, and crash-safe resume." />
+  <meta name="color-scheme" content="light" />
+  <link rel="icon" href="../assets/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="main.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <div class="masthead-brand">
+        <a class="brand" href="../index.html">
+          <img src="../assets/logo.svg" alt="Fetchlumo logo" width="28" height="28" />
+          <span>Fetchlumo</span>
+        </a>
+        <span class="preview-badge">Design B preview</span>
+      </div>
+      <nav class="nav" aria-label="Primary">
+        <a href="../index.html">Overview</a>
+        <a href="../features.html">Features</a>
+        <a href="../install.html">Install</a>
+        <a href="../screenshots.html">Screenshots</a>
+        <a href="../faq.html">FAQ</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- Hero -->
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <p class="folio"><span class="folio-num">01</span> Open-source download manager</p>
+      <h1 id="hero-title">Faster downloads. <span>Reliable from start to finish.</span></h1>
+
+      <div class="grid hero-body">
+        <p class="lead">Most downloaders open a fixed number of connections and leave you waiting when one slows down. Fetchlumo adapts to server speed limits, shares slow remaining parts so downloads don't drag out at 99%, and keeps your progress safe across restarts.</p>
+
+        <div class="hero-actions">
+          <div class="actions">
+            <a class="btn btn-primary" href="https://github.com/Darkhorse31/fetchlumo/releases/latest">
+              Download v0.1.15 (Windows)
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2v10M3.5 7.5 8 12l4.5-4.5M3 14.5h10" /></svg>
+            </a>
+            <a class="btn btn-quiet" href="https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.2.0-beta.1">Try the v0.2.0-beta.1 preview</a>
+          </div>
+          <div class="release-note">
+            <p>Latest stable release: v0.1.15 (Windows NSIS installer &amp; portable zip, MIT).</p>
+            <p>Newer features shown on this page arrive with v0.2 — <a href="https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.2.0-beta.1">try the v0.2.0-beta.1 preview</a> (unsigned preview for Windows and Android).</p>
+          </div>
+        </div>
+      </div>
+
+      <figure class="streams" data-streams>
+        <div class="streams-head">
+          <p class="streams-title">Adaptive streams, one finished file</p>
+          <div class="streams-meta">
+            <span>Illustration, not a benchmark</span>
+            <button type="button" class="text-btn" data-streams-toggle hidden>Pause<span class="sr-only"> animation</span></button>
+          </div>
+        </div>
+        <div class="streams-stage">
+          <canvas data-streams-canvas role="img" aria-label="Illustration of a file being assembled from several streams. A few lanes start, more lanes join, a lane that finishes early takes over part of the slowest lane, and all lanes finish together and converge into one complete file."></canvas>
+        </div>
+        <ol class="phases" data-phases>
+          <li data-phase="0">Starts lean</li>
+          <li data-phase="1">Adds connections when helpful</li>
+          <li data-phase="2">Shares the slowest part <span class="swatch" aria-hidden="true"></span></li>
+          <li data-phase="3">Finishes together</li>
+        </ol>
+        <figcaption class="sr-only">Starts lean, adds connections when helpful, and shares slow parts so all lanes finish together.</figcaption>
+      </figure>
+    </section>
+
+    <!-- How it works -->
+    <section class="band" id="how-it-works" aria-labelledby="how-title">
+      <div class="wrap">
+        <div class="grid section-head">
+          <p class="folio"><span class="folio-num">02</span> How it works</p>
+          <h2 id="how-title">Five stages from range split to verified file</h2>
+          <p class="section-intro">Fetchlumo splits the file into parallel byte ranges, lets idle workers take on the remaining ranges from slower lanes, checkpoints atomically, and verifies full coverage on completion.</p>
+        </div>
+
+        <div class="grid story" data-story>
+          <ol class="steps">
+            <li class="step" data-step="0">
+              <div class="step-copy">
+                <p class="step-num">Stage 01</p>
+                <h3>Split ranges</h3>
+                <p>Before opening parallel connections, Fetchlumo probes range support and divides the target file into contiguous byte intervals. Each lane tracks its own start, cursor, durable offset, and end.</p>
+              </div>
+              <div class="step-figure" data-figure><svg class="diagram" viewBox="0 0 560 400" data-diagram="0" role="img" aria-label="Diagram: the full length of a file divided into contiguous byte ranges, each with its own start and end."></svg><p class="figure-caption" aria-hidden="true">Ranges together equal the full Content-Length</p></div>
+            </li>
+            <li class="step" data-step="1">
+              <div class="step-copy">
+                <p class="step-num">Stage 02</p>
+                <h3>Parallel streams</h3>
+                <p>Each lane opens an independent HTTP range request and streams incoming chunks directly to its assigned offset in the pre-allocated file map.</p>
+              </div>
+              <div class="step-figure" data-figure><svg class="diagram" viewBox="0 0 560 400" data-diagram="1" role="img" aria-label="Diagram: lanes stream in parallel and write into their own offsets in the pre-allocated file."></svg><p class="figure-caption" aria-hidden="true">Each lane writes to its own offset</p></div>
+            </li>
+            <li class="step" data-step="2">
+              <div class="step-copy">
+                <p class="step-num">Stage 03</p>
+                <h3>Work-stealing rebalance</h3>
+                <p>When a fast lane finishes its assigned interval early, it inspects the slowest active lane and steals the tail half of its remaining range.</p>
+              </div>
+              <div class="step-figure" data-figure><svg class="diagram" viewBox="0 0 560 400" data-diagram="2" role="img" aria-label="Diagram: a finished lane moves to the slowest lane and takes the tail half of its remaining range."></svg><p class="figure-caption" aria-hidden="true">A finished lane takes the tail half of the slowest</p></div>
+            </li>
+            <li class="step" data-step="3">
+              <div class="step-copy">
+                <p class="step-num">Stage 04</p>
+                <h3>Atomic checkpoint &amp; restart recovery</h3>
+                <p>Durable offsets flush periodically through a temporary write, a sync, and an atomic rename to <code>.jxstate</code>, keeping the previous generation as <code>.jxstate.bak</code>. On restart, only uncheckpointed <span class="nowrap">in-flight</span> bytes are dropped.</p>
+              </div>
+              <div class="step-figure" data-figure><svg class="diagram" viewBox="0 0 560 400" data-diagram="3" role="img" aria-label="Diagram: checkpointed bytes are kept while in-flight bytes are dropped. Offsets pass through temp, sync and rename into .jxstate, with .jxstate.bak as a fallback."></svg><p class="figure-caption" aria-hidden="true">Restarts resume from the last checkpoint</p></div>
+            </li>
+            <li class="step" data-step="4">
+              <div class="step-copy">
+                <p class="step-num">Stage 05</p>
+                <h3>Stitch &amp; verify</h3>
+                <p>Once every lane reaches its end offset, Fetchlumo verifies contiguous byte coverage (plus optional MD5/SHA-256 checksums) and removes temporary <code>.jxstate</code> files.</p>
+              </div>
+              <div class="step-figure" data-figure><svg class="diagram" viewBox="0 0 560 400" data-diagram="4" role="img" aria-label="Diagram: all ranges joined into one continuous file, with coverage verified, an optional checksum, and temporary state files removed."></svg><p class="figure-caption" aria-hidden="true">Coverage verified, state files cleaned up</p></div>
+            </li>
+          </ol>
+
+          <div class="story-aside" aria-hidden="true">
+            <div class="story-sticky" data-sticky>
+              <div class="story-progress" data-progress><span></span><span></span><span></span><span></span><span></span></div>
+              <div class="story-stack" data-stack></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Differences -->
+    <section class="section wrap" id="different" aria-labelledby="diff-title">
+      <div class="grid section-head">
+        <p class="folio"><span class="folio-num">03</span> The difference</p>
+        <h2 id="diff-title">Why Fetchlumo is different</h2>
+        <p class="section-intro">Typical downloaders open a fixed number of connections and wait when one slows down. Fetchlumo adjusts to the server and shares remaining work so downloads finish together.</p>
+      </div>
+
+      <ol class="ledger">
+        <li class="grid"><span class="ledger-num" aria-hidden="true">01</span><h3>Adapts to server speed limits</h3><p>Adds connections when a server caps each one, and stops adding connections when they wouldn't help.</p></li>
+        <li class="grid"><span class="ledger-num" aria-hidden="true">02</span><h3>Finish the last few percent faster</h3><p>When a connection finishes early, it helps with the slowest remaining part so downloads don't drag out at the end.</p></li>
+        <li class="grid"><span class="ledger-num" aria-hidden="true">03</span><h3>Pick up after a crash</h3><p>Saves your progress along the way so restarts resume cleanly, and sets a damaged file aside if a supplied checksum fails.</p></li>
+        <li class="grid"><span class="ledger-num" aria-hidden="true">04</span><h3>Windows &amp; Android</h3><p>Built on one shared engine. On Android, save mobile data and battery with Wi-Fi-only, low-battery pause, and charging-only options. <a href="#android-title">See Android status</a>.</p></li>
+        <li class="grid"><span class="ledger-num" aria-hidden="true">05</span><h3>LinkGrabber &amp; browser handoff</h3><p>Capture browser downloads and send links or media straight to Fetchlumo, then filter by file type and group into packages.</p></li>
+        <li class="grid"><span class="ledger-num" aria-hidden="true">06</span><h3>Free, open source, no ads</h3><p>MIT-licensed and open source <a href="https://github.com/Darkhorse31/fetchlumo">on GitHub</a>, with no ads or paywalls.</p></li>
+      </ol>
+    </section>
+
+    <!-- Showcase -->
+    <section class="section wrap showcase" id="showcase" aria-labelledby="showcase-title">
+      <div class="grid section-head">
+        <p class="folio"><span class="folio-num">04</span> The apps</p>
+        <h2 id="showcase-title">One shared engine on desktop and mobile</h2>
+        <p class="section-intro"><a class="arrow-link" href="../screenshots.html">See all screenshots</a></p>
+      </div>
+
+      <article class="exhibit" aria-labelledby="desk-title">
+        <div class="grid exhibit-head">
+          <h3 id="desk-title">Windows desktop</h3>
+          <p>A native Rust engine with LinkGrabber filters and packages, categories, a scheduler, system tray, and light and dark themes.</p>
+          <div class="switch" role="group" aria-label="Desktop screenshot theme" data-theme-switch hidden>
+            <button type="button" aria-pressed="true" data-shot="light">Light</button>
+            <button type="button" aria-pressed="false" data-shot="dark">Dark</button>
+          </div>
+        </div>
+        <figure class="plate">
+          <div class="plinth plinth-wide">
+            <img class="shot" data-desktop-shot src="../assets/light-main.png" alt="Fetchlumo Windows desktop main window in light theme" width="1280" height="800" loading="lazy" decoding="async" />
+          </div>
+          <figcaption><span data-desktop-caption>Windows desktop main queue, light theme</span><span>Example fixture data</span></figcaption>
+        </figure>
+      </article>
+
+      <article class="grid exhibit exhibit-split" aria-labelledby="android-title">
+        <div class="exhibit-copy">
+          <h3 id="android-title">Android</h3>
+          <p>Pause and resume, categories and filters, a foreground service notification, and Wi-Fi-only mode.</p>
+          <p class="caveat"><strong>Status:</strong> Android source is in the repository; the latest public release (v0.1.15) does not attach an APK. Emulator qualification passed for <code>com.fetchlumo.app.debug</code>; physical device testing and release signing are pending.</p>
+        </div>
+        <div class="plinth phones" data-phones>
+          <figure>
+            <div class="phone"><img src="../assets/android-home.png" alt="Fetchlumo Android downloads screen" width="1080" height="2400" loading="lazy" decoding="async" /></div>
+            <figcaption>Android Downloads</figcaption>
+          </figure>
+          <figure>
+            <div class="phone"><img src="../assets/android-add-download.png" alt="Fetchlumo Android add download screen" width="1080" height="2400" loading="lazy" decoding="async" /></div>
+            <figcaption>Add Download</figcaption>
+          </figure>
+          <figure>
+            <div class="phone"><img src="../assets/android-settings.png" alt="Fetchlumo Android settings screen" width="1080" height="2400" loading="lazy" decoding="async" /></div>
+            <figcaption>Settings &amp; Wi-Fi-only</figcaption>
+          </figure>
+        </div>
+      </article>
+    </section>
+
+    <!-- Closing -->
+    <section class="closing wrap" id="get" aria-labelledby="closing-title">
+      <div class="grid section-head">
+        <p class="folio"><span class="folio-num">05</span> Get Fetchlumo</p>
+        <h2 id="closing-title">Follow development on GitHub</h2>
+      </div>
+
+      <div class="grid closing-body">
+        <dl class="platforms">
+          <div>
+            <dt>Windows</dt>
+            <dd>NSIS installer and portable zip. <a href="../install.html">Read the install guide</a>.</dd>
+          </div>
+          <div>
+            <dt>Android</dt>
+            <dd>Source in the repository. The latest public release (v0.1.15) does not attach an APK.</dd>
+          </div>
+          <div>
+            <dt>Browser extension</dt>
+            <dd>Captures downloads with policy filters and hands them off directly to the desktop app.</dd>
+          </div>
+        </dl>
+
+        <div class="closing-cta">
+          <p class="lead">Fetchlumo is open-source software under the MIT License. Report issues, inspect the Rust engine, or track v0.2 progress in the repository.</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="https://github.com/Darkhorse31/fetchlumo/releases/latest">
+              Download v0.1.15 (Windows)
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2v10M3.5 7.5 8 12l4.5-4.5M3 14.5h10" /></svg>
+            </a>
+            <a class="btn btn-quiet" href="https://github.com/Darkhorse31/fetchlumo">View repository</a>
+          </div>
+          <ul class="link-row">
+            <li><a href="https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.2.0-beta.1">v0.2.0-beta.1 preview</a></li>
+            <li><a href="https://github.com/sponsors/Darkhorse31">Sponsor on GitHub</a></li>
+            <li><a href="../features.html">Explore features</a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <p>Fetchlumo — Reliable, fast downloads on Windows and Android. (MIT License)</p>
+      <nav aria-label="Footer">
+        <a href="../index.html">Current homepage</a>
+        <a href="../features.html">Features</a>
+        <a href="../install.html">Install</a>
+        <a href="../screenshots.html">Screenshots</a>
+        <a href="../faq.html">FAQ</a>
+        <a href="https://github.com/Darkhorse31/fetchlumo">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
