@@ -84,13 +84,27 @@
           <div class="sim-header">
             <strong id="sim-title" class="mono">MULTI-STREAM ENGINE</strong>
             <div class="hero-view-switch" role="group" aria-label="Hero visual mode">
-              <button type="button" class="btn btn-sm" data-hero-view="3d" aria-pressed="false">3D View</button>
-              <button type="button" class="btn btn-sm is-active" data-hero-view="sim" aria-pressed="true">Simulation</button>
+              <button type="button" class="btn btn-sm is-active" data-hero-view="3d" aria-pressed="true">3D View</button>
+              <button type="button" class="btn btn-sm" data-hero-view="sim" aria-pressed="false">Simulation</button>
             </div>
           </div>
 
-          <div id="hero-view-3d" class="hero-view-pane" hidden>
+          <div id="hero-view-3d" class="hero-view-pane">
             <div id="hero-three-wrap" class="hero-three-wrap">
+              <svg class="hero-three-fallback-svg" viewBox="0 0 420 260" aria-hidden="true">
+                <defs>
+                  <linearGradient id="fb-grad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#0b1d26" />
+                    <stop offset="100%" stop-color="#133844" />
+                  </linearGradient>
+                </defs>
+                <path d="M52 54 Q130 48 168 96 M40 130 Q120 130 164 130 M52 206 Q130 212 168 164 M368 54 Q290 48 252 96 M380 130 Q300 130 256 130 M368 206 Q290 212 252 164" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="6 6" />
+                <path d="M168 54 L234 54 L252 72 L252 206 L168 206 Z" fill="url(#fb-grad)" stroke="currentColor" stroke-opacity="0.75" stroke-width="2" />
+                <rect x="182" y="88" width="56" height="14" rx="3" fill="currentColor" fill-opacity="0.85" />
+                <rect x="182" y="112" width="56" height="14" rx="3" fill="currentColor" fill-opacity="0.65" />
+                <rect x="182" y="136" width="56" height="14" rx="3" fill="currentColor" fill-opacity="0.45" />
+                <rect x="182" y="160" width="56" height="14" rx="3" fill="currentColor" fill-opacity="0.3" />
+              </svg>
               <button type="button" class="btn btn-sm hero-three-pause" id="hero-three-pause" aria-pressed="false">Pause</button>
             </div>
             <p class="hero-three-caption">
@@ -98,7 +112,7 @@
             </p>
           </div>
 
-          <div id="hero-view-sim" class="hero-view-pane">
+          <div id="hero-view-sim" class="hero-view-pane" hidden>
             <div class="sim-badge-row">
               <span class="sim-badge mono">SIMULATION // MECHANICS ILLUSTRATION</span>
             </div>

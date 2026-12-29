@@ -4,10 +4,14 @@ const IS_MOBILE = () => window.innerWidth <= 768;
 function hasWebGLSupport() {
   try {
     const testCanvas = document.createElement('canvas');
-    return !!(
+    const gl =
       window.WebGLRenderingContext &&
-      (testCanvas.getContext('webgl2') || testCanvas.getContext('webgl'))
-    );
+      (testCanvas.getContext('webgl2') || testCanvas.getContext('webgl'));
+    if (gl) {
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return true;
+    }
+    return false;
   } catch (e) {
     return false;
   }
@@ -17,15 +21,40 @@ function getThemeColors() {
   const isLight = document.documentElement.getAttribute('data-theme') === 'light';
   return {
     isLight,
-    cyan: isLight ? 0x008b99 : 0x00e6f0,
-    teal: isLight ? 0x00525c : 0x007a85,
+    cyan: isLight ? 0x007b83 : 0x00e6f0,
+    teal: isLight ? 0x0a252e : 0x062c36,
+    body: isLight ? 0x133844 : 0x0b1d26,
+    highlight: isLight ? 0xffffff : 0xe2f8ff,
     accentWarm: isLight ? 0x0284c7 : 0x38bdf8,
     core: isLight ? 0x0f172a : 0xf8fafc,
-    slab: isLight ? 0x1e293b : 0x0f172a,
-    wireOpacity: isLight ? 0.45 : 0.65,
-    glassOpacity: isLight ? 0.22 : 0.26,
-    ringOpacity: isLight ? 0.16 : 0.22
+    wireOpacity: isLight ? 0.65 : 0.8,
+    bodyOpacity: isLight ? 0.88 : 0.86,
+    ringOpacity: isLight ? 0.2 : 0.26
   };
+}
+
+function createRoundedCubeGeometry(THREE, size = 1.18, radius = 0.18) {
+  const half = size / 2 - radius;
+  const shape = new THREE.Shape();
+  shape.moveTo(-half, -half - radius);
+  shape.lineTo(half, -half - radius);
+  shape.quadraticCurveTo(half + radius, -half - radius, half + radius, -half);
+  shape.lineTo(half + radius, half);
+  shape.quadraticCurveTo(half + radius, half + radius, half, half + radius);
+  shape.lineTo(-half, half + radius);
+  shape.quadraticCurveTo(-half - radius, half + radius, -half - radius, half);
+  shape.lineTo(-half - radius, -half);
+  shape.quadraticCurveTo(-half - radius, -half - radius, -half, -half - radius);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: size - radius * 2,
+    bevelEnabled: true,
+    bevelSegments: 4,
+    steps: 1,
+    bevelSize: radius,
+    bevelThickness: radius
+  });
+  geo.center();
+  return geo;
 }
 
 function createFileBlockShape(THREE) {
@@ -100,13 +129,15 @@ function createHeroScene(THREE, container, pauseBtn, onContextLost) {
   slabGeo.center();
 
   const slabMat = new THREE.MeshPhysicalMaterial({
-    color: colors.cyan,
+    color: colors.body,
     emissive: colors.teal,
-    emissiveIntensity: 0.22,
-    roughness: 0.18,
-    metalness: 0.15,
+    emissiveIntensity: 0.32,
+    roughness: 0.22,
+    metalness: 0.35,
+    clearcoat: 0.75,
+    clearcoatRoughness: 0.18,
     transparent: true,
-    opacity: colors.glassOpacity,
+    opacity: colors.bodyOpacity,
     side: THREE.DoubleSide
   });
   const slabMesh = new THREE.Mesh(slabGeo, slabMat);
@@ -114,9 +145,9 @@ function createHeroScene(THREE, container, pauseBtn, onContextLost) {
 
   const slabWireGeo = new THREE.EdgesGeometry(slabGeo, 18);
   const slabWireMat = new THREE.LineBasicMaterial({
-    color: colors.cyan,
+    color: colors.highlight,
     transparent: true,
-    opacity: 0.9
+    opacity: colors.wireOpacity
   });
   const slabWire = new THREE.LineSegments(slabWireGeo, slabWireMat);
   slabWire.scale.setScalar(1.01);
@@ -237,16 +268,17 @@ function createHeroScene(THREE, container, pauseBtn, onContextLost) {
     keyLight.color.setHex(c.cyan);
     rimLight.color.setHex(c.accentWarm);
     pointLight.color.setHex(c.cyan);
-    slabMat.color.setHex(c.cyan);
+    slabMat.color.setHex(c.body);
     slabMat.emissive.setHex(c.teal);
-    slabMat.opacity = c.glassOpacity;
-    slabWireMat.color.setHex(c.cyan);
+    slabMat.opacity = c.bodyOpacity;
+    slabWireMat.color.setHex(c.highlight);
+    slabWireMat.opacity = c.wireOpacity;
     layerMat.color.setHex(c.core);
     layerMat.emissive.setHex(c.teal);
     ringMat.color.setHex(c.cyan);
     ringMat.opacity = c.ringOpacity;
-    guideMat.color.setHex(c.teal);
-    pktMat.color.setHex(c.cyan);
+    guideMat.color.setHex(c.cyan);
+    pktMat.color.setHex(c.highlight);
     pktMat.emissive.setHex(c.cyan);
     renderFrame(0);
   }
@@ -258,12 +290,12 @@ function createHeroScene(THREE, container, pauseBtn, onContextLost) {
     const elapsed = clock.getElapsedTime();
 
     if (!reduced && !isPaused && dt > 0) {
-      assemblyGroup.rotation.y += dt * 0.32;
-      assemblyGroup.rotation.x = Math.sin(elapsed * 0.5) * 0.1;
+      assemblyGroup.rotation.y = -0.42 + Math.sin(elapsed * 0.55) * 0.22;
+      assemblyGroup.rotation.x = 0.08 + Math.sin(elapsed * 0.38) * 0.08;
       rings[0].rotation.z += dt * 0.18;
       rings[1].rotation.z -= dt * 0.14;
     } else if (reduced) {
-      assemblyGroup.rotation.set(0.08, -0.38, 0);
+      assemblyGroup.rotation.set(0.08, -0.42, 0);
     }
 
     for (let i = 0; i < totalPackets; i++) {
@@ -272,7 +304,7 @@ function createHeroScene(THREE, container, pauseBtn, onContextLost) {
         d.progress += dt * d.speed;
         if (d.progress > 1) d.progress -= 1;
       }
-      const t = reduced ? 0.88 : d.progress;
+      const t = d.progress;
       const curve = curves[d.stream];
       curve.getPointAt(t, posVec);
       curve.getTangentAt(t, tanVec);
@@ -285,13 +317,16 @@ function createHeroScene(THREE, container, pauseBtn, onContextLost) {
     }
     packets.instanceMatrix.needsUpdate = true;
 
+    const scrollOffset = reduced || isPaused ? 0 : Math.max(-1, Math.min(1, window.scrollY / 600)) * 0.32;
     const targetCamX = reduced || isPaused ? 0 : pointerX * 0.4;
-    const targetCamY = (reduced || isPaused ? 0.2 : 0.25 + pointerY * 0.25);
+    const targetCamY = (reduced || isPaused ? 0.2 : 0.25 + pointerY * 0.25 - scrollOffset);
     camera.position.x += (targetCamX - camera.position.x) * 0.08;
     camera.position.y += (targetCamY - camera.position.y) * 0.08;
     camera.lookAt(0, 0, 0);
 
     renderer.render(scene, camera);
+    const fallbackSvg = container.querySelector('.hero-three-fallback-svg');
+    if (fallbackSvg) fallbackSvg.hidden = true;
   }
 
   function loop() {
@@ -332,6 +367,9 @@ function createHeroScene(THREE, container, pauseBtn, onContextLost) {
         renderFrame(0);
       } else {
         start();
+      }
+      if (typeof container._onPauseToggle === 'function') {
+        container._onPauseToggle(isPaused);
       }
     });
   }
@@ -412,24 +450,26 @@ function createAccentWidget(THREE, slot) {
   } else if (type === 'torus') {
     geo = new THREE.TorusGeometry(0.82, 0.28, 16, 40);
   } else {
-    geo = new THREE.BoxGeometry(1.28, 1.28, 1.28, 2, 2, 2);
+    geo = createRoundedCubeGeometry(THREE, 1.24, 0.18);
   }
 
   const glassMat = new THREE.MeshPhysicalMaterial({
-    color: colors.cyan,
+    color: colors.body,
     emissive: colors.teal,
-    emissiveIntensity: 0.2,
-    roughness: 0.18,
-    metalness: 0.15,
+    emissiveIntensity: 0.3,
+    roughness: 0.22,
+    metalness: 0.35,
+    clearcoat: 0.75,
+    clearcoatRoughness: 0.18,
     transparent: true,
-    opacity: colors.glassOpacity,
+    opacity: colors.bodyOpacity,
     side: THREE.DoubleSide
   });
   const mesh = new THREE.Mesh(geo, glassMat);
   scene.add(mesh);
 
   const wireMat = new THREE.LineBasicMaterial({
-    color: colors.cyan,
+    color: colors.highlight,
     transparent: true,
     opacity: colors.wireOpacity
   });
@@ -438,6 +478,7 @@ function createAccentWidget(THREE, slot) {
   mesh.add(wire);
 
   let isVisible = false;
+  let isPaused = false;
   let rafId = null;
   let contextLost = false;
   const clock = new THREE.Clock();
@@ -455,17 +496,17 @@ function createAccentWidget(THREE, slot) {
   function updateTheme() {
     const c = getThemeColors();
     keyLight.color.setHex(c.cyan);
-    glassMat.color.setHex(c.cyan);
+    glassMat.color.setHex(c.body);
     glassMat.emissive.setHex(c.teal);
-    glassMat.opacity = c.glassOpacity;
-    wireMat.color.setHex(c.cyan);
+    glassMat.opacity = c.bodyOpacity;
+    wireMat.color.setHex(c.highlight);
     wireMat.opacity = c.wireOpacity;
     renderFrame(0);
   }
 
   function renderFrame(dt) {
     if (contextLost) return;
-    if (!REDUCED_MOTION_QUERY.matches && dt > 0) {
+    if (!REDUCED_MOTION_QUERY.matches && !isPaused && dt > 0) {
       mesh.rotation.x += dt * 0.35;
       mesh.rotation.y += dt * 0.5;
     } else if (REDUCED_MOTION_QUERY.matches) {
@@ -475,7 +516,7 @@ function createAccentWidget(THREE, slot) {
   }
 
   function loop() {
-    if (!isVisible || document.hidden || REDUCED_MOTION_QUERY.matches || contextLost) {
+    if (!isVisible || document.hidden || REDUCED_MOTION_QUERY.matches || isPaused || contextLost) {
       rafId = null;
       return;
     }
@@ -485,7 +526,7 @@ function createAccentWidget(THREE, slot) {
   }
 
   function start() {
-    if (REDUCED_MOTION_QUERY.matches) {
+    if (REDUCED_MOTION_QUERY.matches || isPaused) {
       renderFrame(0);
       return;
     }
@@ -525,21 +566,22 @@ function createAccentWidget(THREE, slot) {
   });
   resizeObserver.observe(slot);
 
+  function setPaused(paused) {
+    isPaused = paused;
+    if (isPaused) {
+      stop();
+      renderFrame(0);
+    } else {
+      start();
+    }
+  }
+
   resize();
 
-  return { updateTheme, start, stop, resize };
+  return { updateTheme, start, stop, resize, setPaused };
 }
 
 async function initThreeScenes() {
-  if (!hasWebGLSupport()) return;
-
-  let THREE;
-  try {
-    THREE = await import('../vendor/three.module.min.js');
-  } catch (e) {
-    return;
-  }
-
   const heroWrap = document.getElementById('hero-three-wrap');
   const pauseBtn = document.getElementById('hero-three-pause');
   const viewButtons = document.querySelectorAll('[data-hero-view]');
@@ -547,56 +589,84 @@ async function initThreeScenes() {
   const simPane = document.getElementById('hero-view-sim');
   const viewSwitch = document.querySelector('.hero-view-switch');
 
-  function fallbackToSim() {
-    if (threePane && simPane) {
-      threePane.hidden = true;
-      simPane.hidden = false;
-      viewButtons.forEach((btn) => {
-        const isSim = btn.getAttribute('data-hero-view') === 'sim';
-        btn.classList.toggle('is-active', isSim);
-        btn.setAttribute('aria-pressed', String(isSim));
-        if (!isSim) btn.hidden = true;
-      });
+  let userChoseView = false;
+  let heroCtrl = null;
+  let isAllPaused = false;
+  const accentCtrls = [];
+
+  function setActiveView(target) {
+    const show3D = target === '3d';
+    if (threePane) threePane.hidden = !show3D;
+    if (simPane) simPane.hidden = show3D;
+    viewButtons.forEach((b) => {
+      const active = b.getAttribute('data-hero-view') === target;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
+    if (show3D && heroCtrl) {
+      heroCtrl.resize();
+      heroCtrl.start();
+    } else if (heroCtrl) {
+      heroCtrl.stop();
     }
   }
 
-  const heroCtrl = heroWrap ? createHeroScene(THREE, heroWrap, pauseBtn, fallbackToSim) : null;
-  if (heroCtrl && threePane && simPane) {
-    threePane.hidden = false;
-    simPane.hidden = true;
-    if (viewSwitch) viewSwitch.hidden = false;
-    viewButtons.forEach((btn) => {
-      const is3D = btn.getAttribute('data-hero-view') === '3d';
-      btn.classList.toggle('is-active', is3D);
-      btn.setAttribute('aria-pressed', String(is3D));
+  viewButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      userChoseView = true;
+      setActiveView(btn.getAttribute('data-hero-view'));
     });
-    heroCtrl.resize();
+  });
+
+  function fallbackToSim() {
+    if (!userChoseView && threePane && simPane) {
+      setActiveView('sim');
+    }
+    if (viewSwitch) {
+      viewSwitch.hidden = true;
+    }
+  }
+
+  if (!hasWebGLSupport()) {
+    fallbackToSim();
+    return;
+  }
+
+  let THREE;
+  try {
+    THREE = await import('../vendor/three.module.min.js');
+  } catch (e) {
+    fallbackToSim();
+    return;
+  }
+
+  if (heroWrap) {
+    heroWrap._onPauseToggle = (paused) => {
+      isAllPaused = paused;
+      accentCtrls.forEach((c) => c.setPaused(paused));
+    };
+    heroCtrl = createHeroScene(THREE, heroWrap, pauseBtn, fallbackToSim);
+  }
+
+  if (heroCtrl && threePane && simPane && !userChoseView) {
+    setActiveView('3d');
   }
 
   const accentSlots = document.querySelectorAll('.section-accent-slot[data-accent]');
-  const accentCtrls = Array.from(accentSlots)
-    .map((slot) => createAccentWidget(THREE, slot))
-    .filter(Boolean);
-
-  viewButtons.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const target = btn.getAttribute('data-hero-view');
-      const show3D = target === '3d';
-      if (threePane) threePane.hidden = !show3D;
-      if (simPane) simPane.hidden = show3D;
-      viewButtons.forEach((b) => {
-        const active = b.getAttribute('data-hero-view') === target;
-        b.classList.toggle('is-active', active);
-        b.setAttribute('aria-pressed', String(active));
-      });
-      if (show3D && heroCtrl) {
-        heroCtrl.resize();
-        heroCtrl.start();
-      } else if (heroCtrl) {
-        heroCtrl.stop();
+  const lazyAccentObserver = new IntersectionObserver((entries, obs) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      const slot = entry.target;
+      obs.unobserve(slot);
+      const ctrl = createAccentWidget(THREE, slot);
+      if (ctrl) {
+        if (isAllPaused) ctrl.setPaused(true);
+        accentCtrls.push(ctrl);
       }
     });
-  });
+  }, { rootMargin: '200px 0px', threshold: 0.01 });
+
+  accentSlots.forEach((slot) => lazyAccentObserver.observe(slot));
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
