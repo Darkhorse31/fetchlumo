@@ -1563,6 +1563,16 @@ button {
   color: var(--text-muted);
 }
 
+#set-torrent-ratio-limit,
+#set-torrent-peer-limit {
+  width: 120px;
+}
+
+#set-torrent-ratio-limit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .category-dirs-group {
   margin-top: var(--space-15);
   display: flex;
