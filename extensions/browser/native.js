@@ -1,6 +1,9 @@
 const api = globalThis.browser ?? globalThis.chrome;
 const HOST = "com.jyroxa.browser";
 
+// Chromium now also exposes `browser`, so detect Gecko by its extension scheme.
+export const isFirefox = () => api?.runtime?.getURL?.("")?.startsWith("moz-extension://") === true;
+
 const DEFAULT_SETTINGS = {
   enabled: true,
   minSizeBytes: 0,
@@ -66,7 +69,10 @@ export function connectionFailureReason(errText) {
       detail: "The browser could not start or communicate with Fetchlumo's native host. Repair Fetchlumo's installation, then click Refresh connection. " + raw,
     };
   }
-  if (m.includes("error when communicating") || m.includes("native host has exited")) {
+  if (
+    m.includes("error when communicating") || m.includes("native host has exited") ||
+    m.includes("native application tried to send")
+  ) {
     return {
       short: "Host connection failed",
       detail: "Fetchlumo's native host exited or sent an invalid response. Repair Fetchlumo's installation, then click Refresh connection. " + raw,
@@ -75,7 +81,8 @@ export function connectionFailureReason(errText) {
   if (
     m.includes("native messaging host not found") ||
     m.includes("specified native messaging host not found") ||
-    m.includes("specify native messaging host")
+    m.includes("specify native messaging host") ||
+    m.includes("no such native application")
   ) {
     return {
       short: "Host unavailable",
@@ -113,11 +120,14 @@ export function connectionFailureReason(errText) {
         "The native host is registered but Fetchlumo is not responding. Start Fetchlumo, then click Refresh connection.",
     };
   }
-  if (m === "disconnected" || m.includes("disconnected from port")) {
+  if (
+    m === "disconnected" || m.includes("disconnected from port") ||
+    m.includes("postmessage on disconnected port")
+  ) {
     return {
       short: "Connection lost",
       detail:
-        "The native host closed the connection. Restart Fetchlumo and fully quit Chrome if you just updated.",
+        `The native host closed the connection. Restart Fetchlumo and fully quit ${isFirefox() ? "Firefox" : "Chrome"} if you just updated.`,
     };
   }
   if (m.includes("chrome") || m.includes("reload")) {
@@ -149,7 +159,8 @@ export async function sendNative(payload, timeoutMs = 12_000) {
       timer = setTimeout(() => finish({ ok: false, error: "timeout" }), timeoutMs);
       port.onMessage.addListener(finish);
       port.onDisconnect.addListener(() => {
-        const error = api.runtime.lastError?.message || "disconnected";
+        // Chrome reports on runtime.lastError, Firefox on port.error.
+        const error = api.runtime.lastError?.message || port.error?.message || "disconnected";
         finish({ ok: false, error });
       });
       port.postMessage(payload);

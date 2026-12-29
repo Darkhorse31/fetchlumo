@@ -1,5 +1,6 @@
 import {
   sendNative,
+  isFirefox,
   refreshSettingsFromApp,
   connectionFailureReason,
   probeVideoFormats,
@@ -31,6 +32,7 @@ import {
 } from "./media-monitor.js";
 
 const api = globalThis.browser ?? globalThis.chrome;
+const firefox = isFirefox();
 
 registerContextMenus();
 api.contextMenus.onClicked.addListener(onContextMenuClick);
@@ -46,6 +48,24 @@ try {
   );
 } catch {
 }
+
+// Firefox has no DownloadItem.finalUrl and reports only the redirect target.
+const REDIRECT_TTL_MS = 60_000;
+const redirectTargets = new Map();
+if (firefox) {
+  try {
+    api.webRequest.onBeforeRedirect.addListener(({ url, redirectUrl }) => {
+      const now = Date.now();
+      for (const [target, at] of redirectTargets) {
+        if (now - at > REDIRECT_TTL_MS) redirectTargets.delete(target);
+      }
+      if (redirectUrl && redirectUrl !== url) redirectTargets.set(redirectUrl, now);
+    }, { urls: ["<all_urls>"], types: ["main_frame", "sub_frame"] });
+  } catch {
+  }
+}
+
+const wasRedirected = (url) => Date.now() - (redirectTargets.get(url) ?? 0) <= REDIRECT_TTL_MS;
 
 api.tabs.onRemoved.addListener((tabId) => clearTab(tabId));
 
@@ -254,7 +274,7 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         payload.url = payload.page_url || payload.url;
         payload.video_page = true;
       }
-      const cookies = await cookiesForUrl(payload.url);
+      const cookies = await cookiesForUrl(payload.url, sender.tab?.cookieStoreId);
       payload.cookies = cookies || undefined;
       payload.user_agent = navigator.userAgent;
       const res = await sendNative(payload);
@@ -326,9 +346,12 @@ function guessFilename(url) {
   }
 }
 
-async function cookiesForUrl(url) {
+// Firefox container tabs keep their own cookie store.
+const cookieStore = (storeId) => (firefox && storeId ? { storeId } : {});
+
+async function cookiesForUrl(url, storeId) {
   try {
-    const list = await api.cookies.getAll({ url });
+    const list = await api.cookies.getAll({ url, ...cookieStore(storeId) });
     if (!list?.length) return "";
     return list.map((c) => `${c.name}=${c.value}`).join("; ");
   } catch {
@@ -361,24 +384,44 @@ api.storage.onChanged?.addListener((changes, areaName) => {
   }
 });
 
+// Firefox fires onCreated before the response size (and sometimes startTime)
+// is known, and has no onDeterminingFilename event to retry from.
+async function settledFirefoxDownload(item, needSize) {
+  let current = item;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, 100));
+    [current] = await api.downloads.search({ id: item.id });
+    if (!current) return null;
+    if (current.startTime && (!needSize || current.totalBytes > 0 || current.state !== "in_progress")) break;
+  }
+  return current;
+}
+
 async function interceptDownload(item) {
   if (Date.now() < bypassUntil || item.incognito || !item.url) return;
   const url = new URL(item.url);
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password ||
       url.href.includes("?") || url.href.includes("#") ||
-      (item.finalUrl && item.finalUrl !== item.url)) return;
+      (item.finalUrl && item.finalUrl !== item.url) || wasRedirected(item.url)) return;
 
   const filename = item.filename?.split(/[/\\]/).pop() ||
     (urlHasKnownExtension(item.url) ? decodeURIComponent(url.pathname.split("/").pop()) : "");
   if (!filename) return;
   await loadCapturePolicy();
   const settings = await refreshSettingsFromApp();
-  if (settings.captureProtocol !== 1 || !settings.silentAdd ||
-      !evaluateCapturePolicy({ ...item, filename }, settings, capturePolicy)) return;
+  if (settings.captureProtocol !== 1 || !settings.silentAdd) return;
+  if (firefox) {
+    item = await settledFirefoxDownload(item, settings.minSizeBytes > 0 || capturePolicy.minSizeMB > 0);
+    if (!item || wasRedirected(item.url)) return;
+  }
+  if (!evaluateCapturePolicy({ ...item, filename }, settings, capturePolicy)) return;
 
   // Sources requiring browser credentials stay in the browser. The recovery
   // ledger can replay a public direct URL without saving cookies or headers.
-  if ((await api.cookies.getAll({ url: item.url })).length) return;
+  const cookieQuery = firefox
+    ? { url: item.url, ...cookieStore(item.cookieStoreId), firstPartyDomain: null, partitionKey: {} }
+    : { url: item.url };
+  if ((await api.cookies.getAll(cookieQuery)).length) return;
   const stillEnabled = async () => {
     const local = await api.storage.local.get("jyroxaEnabled");
     return local.jyroxaEnabled !== false && Date.now() >= bypassUntil;
@@ -390,11 +433,14 @@ api.downloads.onCreated.addListener((item) => {
   void interceptDownload(item).catch(() => {});
 });
 
-api.downloads.onDeterminingFilename?.addListener((item, suggest) => {
-  // Let the browser proceed while the extension negotiates ownership.
-  suggest();
-  void interceptDownload(item).catch(() => {});
-});
+// Firefox exposes this event only as a stub that logs a warning.
+if (!firefox) {
+  api.downloads.onDeterminingFilename?.addListener((item, suggest) => {
+    // Let the browser proceed while the extension negotiates ownership.
+    suggest();
+    void interceptDownload(item).catch(() => {});
+  });
+}
 
 api.runtime.onStartup?.addListener(() => {
   void downloadCapture.reconcile().catch(() => {});
