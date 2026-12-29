@@ -353,3 +353,196 @@
       });
     });
   }
+
+(function () {
+  var container = document.getElementById("diff-compare");
+  var toggleBtn = document.getElementById("diff-toggle");
+  var replayBtn = document.getElementById("diff-replay");
+  var statusTypical = document.getElementById("diff-status-typical");
+  var statusFetchlumo = document.getElementById("diff-status-fetchlumo");
+  var phaseCaption = document.getElementById("diff-phase-caption");
+  if (!container || !toggleBtn || !replayBtn || !statusTypical || !statusFetchlumo || !phaseCaption) return;
+
+  var typicalBars = document.querySelectorAll("[data-typical-lane]");
+  var typicalPcts = document.querySelectorAll("[data-typical-pct]");
+  var fetchlumoBars = document.querySelectorAll("[data-fetchlumo-lane]");
+  var fetchlumoShares = document.querySelectorAll("[data-fetchlumo-share]");
+  var fetchlumoPcts = document.querySelectorAll("[data-fetchlumo-pct]");
+
+  var motionQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  var reducedMotion = motionQuery ? motionQuery.matches : false;
+  var paused = reducedMotion;
+  var isVisible = true;
+  var progress = 0;
+  var rafId = null;
+  var lastTs = 0;
+
+  function stopLoop() {
+    if (rafId !== null) {
+      window.cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  function startLoop() {
+    if (paused || reducedMotion || !isVisible || rafId !== null) return;
+    lastTs = 0;
+    rafId = window.requestAnimationFrame(tick);
+  }
+
+  function setStaticEndState() {
+    stopLoop();
+    var tVals = [100, 100, 62, 100];
+    var fVals = [100, 100, 100, 100];
+    for (var i = 0; i < 4; i++) {
+      typicalBars[i].style.width = tVals[i] + "%";
+      typicalPcts[i].textContent = tVals[i] + "%";
+      fetchlumoBars[i].style.width = fVals[i] + "%";
+      fetchlumoBars[i].classList.remove("diff-fill-helping");
+      fetchlumoShares[i].style.width = "0%";
+      fetchlumoPcts[i].textContent = fVals[i] + "%";
+    }
+    statusTypical.textContent = "Waiting on slow C3";
+    statusFetchlumo.textContent = "Finished together";
+    phaseCaption.textContent = "Static view: Fetchlumo adds connections when needed and shares slow remaining parts so downloads finish together.";
+    toggleBtn.textContent = "Play";
+  }
+
+  function renderFrame(p) {
+    var clamped = Math.min(100, p);
+    var t0 = Math.min(100, Math.round(clamped * 1.85));
+    var t1 = Math.min(100, Math.round(clamped * 1.7));
+    var t2 = Math.min(100, Math.round(clamped * 0.62));
+    var t3 = Math.min(100, Math.round(clamped * 1.75));
+    var tVals = [t0, t1, t2, t3];
+
+    var f0 = Math.min(100, Math.round(clamped * 1.9));
+    var f1 = Math.min(100, Math.round(clamped * 1.85));
+    var f2 = clamped < 18 ? 0 : Math.min(100, Math.round(clamped < 55 ? (clamped - 18) * 0.85 : 31 + (clamped - 55) * 1.55));
+    var f3 = clamped < 18 ? 0 : Math.min(100, Math.round((clamped - 18) * 2.7));
+    var fVals = [f0, f1, f2, f3];
+
+    var sharing = clamped >= 55 && f2 < 100;
+    var shareWidth = sharing ? Math.min(22, 100 - f2) : 0;
+
+    for (var i = 0; i < 4; i++) {
+      typicalBars[i].style.width = tVals[i] + "%";
+      typicalPcts[i].textContent = tVals[i] + "%";
+      fetchlumoBars[i].style.width = fVals[i] + "%";
+      fetchlumoBars[i].classList.toggle("diff-fill-helping", sharing && i !== 2 && fVals[i] === 100);
+      fetchlumoShares[i].style.width = (i === 2 ? shareWidth : 0) + "%";
+      if (clamped < 18 && i >= 2) {
+        fetchlumoPcts[i].textContent = "Wait";
+      } else {
+        fetchlumoPcts[i].textContent = fVals[i] + "%";
+      }
+    }
+
+    statusTypical.textContent = t2 < 100 && (t0 === 100 || t1 === 100 || t3 === 100)
+      ? "Waiting on slow C3"
+      : (t2 === 100 ? "Finished late" : "Downloading");
+
+    if (f2 === 100) {
+      statusFetchlumo.textContent = "Finished together";
+      phaseCaption.textContent = "4. Fetchlumo finishes together while the typical downloader is still waiting on C3.";
+    } else if (clamped >= 55) {
+      statusFetchlumo.textContent = "Sharing slow C3";
+      phaseCaption.textContent = "3. Finished connections jump in to share C3's slow remaining part.";
+    } else if (clamped >= 18) {
+      statusFetchlumo.textContent = "4 connections active";
+      phaseCaption.textContent = "2. Connections stream in parallel, but C3 hits a slow server lane.";
+    } else {
+      statusFetchlumo.textContent = "Starting with 2 connections";
+      phaseCaption.textContent = "1. Fetchlumo starts with 2 connections and adds more when speed is capped.";
+    }
+  }
+
+  function tick(ts) {
+    rafId = null;
+    if (paused || reducedMotion || !isVisible) return;
+    if (!lastTs) lastTs = ts;
+    var dt = (ts - lastTs) / 1000;
+    lastTs = ts;
+    progress += dt * 16;
+    if (progress > 155) {
+      progress = 0;
+    }
+    renderFrame(progress);
+    rafId = window.requestAnimationFrame(tick);
+  }
+
+  toggleBtn.addEventListener("click", function () {
+    if (reducedMotion) return;
+    paused = !paused;
+    toggleBtn.textContent = paused ? "Play" : "Pause";
+    if (!paused) {
+      startLoop();
+    } else {
+      stopLoop();
+    }
+  });
+
+  replayBtn.addEventListener("click", function () {
+    if (reducedMotion) {
+      setStaticEndState();
+      return;
+    }
+    stopLoop();
+    progress = 0;
+    paused = false;
+    toggleBtn.textContent = "Pause";
+    renderFrame(0);
+    startLoop();
+  });
+
+  function syncReducedMotionControls(isReduced) {
+    toggleBtn.hidden = isReduced;
+    toggleBtn.disabled = isReduced;
+    replayBtn.hidden = isReduced;
+    replayBtn.disabled = isReduced;
+  }
+
+  if (motionQuery) {
+    var onMotionChange = function (e) {
+      reducedMotion = e.matches;
+      syncReducedMotionControls(reducedMotion);
+      if (reducedMotion) {
+        paused = true;
+        setStaticEndState();
+      } else {
+        paused = false;
+        toggleBtn.textContent = "Pause";
+        startLoop();
+      }
+    };
+    if (typeof motionQuery.addEventListener === "function") {
+      motionQuery.addEventListener("change", onMotionChange);
+    } else if (typeof motionQuery.addListener === "function") {
+      motionQuery.addListener(onMotionChange);
+    }
+  }
+
+  if ("IntersectionObserver" in window) {
+    var observer = new IntersectionObserver(function (entries) {
+      for (var i = 0; i < entries.length; i++) {
+        if (entries[i].target === container) {
+          isVisible = entries[i].isIntersecting;
+          if (isVisible) {
+            startLoop();
+          } else {
+            stopLoop();
+          }
+        }
+      }
+    }, { threshold: 0.1 });
+    observer.observe(container);
+  }
+
+  syncReducedMotionControls(reducedMotion);
+  if (reducedMotion) {
+    setStaticEndState();
+  } else {
+    renderFrame(0);
+    startLoop();
+  }
+})();

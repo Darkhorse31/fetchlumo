@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Fetchlumo — Fast downloads. Total control.</title>
-  <meta name="description" content="Fetchlumo is a modern, high-speed Rust download manager for Windows and Android with adaptive multi-stream HTTP, crash-safe .jxstate checkpoints, BitTorrent, and browser handoff." />
+  <title>Fetchlumo — Faster downloads. Reliable from start to finish.</title>
+  <meta name="description" content="Fetchlumo is a free, open-source download manager for Windows and Android. Adaptive connections, smart tail sharing, and crash-safe resume." />
   <link rel="canonical" href="https://darkhorse31.github.io/fetchlumo/" />
-  <meta property="og:title" content="Fetchlumo — Fast downloads. Total control." />
-  <meta property="og:description" content="High-speed Rust download manager for Windows and Android with adaptive multi-stream HTTP, crash-safe checkpoints, and BitTorrent." />
+  <meta property="og:title" content="Fetchlumo — Faster downloads. Reliable from start to finish." />
+  <meta property="og:description" content="Free, open-source download manager for Windows and Android with adaptive connections, smart tail sharing, and crash-safe resume." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://darkhorse31.github.io/fetchlumo/" />
   <meta property="og:image" content="https://darkhorse31.github.io/fetchlumo/assets/og-image.png" />
@@ -65,9 +65,9 @@
         <div>
           <div class="hero-index" aria-hidden="true">01</div>
           <span class="eyebrow">01 // RUST DOWNLOAD ENGINE</span>
-          <h1>Fast downloads. Total control.</h1>
+          <h1>Faster downloads. Reliable from start to finish.</h1>
           <p class="hero-lead">
-            A local-first download manager built in Rust for Windows and Android. Adaptive multi-stream HTTP, dynamic work-stealing, atomic crash-safe checkpoints, BitTorrent, and browser handoff.
+            Most downloaders open a fixed number of connections and leave you waiting when one slows down. Fetchlumo adapts to server speed limits, shares slow remaining parts so downloads don't drag out at 99%, and keeps your progress safe across restarts.
           </p>
           <div class="hero-cta">
             <a class="btn btn-primary" href="https://github.com/Darkhorse31/fetchlumo/releases/latest">Download v0.1.15 (Windows)</a>
@@ -157,11 +157,147 @@
       </div>
     </section>
 
+    <section class="section" id="differentiation">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">02 // WHY FETCHLUMO IS DIFFERENT</span>
+            <h2>Why Fetchlumo is different</h2>
+          </div>
+          <p>Typical downloaders open a fixed number of connections and wait when one slows down. Fetchlumo adjusts to the server and shares remaining work so downloads finish together.</p>
+        </div>
+
+        <div class="diff-compare" id="diff-compare" aria-labelledby="diff-compare-title">
+          <div class="diff-compare-head">
+            <div>
+              <strong id="diff-compare-title" class="mono">ADAPTIVE &amp; TAIL-SHARING COMPARISON</strong>
+              <span class="sim-badge">ILLUSTRATION // NOT A BENCHMARK</span>
+            </div>
+            <div class="diff-compare-controls">
+              <button type="button" class="btn btn-sm btn-primary" id="diff-toggle">Pause</button>
+              <button type="button" class="btn btn-sm" id="diff-replay">Replay</button>
+            </div>
+          </div>
+
+          <div class="diff-phase-caption" id="diff-phase-caption" aria-live="polite">
+            1. Fetchlumo starts with 2 connections and adds more when speed is capped.
+          </div>
+
+          <div class="diff-lanes-grid">
+            <div class="diff-panel">
+              <div class="diff-panel-head">
+                <strong>Typical fixed connections</strong>
+                <span class="diff-status" id="diff-status-typical">Waiting on slow C3</span>
+              </div>
+              <div class="diff-lanes" id="diff-lanes-typical">
+                <div class="diff-lane">
+                  <span class="diff-lane-label">C1</span>
+                  <div class="diff-lane-track"><div class="diff-lane-fill diff-fill-idle" data-typical-lane="0" style="width:100%"></div></div>
+                  <span class="diff-lane-pct" data-typical-pct="0">100%</span>
+                </div>
+                <div class="diff-lane">
+                  <span class="diff-lane-label">C2</span>
+                  <div class="diff-lane-track"><div class="diff-lane-fill diff-fill-idle" data-typical-lane="1" style="width:100%"></div></div>
+                  <span class="diff-lane-pct" data-typical-pct="1">100%</span>
+                </div>
+                <div class="diff-lane">
+                  <span class="diff-lane-label">C3</span>
+                  <div class="diff-lane-track"><div class="diff-lane-fill diff-fill-slow" data-typical-lane="2" style="width:62%"></div></div>
+                  <span class="diff-lane-pct" data-typical-pct="2">62%</span>
+                </div>
+                <div class="diff-lane">
+                  <span class="diff-lane-label">C4</span>
+                  <div class="diff-lane-track"><div class="diff-lane-fill diff-fill-idle" data-typical-lane="3" style="width:100%"></div></div>
+                  <span class="diff-lane-pct" data-typical-pct="3">100%</span>
+                </div>
+              </div>
+              <p class="diff-panel-note">Fast connections sit idle while one slow segment drags the finish out.</p>
+            </div>
+
+            <div class="diff-panel diff-panel-accent">
+              <div class="diff-panel-head">
+                <strong>Fetchlumo</strong>
+                <span class="diff-status diff-status-accent" id="diff-status-fetchlumo">Finished together</span>
+              </div>
+              <div class="diff-lanes" id="diff-lanes-fetchlumo">
+                <div class="diff-lane">
+                  <span class="diff-lane-label">C1</span>
+                  <div class="diff-lane-track">
+                    <div class="diff-lane-fill diff-fill-active" data-fetchlumo-lane="0" style="width:100%"></div>
+                    <div class="diff-lane-share" data-fetchlumo-share="0" style="width:0%"></div>
+                  </div>
+                  <span class="diff-lane-pct" data-fetchlumo-pct="0">100%</span>
+                </div>
+                <div class="diff-lane">
+                  <span class="diff-lane-label">C2</span>
+                  <div class="diff-lane-track">
+                    <div class="diff-lane-fill diff-fill-active" data-fetchlumo-lane="1" style="width:100%"></div>
+                    <div class="diff-lane-share" data-fetchlumo-share="1" style="width:0%"></div>
+                  </div>
+                  <span class="diff-lane-pct" data-fetchlumo-pct="1">100%</span>
+                </div>
+                <div class="diff-lane">
+                  <span class="diff-lane-label">C3</span>
+                  <div class="diff-lane-track">
+                    <div class="diff-lane-fill diff-fill-active" data-fetchlumo-lane="2" style="width:100%"></div>
+                    <div class="diff-lane-share" data-fetchlumo-share="2" style="width:0%"></div>
+                  </div>
+                  <span class="diff-lane-pct" data-fetchlumo-pct="2">100%</span>
+                </div>
+                <div class="diff-lane">
+                  <span class="diff-lane-label">C4</span>
+                  <div class="diff-lane-track">
+                    <div class="diff-lane-fill diff-fill-active" data-fetchlumo-lane="3" style="width:100%"></div>
+                    <div class="diff-lane-share" data-fetchlumo-share="3" style="width:0%"></div>
+                  </div>
+                  <span class="diff-lane-pct" data-fetchlumo-pct="3">100%</span>
+                </div>
+              </div>
+              <p class="diff-panel-note">Starts lean, adds connections when helpful, and shares slow parts so all lanes finish together.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="diff-cards">
+          <article class="diff-card">
+            <span class="diff-card-num">01</span>
+            <h3>Adapts to server speed limits</h3>
+            <p>Adds connections when a server caps each one, and stops adding connections when they wouldn't help.</p>
+          </article>
+          <article class="diff-card">
+            <span class="diff-card-num">02</span>
+            <h3>Finish the last few percent faster</h3>
+            <p>When a connection finishes early, it helps with the slowest remaining part so downloads don't drag out at the end.</p>
+          </article>
+          <article class="diff-card">
+            <span class="diff-card-num">03</span>
+            <h3>Pick up after a crash</h3>
+            <p>Saves your progress along the way so restarts resume cleanly, and sets a damaged file aside if a supplied checksum fails.</p>
+          </article>
+          <article class="diff-card">
+            <span class="diff-card-num">04</span>
+            <h3>Windows &amp; Android</h3>
+            <p>Built on one shared engine. On Android, save mobile data and battery with Wi-Fi-only, low-battery pause, and charging-only options.</p>
+          </article>
+          <article class="diff-card">
+            <span class="diff-card-num">05</span>
+            <h3>LinkGrabber &amp; browser handoff</h3>
+            <p>Capture browser downloads and send links or media straight to Fetchlumo, then filter by file type and group into packages.</p>
+          </article>
+          <article class="diff-card">
+            <span class="diff-card-num">06</span>
+            <h3>Free, open source, no ads</h3>
+            <p>MIT-licensed and open source on GitHub, with no ads or paywalls.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <section class="section" id="engine-showcase">
       <div class="container">
         <div class="section-head">
           <div>
-            <span class="eyebrow">02 // ENGINEERING SHOWCASE</span>
+            <span class="eyebrow">03 // ENGINEERING SHOWCASE</span>
             <h2>Five stages from range split to verified file</h2>
           </div>
           <p>Select any stage to inspect the mechanics and sync the live stream simulation above.</p>
@@ -215,7 +351,7 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <span class="eyebrow">03 // PLATFORMS</span>
+            <span class="eyebrow">04 // PLATFORMS</span>
             <h2>Windows desktop, Android, and browser handoff</h2>
           </div>
           <p>Shared Rust core across desktop and mobile, paired with a native WebExtension.</p>
@@ -301,7 +437,7 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <span class="eyebrow">04 // MEDIA &amp; TORRENTS</span>
+            <span class="eyebrow">05 // MEDIA &amp; TORRENTS</span>
             <h2 id="media-platforms-title">Media preview and BitTorrent</h2>
           </div>
           <p>Inspect video/audio formats before downloading, or fetch legal torrents via <code>librqbit</code>.</p>
@@ -329,7 +465,7 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <span class="eyebrow">05 // CORE PERFORMANCE</span>
+            <span class="eyebrow">06 // CORE PERFORMANCE</span>
             <h2 id="performance-title">How Fetchlumo's Rust core increases speed</h2>
           </div>
           <p>Parallel HTTP byte-range splitting, dynamic slow-tail work-stealing, adaptive connection auto-tuning, and low-overhead buffered writes. Historical measurements recorded 2026-11-13 on a single Windows host; internet throughput varies. See <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/README.md">README.md</a> and <a href="https://github.com/Darkhorse31/fetchlumo/blob/main/docs/BENCHMARK.md">docs/BENCHMARK.md</a> for method details.</p>
@@ -485,7 +621,7 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <span class="eyebrow">06 // CAPABILITIES</span>
+            <span class="eyebrow">07 // CAPABILITIES</span>
             <h2>Built for recovery and predictability</h2>
           </div>
         </div>
@@ -525,7 +661,7 @@
     <section class="section" id="sponsor">
       <div class="container">
         <div class="panel">
-          <span class="eyebrow">07 // OPEN SOURCE</span>
+          <span class="eyebrow">08 // OPEN SOURCE</span>
           <h2>Follow development on GitHub</h2>
           <p>Fetchlumo is open-source software under the MIT License. Report issues, inspect the Rust engine, or track v0.2 progress in the repository.</p>
           <div class="hero-cta" style="margin-top: 14px; margin-bottom: 0;">
@@ -540,7 +676,7 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <span>Fetchlumo — Fast downloads. Total control. (MIT License)</span>
+      <span>Fetchlumo — Reliable, fast downloads on Windows and Android. (MIT License)</span>
       <div class="footer-links">
         <a href="features.html">Features</a>
         <a href="install.html">Install</a>
