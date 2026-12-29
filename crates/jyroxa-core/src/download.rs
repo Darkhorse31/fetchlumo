@@ -1,6 +1,6 @@
 //! The multi-connection, multi-mirror, auto-tuning download engine.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -1032,6 +1032,16 @@ impl Downloader {
         DownloadState::recover_interrupted_save(&state_path)
             .map_err(|err| Error::Checkpoint(Box::new(err)))?;
 
+        // The quarantine name keeps the digest requirement after checkpoint removal.
+        if req.sha256.is_none()
+            && req.md5.is_none()
+            && std::fs::symlink_metadata(checksum_quarantine_path(&output)).is_ok()
+        {
+            return Err(Error::UnsafeResume(
+                "a checksum is required after a checksum mismatch",
+            ));
+        }
+
         let mut max_conn = req.connections.clamp(
             1,
             self.config.max_connections.clamp(1, crate::MAX_CONNECTIONS),
@@ -1302,7 +1312,9 @@ impl Downloader {
             None => Ok(()),
         };
         let completion_sync = persisted?;
-        verified?;
+        verified.map_err(|err| {
+            handle_verification_error(err, &output, &state_path, ctx.events.as_ref())
+        })?;
         let elapsed = start.elapsed();
         crate::trace::http_timing(transfer_elapsed, completion_sync);
 
@@ -1410,7 +1422,9 @@ impl Downloader {
                 .await
             {
                 Ok((total, transfer_elapsed, completion_sync)) => {
-                    verify_checksums(output, req.sha256.as_deref(), req.md5.as_deref())?;
+                    verify_checksums(output, req.sha256.as_deref(), req.md5.as_deref()).map_err(
+                        |err| handle_verification_error(err, output, state_path, events.as_ref()),
+                    )?;
                     let elapsed = start.elapsed();
                     crate::trace::http_timing(transfer_elapsed, completion_sync);
                     let avg = total as f64 / elapsed.as_secs_f64().max(1e-9);
@@ -2415,6 +2429,76 @@ fn verify_checksums(path: &std::path::Path, sha256: Option<&str>, md5: Option<&s
     }
     if let Some(expected) = md5 {
         checksum::verify_file(path, Algo::Md5, expected)?;
+    }
+    Ok(())
+}
+
+fn checksum_quarantine_path(output: &Path) -> PathBuf {
+    let mut name = output.as_os_str().to_os_string();
+    name.push(".checksum-mismatch");
+    PathBuf::from(name)
+}
+
+fn handle_verification_error(
+    err: Error,
+    output: &Path,
+    state_path: &Path,
+    events: Option<&EventSender>,
+) -> Error {
+    if matches!(err, Error::Checksum { .. }) {
+        if quarantine_payload(output).is_ok() {
+            // Keep the resume state if the bad payload could not be moved.
+            let _ = DownloadState::remove(state_path);
+            let _ = DownloadState::remove(&DownloadState::legacy_state_path(output));
+        }
+        if let Some(tx) = events {
+            let _ = tx.send(ProgressEvent::Failed {
+                error: err.to_string(),
+            });
+        }
+    }
+    err
+}
+
+fn quarantine_payload(output: &Path) -> std::io::Result<()> {
+    let base = checksum_quarantine_path(output);
+    for suffix in 0..=u64::MAX {
+        let mut candidate = base.as_os_str().to_os_string();
+        if suffix != 0 {
+            candidate.push(format!(".{suffix}"));
+        }
+        let candidate = Path::new(&candidate);
+        if std::fs::symlink_metadata(candidate).is_ok() {
+            continue;
+        }
+        match move_without_overwriting(output, candidate) {
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {}
+            result => return result,
+        }
+    }
+    Err(std::io::ErrorKind::AlreadyExists.into())
+}
+
+#[cfg(windows)]
+fn move_without_overwriting(from: &Path, to: &Path) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::PCWSTR;
+    use windows::Win32::Storage::FileSystem::MoveFileW;
+
+    let from: Vec<_> = from.as_os_str().encode_wide().chain([0]).collect();
+    let to: Vec<_> = to.as_os_str().encode_wide().chain([0]).collect();
+    // SAFETY: Both strings are NUL-terminated and live throughout the call.
+    unsafe { MoveFileW(PCWSTR(from.as_ptr()), PCWSTR(to.as_ptr())) }
+        .map_err(|err| std::io::Error::from_raw_os_error(err.code().0 & 0xffff))
+}
+
+#[cfg(not(windows))]
+fn move_without_overwriting(from: &Path, to: &Path) -> std::io::Result<()> {
+    // Link creation claims the sibling atomically without replacing any entry.
+    std::fs::hard_link(from, to)?;
+    if let Err(err) = std::fs::remove_file(from) {
+        let _ = std::fs::remove_file(to);
+        return Err(err);
     }
     Ok(())
 }
