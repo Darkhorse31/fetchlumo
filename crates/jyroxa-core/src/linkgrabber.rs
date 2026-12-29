@@ -49,6 +49,11 @@ const PAGE_ASSET_EXTENSIONS: &[&str] = &[
     "atom",
 ];
 
+/// Largest page body, in bytes, that LinkGrabber will read.
+const MAX_PAGE_BYTES: usize = 8 * 1024 * 1024;
+
+const PAGE_TOO_LARGE: &str = "page exceeds LinkGrabber size limit";
+
 /// Metadata discovered for a single link.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LinkInfo {
@@ -534,8 +539,23 @@ impl LinkGrabber {
     }
 
     async fn fetch_text(&self, url: &str) -> Result<String> {
-        let resp = self.client.get(url).timeout(self.timeout).send().await?;
-        Ok(resp.text().await?)
+        let mut resp = self.client.get(url).timeout(self.timeout).send().await?;
+        if let Some(len) = resp.content_length() {
+            if len > MAX_PAGE_BYTES as u64 {
+                return Err(crate::error::Error::InvalidResponse(PAGE_TOO_LARGE));
+            }
+        }
+        // Content-Length may be absent (chunked or decompressed bodies), so
+        // the limit is enforced on the bytes actually received as well.
+        let mut body = Vec::new();
+        while let Some(chunk) = resp.chunk().await? {
+            if chunk.len() > MAX_PAGE_BYTES - body.len() {
+                return Err(crate::error::Error::InvalidResponse(PAGE_TOO_LARGE));
+            }
+            body.extend_from_slice(&chunk);
+        }
+        Ok(String::from_utf8(body)
+            .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()))
     }
 
     /// Probe a single link: HEAD first, then a ranged GET fallback, for
@@ -769,6 +789,121 @@ mod tests {
                 "video pages must bypass HTTP probing and crawling"
             );
         }
+    }
+
+    /// `total` bytes of filler in 64 KiB pieces that share one allocation.
+    fn filler_chunks(total: usize) -> impl futures::Stream<Item = std::io::Result<bytes::Bytes>> {
+        let block = bytes::Bytes::from(vec![b'a'; 64 * 1024]);
+        stream::iter((0..total).step_by(block.len()).map(move |offset| {
+            let len = (total - offset).min(block.len());
+            Ok(block.slice(..len))
+        }))
+    }
+
+    /// Start a local page server and return its base URL with a client
+    /// that reaches it directly.
+    async fn page_server() -> (String, LinkGrabber) {
+        use axum::body::Body;
+        use axum::http::header::CONTENT_LENGTH;
+        use axum::response::Html;
+        use axum::routing::get;
+
+        let app = axum::Router::new()
+            .route(
+                "/small.html",
+                get(|| async {
+                    Html(r#"<a href="/files/a.zip">a</a><a href="media/b.mp4">b</a>"#)
+                }),
+            )
+            // Oversized responses never finish, so only an early rejection
+            // produces the size error; reading on would hit the timeout.
+            .route(
+                "/declared-oversize",
+                get(|| async {
+                    let body = filler_chunks(1024).chain(stream::pending());
+                    (
+                        [(CONTENT_LENGTH, (MAX_PAGE_BYTES + 1).to_string())],
+                        Body::from_stream(body),
+                    )
+                }),
+            )
+            .route(
+                "/chunked-oversize",
+                get(|| async {
+                    let body = filler_chunks(MAX_PAGE_BYTES + 1).chain(stream::pending());
+                    Body::from_stream(body)
+                }),
+            )
+            .route(
+                "/at-limit",
+                get(|| async { Body::from(vec![b'a'; MAX_PAGE_BYTES]) }),
+            );
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        (base, LinkGrabber::new(client))
+    }
+
+    fn assert_too_large(result: Result<String>) {
+        match result {
+            Err(crate::error::Error::InvalidResponse(reason)) => {
+                assert_eq!(reason, PAGE_TOO_LARGE)
+            }
+            Err(other) => panic!("expected a size limit error, got: {other}"),
+            Ok(body) => panic!("expected a size limit error, got {} bytes", body.len()),
+        }
+    }
+
+    #[tokio::test]
+    async fn grab_extracts_file_links_from_small_page() {
+        let (base, grabber) = page_server().await;
+        let opts = GrabOptions {
+            no_probe: true,
+            ..Default::default()
+        };
+        let packages = grabber
+            .grab(&format!("{base}/small.html"), &opts)
+            .await
+            .unwrap();
+        let urls: Vec<String> = packages
+            .into_iter()
+            .flat_map(|p| p.links)
+            .map(|l| l.url)
+            .collect();
+        assert_eq!(
+            urls,
+            vec![format!("{base}/files/a.zip"), format!("{base}/media/b.mp4")]
+        );
+    }
+
+    #[tokio::test]
+    async fn fetch_text_rejects_oversized_content_length() {
+        let (base, grabber) = page_server().await;
+        let result = grabber
+            .fetch_text(&format!("{base}/declared-oversize"))
+            .await;
+        assert_too_large(result);
+    }
+
+    #[tokio::test]
+    async fn fetch_text_rejects_oversized_chunked_body() {
+        let (base, grabber) = page_server().await;
+        let result = grabber
+            .fetch_text(&format!("{base}/chunked-oversize"))
+            .await;
+        assert_too_large(result);
+    }
+
+    #[tokio::test]
+    async fn fetch_text_accepts_body_at_size_limit() {
+        let (base, grabber) = page_server().await;
+        let body = grabber
+            .fetch_text(&format!("{base}/at-limit"))
+            .await
+            .unwrap();
+        assert_eq!(body.len(), MAX_PAGE_BYTES);
     }
 
     #[test]
