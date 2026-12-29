@@ -243,18 +243,17 @@ impl TorrentStateLive {
         let have_bytes = paused.chunk_tracker.get_hns().have_bytes;
         let lengths = *paused.chunk_tracker.get_lengths();
 
-        // TODO: make it configurable
         let file_priorities = {
-            let mut pri = (0..paused.metadata.file_infos.len()).collect::<Vec<usize>>();
-            // sort by filename, cause many torrents have random sort order.
-            pri.sort_unstable_by_key(|id| {
-                paused
-                    .metadata
-                    .file_infos
-                    .get(*id)
-                    .map(|fi| fi.relative_filename.as_path())
-            });
-            pri
+            let files = &paused.metadata.file_infos;
+            let mut ordered = (0..files.len()).collect::<Vec<_>>();
+            let mut ranks = vec![usize::MAX; files.len()];
+            if let Some(priorities) = &paused.shared.options.file_priorities {
+                for (rank, &index) in priorities.iter().enumerate() {
+                    ranks[index] = ranks[index].min(rank);
+                }
+            }
+            ordered.sort_unstable_by_key(|&id| (ranks[id], files[id].relative_filename.as_path()));
+            ordered
         };
 
         let (have_broadcast_tx, _) = tokio::sync::broadcast::channel(128);
@@ -1154,6 +1153,10 @@ impl PeerConnectionHandler for &'_ PeerHandler {
             .uploaded_bytes
             .fetch_add(bytes as u64, Ordering::Relaxed);
         self.state
+            .shared
+            .session_uploaded_bytes
+            .fetch_add(bytes as u64, Ordering::Relaxed);
+        self.state
             .session_stats
             .counters
             .uploaded_bytes
@@ -1247,6 +1250,11 @@ impl PeerConnectionHandler for &'_ PeerHandler {
         &self,
         handshake: &mut ExtendedHandshake<ByteBuf>,
     ) -> anyhow::Result<()> {
+        if self.state.metadata.info.info().private {
+            handshake.m.ut_pex = None;
+            handshake.m.ut_metadata = None;
+            return Ok(());
+        }
         let info_bytes = &self.state.metadata.info_bytes;
         if !info_bytes.is_empty()
             && let Ok(len) = info_bytes.len().try_into()

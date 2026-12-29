@@ -5,9 +5,11 @@ use std::{
 };
 
 use crate::{Error, Result, session::CheckedIncomingConnection, stream_connect::ConnectionKind};
+use bencode::BencodeValue;
 use buffers::{ByteBuf, ByteBufOwned};
 use futures::TryFutureExt;
 use librqbit_core::{
+    compact_ip::CompactSerialize,
     hash_id::Id20,
     lengths::{ChunkInfo, ValidPieceIndex},
     peer_id::try_decode_peer_id,
@@ -302,13 +304,33 @@ impl<H: PeerConnectionHandler> PeerConnection<H> {
         let supports_extended = handshake_supports_extended;
 
         if supports_extended {
+            let version = ByteBuf(self.handler.client_name_and_version().as_bytes());
+            let peer_ip = self.addr.ip();
             let mut my_extended = ExtendedHandshake::new();
-            my_extended.v = Some(ByteBuf(self.handler.client_name_and_version().as_bytes()));
-            my_extended.yourip = Some(self.addr.ip().into());
+            my_extended.v = Some(version);
+            my_extended.yourip = Some(peer_ip.into());
             self.handler
                 .update_my_extended_handshake(&mut my_extended)
                 .map_err(Error::Anyhow)?;
-            let my_extended = Message::Extended(ExtendedMessage::Handshake(my_extended));
+            let peer_ip_bytes = peer_ip.as_slice();
+            let my_extended =
+                Message::Extended(if my_extended.m == PeerExtendedMessageIds::default() {
+                    // The peer protocol serializer cannot encode absent extension IDs as bencode.
+                    let payload = BencodeValue::Dict(
+                        [
+                            (ByteBuf(b"m"), BencodeValue::Dict(Default::default())),
+                            (ByteBuf(b"v"), BencodeValue::Bytes(version)),
+                            (
+                                ByteBuf(b"yourip"),
+                                BencodeValue::Bytes(ByteBuf(peer_ip_bytes.as_ref())),
+                            ),
+                        ]
+                        .into(),
+                    );
+                    ExtendedMessage::Dyn(0, payload)
+                } else {
+                    ExtendedMessage::Handshake(my_extended)
+                });
             trace!("sending extended handshake: {:?}", &my_extended);
             let esz = my_extended.serialize(&mut *write_buf, &Default::default)?;
             with_timeout(

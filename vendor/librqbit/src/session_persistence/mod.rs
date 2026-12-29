@@ -2,7 +2,7 @@ pub mod json;
 #[cfg(feature = "postgres")]
 pub mod postgres;
 
-use std::{collections::HashSet, path::PathBuf};
+use std::{collections::HashSet, path::PathBuf, time::Duration};
 
 use anyhow::Context;
 use async_trait::async_trait;
@@ -29,6 +29,8 @@ pub struct SerializedTorrent {
     trackers: HashSet<String>,
     output_folder: PathBuf,
     only_files: Option<Vec<usize>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    file_priorities: Option<Vec<usize>>,
     is_paused: bool,
 }
 
@@ -37,16 +39,12 @@ impl SerializedTorrent {
         &self.info_hash
     }
     pub fn into_add_torrent(self) -> anyhow::Result<(AddTorrent<'static>, AddTorrentOptions)> {
+        let mut restored_trackers = self.trackers.into_iter().collect::<Vec<_>>();
+        restored_trackers.sort_unstable();
         let add_torrent = if !self.torrent_bytes.is_empty() {
             AddTorrent::TorrentFileBytes(self.torrent_bytes)
         } else {
-            let magnet = Magnet::from_id20(
-                self.info_hash,
-                self.trackers.into_iter().collect(),
-                self.only_files.clone(),
-            )
-            .to_string();
-            AddTorrent::from_url(magnet)
+            AddTorrent::from_url(Magnet::from_id20(self.info_hash, Vec::new(), None).to_string())
         };
 
         let opts = AddTorrentOptions {
@@ -58,6 +56,9 @@ impl SerializedTorrent {
                     .to_owned(),
             ),
             only_files: self.only_files,
+            file_priorities: self.file_priorities,
+            restored_trackers: Some(restored_trackers),
+            metadata_timeout: Some(Duration::from_secs(300)),
             overwrite: true,
             ..Default::default()
         };

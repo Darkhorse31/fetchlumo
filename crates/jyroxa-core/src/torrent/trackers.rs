@@ -1,4 +1,4 @@
-//! Curated public tracker list merged into every torrent for faster peer discovery.
+//! Curated session-level trackers for public torrents.
 
 /// Well-known public trackers (HTTP/UDP). Kept compact; duplicates removed at merge time.
 pub const BUILTIN_TRACKERS: &[&str] = &[
