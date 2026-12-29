@@ -11,19 +11,38 @@ object WorkManagerHelper {
 
     private const val WORK_NAME = "resume_interrupted_downloads"
 
-    /**
-     * Enqueues a fallback worker to resume active downloads, honoring Wi-Fi only constraints.
-     */
-    fun enqueueResumeWork(context: Context, wifiOnly: Boolean) {
+    internal fun buildResumeConstraints(
+        wifiOnly: Boolean,
+        chargingOnly: Boolean = false,
+        pauseOnLowBattery: Boolean = false
+    ): Constraints {
         val requiredNetwork = if (wifiOnly) {
             NetworkType.UNMETERED
         } else {
             NetworkType.CONNECTED
         }
 
-        val constraints = Constraints.Builder()
+        return Constraints.Builder()
             .setRequiredNetworkType(requiredNetwork)
+            .setRequiresCharging(chargingOnly)
+            .setRequiresBatteryNotLow(pauseOnLowBattery)
             .build()
+    }
+
+    /**
+     * Enqueues a fallback worker to resume active downloads, honoring Wi-Fi only and battery constraints.
+     */
+    fun enqueueResumeWork(
+        context: Context,
+        wifiOnly: Boolean,
+        chargingOnly: Boolean = false,
+        pauseOnLowBattery: Boolean = false
+    ) {
+        val constraints = buildResumeConstraints(
+            wifiOnly = wifiOnly,
+            chargingOnly = chargingOnly,
+            pauseOnLowBattery = pauseOnLowBattery
+        )
 
         val request = OneTimeWorkRequestBuilder<ResumeDownloadsWorker>()
             .setConstraints(constraints)

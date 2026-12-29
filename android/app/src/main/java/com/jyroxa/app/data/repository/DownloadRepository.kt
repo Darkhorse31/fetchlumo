@@ -7,6 +7,10 @@ import com.jyroxa.app.data.model.SegmentProgress
 import com.jyroxa.app.data.model.SpeedSample
 import com.jyroxa.app.native.JyroxaNative
 import com.jyroxa.app.native.TransferEngine
+import com.jyroxa.app.util.BatteryBlockReason
+import com.jyroxa.app.util.BatteryPolicy
+import com.jyroxa.app.util.BatteryPolicyConfig
+import com.jyroxa.app.util.BatteryState
 import com.jyroxa.app.util.NetworkState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -46,7 +50,8 @@ class DownloadRepository(
     private val networkMonitor: NetworkState? = null,
     private val cipher: StorageCipher? = null,
     private val engine: TransferEngine = JyroxaNative,
-    private val persistDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val persistDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val batteryMonitor: BatteryState? = null
 ) {
     companion object {
         private const val TAG = "DownloadRepository"
@@ -79,13 +84,16 @@ class DownloadRepository(
      */
     private val nativeHandles = ConcurrentHashMap<Long, Long>()
     private val pausedByWifiOnly = ConcurrentHashMap.newKeySet<Long>()
+    private val pausedByBattery = ConcurrentHashMap.newKeySet<Long>()
     private val persistence = Mutex()
     @Volatile private var isWifiOnlyEnforced = false
+    @Volatile private var batteryPolicyConfig = BatteryPolicyConfig()
     private var pollingJob: Job? = null
 
     init {
         loadPersistedDownloads()
         observeNetwork()
+        observeBattery()
         startPollingLoop()
     }
 
@@ -94,8 +102,59 @@ class DownloadRepository(
         checkWifiConstraints()
     }
 
+    fun setBatteryPolicy(
+        pauseOnLowBattery: Boolean,
+        lowBatteryThresholdPercent: Int,
+        chargingOnly: Boolean
+    ) {
+        batteryPolicyConfig = BatteryPolicyConfig(
+            pauseOnLowBattery = pauseOnLowBattery,
+            lowBatteryThresholdPercent = BatteryPolicy.clampThreshold(lowBatteryThresholdPercent),
+            chargingOnly = chargingOnly
+        )
+        checkBatteryConstraints()
+    }
+
     fun isCurrentlyMetered(): Boolean {
         return networkMonitor?.checkIsUnmetered() == false
+    }
+
+    fun currentBatteryBlockReason(): BatteryBlockReason {
+        val snapshot = batteryMonitor?.currentBatteryState() ?: return BatteryBlockReason.NONE
+        return BatteryPolicy.evaluate(batteryPolicyConfig, snapshot)
+    }
+
+    private fun isWifiBlocked(): Boolean = isWifiOnlyEnforced && isCurrentlyMetered()
+
+    private fun isBatteryBlocked(): Boolean = currentBatteryBlockReason() != BatteryBlockReason.NONE
+
+    private fun observeBattery() {
+        if (batteryMonitor == null) return
+        scope.launch {
+            batteryMonitor.batteryState.collect {
+                checkBatteryConstraints()
+            }
+        }
+    }
+
+    @Synchronized
+    private fun resumeWaitingForBattery() {
+        val waiting = pausedByBattery.toList()
+        pausedByBattery.clear()
+        waiting.forEach(::resumeDownload)
+    }
+
+    @Synchronized
+    private fun checkBatteryConstraints() {
+        if (isBatteryBlocked()) {
+            val running = _downloads.value.filter { it.state.isRunning }
+            running.forEach { item ->
+                pausedByBattery.add(item.id)
+                pauseDownload(item.id, interrupted = true)
+            }
+        } else {
+            resumeWaitingForBattery()
+        }
     }
 
     private fun observeNetwork() {
@@ -335,8 +394,33 @@ class DownloadRepository(
         connections: Int = 8
     ): Long {
         val fileName = outputFilePath.substringAfterLast(File.separatorChar)
-        val handleId = engine.start(url, outputFilePath, connections)
         val effectiveId = nextDownloadId(_downloads.value, System.currentTimeMillis())
+        val wifiBlocked = isWifiBlocked()
+        val batteryBlocked = isBatteryBlocked()
+        if (wifiBlocked || batteryBlocked) {
+            if (wifiBlocked) pausedByWifiOnly.add(effectiveId)
+            if (batteryBlocked) pausedByBattery.add(effectiveId)
+            val waitingItem = DownloadItem(
+                id = effectiveId,
+                url = url,
+                outputFile = outputFilePath,
+                fileName = fileName,
+                state = DownloadState.PAUSED,
+                downloadedBytes = 0L,
+                totalBytes = 0L,
+                speedBps = 0.0,
+                averageSpeedBps = 0.0,
+                progressPercent = 0f,
+                connections = connections,
+                segments = generateSegments(0L, 0L, connections),
+                speedHistory = listOf(SpeedSample(System.currentTimeMillis(), 0.0)),
+                interrupted = true
+            )
+            _downloads.value = listOf(waitingItem) + _downloads.value
+            persistDownloads()
+            return effectiveId
+        }
+        val handleId = engine.start(url, outputFilePath, connections)
         if (handleId > 0) nativeHandles[effectiveId] = handleId
 
         val newItem = DownloadItem(
@@ -364,7 +448,10 @@ class DownloadRepository(
     @Synchronized
     fun pauseDownload(id: Long, interrupted: Boolean = false) {
         // A manual pause also withdraws any pending automatic resume.
-        if (!interrupted) pausedByWifiOnly.remove(id)
+        if (!interrupted) {
+            pausedByWifiOnly.remove(id)
+            pausedByBattery.remove(id)
+        }
         val item = _downloads.value.find { it.id == id } ?: return
         if (item.state.isRunning) {
             val handle = nativeHandles[id]
@@ -402,15 +489,22 @@ class DownloadRepository(
         val item = _downloads.value.find { it.id == id } ?: return
         // Only stopped transfers can be resumed, which also rules out a second start.
         if (item.state != DownloadState.PAUSED && item.state != DownloadState.FAILED) return
-        if (isWifiOnlyEnforced && isCurrentlyMetered()) {
+        if (isWifiBlocked()) {
             pausedByWifiOnly.add(id)
             // Saved as interrupted, so the request survives process death.
             if (item.state == DownloadState.PAUSED) updateItem(id) { it.copy(interrupted = true) }
             Log.w(TAG, "Cannot resume download $id: Wi-Fi only constraint active on metered network")
             return
         }
+        if (isBatteryBlocked()) {
+            pausedByBattery.add(id)
+            if (item.state == DownloadState.PAUSED) updateItem(id) { it.copy(interrupted = true) }
+            Log.w(TAG, "Cannot resume download $id: battery constraint active")
+            return
+        }
 
         pausedByWifiOnly.remove(id)
+        pausedByBattery.remove(id)
         var handle = nativeHandles[id]
         // A transfer that finished just as it was paused is left for the next poll to verify.
         if (handle != null && !engine.resume(handle) &&
@@ -454,6 +548,7 @@ class DownloadRepository(
     @Synchronized
     fun cancelDownload(id: Long) {
         pausedByWifiOnly.remove(id)
+        pausedByBattery.remove(id)
         ewmaSpeedMap.remove(id)
         nativeHandles.remove(id)?.let { engine.cancel(it) }
         _downloads.value = _downloads.value.map { item ->
@@ -475,6 +570,7 @@ class DownloadRepository(
     @Synchronized
     fun deleteDownload(id: Long) {
         pausedByWifiOnly.remove(id)
+        pausedByBattery.remove(id)
         ewmaSpeedMap.remove(id)
         nativeHandles.remove(id)?.let { engine.cancel(it) }
         _downloads.value = _downloads.value.filterNot { it.id == id }
@@ -485,6 +581,7 @@ class DownloadRepository(
     fun pauseAll() {
         // Includes rows waiting for Wi-Fi or recovery: after Pause All nothing restarts by itself.
         pausedByWifiOnly.clear()
+        pausedByBattery.clear()
         _downloads.value.filter { it.state.isRunning || it.interrupted }.forEach { pauseDownload(it.id) }
     }
 

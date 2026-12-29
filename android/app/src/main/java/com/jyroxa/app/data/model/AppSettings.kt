@@ -18,5 +18,8 @@ data class AppSettings(
     val clipboardAutoCapture: Boolean = true,
     val darkThemeConfig: DarkThemeConfig = DarkThemeConfig.FOLLOW_SYSTEM,
     val dynamicColors: Boolean = false,
-    val autoCategorizeFolders: Boolean = true
+    val autoCategorizeFolders: Boolean = true,
+    val pauseOnLowBattery: Boolean = false,
+    val lowBatteryThresholdPercent: Int = 20,
+    val chargingOnly: Boolean = false
 )

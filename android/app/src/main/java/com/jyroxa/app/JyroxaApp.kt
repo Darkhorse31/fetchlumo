@@ -8,6 +8,7 @@ import com.jyroxa.app.data.repository.AesGcmStorageCipher
 import com.jyroxa.app.data.repository.DownloadRepository
 import com.jyroxa.app.data.repository.LinkProbeRepository
 import com.jyroxa.app.data.repository.androidKeystoreKey
+import com.jyroxa.app.util.BatteryMonitor
 import com.jyroxa.app.util.NetworkMonitor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,9 @@ class JyroxaApp : Application() {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     lateinit var networkMonitor: NetworkMonitor
+        private set
+
+    lateinit var batteryMonitor: BatteryMonitor
         private set
 
     lateinit var downloadRepository: DownloadRepository
@@ -45,6 +49,7 @@ class JyroxaApp : Application() {
         instance = this
 
         networkMonitor = NetworkMonitor(this)
+        batteryMonitor = BatteryMonitor(this)
 
         loadSettings()
 
@@ -52,9 +57,15 @@ class JyroxaApp : Application() {
             scope = appScope,
             storageFile = cacheFile,
             networkMonitor = networkMonitor,
-            cipher = AesGcmStorageCipher(::androidKeystoreKey)
+            cipher = AesGcmStorageCipher(::androidKeystoreKey),
+            batteryMonitor = batteryMonitor
         )
         downloadRepository.setWifiOnlyEnforced(_settings.value.wifiOnly)
+        downloadRepository.setBatteryPolicy(
+            pauseOnLowBattery = _settings.value.pauseOnLowBattery,
+            lowBatteryThresholdPercent = _settings.value.lowBatteryThresholdPercent,
+            chargingOnly = _settings.value.chargingOnly
+        )
 
         linkProbeRepository = LinkProbeRepository()
     }
@@ -91,6 +102,11 @@ class JyroxaApp : Application() {
     fun updateSettings(newSettings: AppSettings) {
         _settings.value = newSettings
         downloadRepository.setWifiOnlyEnforced(newSettings.wifiOnly)
+        downloadRepository.setBatteryPolicy(
+            pauseOnLowBattery = newSettings.pauseOnLowBattery,
+            lowBatteryThresholdPercent = newSettings.lowBatteryThresholdPercent,
+            chargingOnly = newSettings.chargingOnly
+        )
         appScope.launch(Dispatchers.IO) {
             try {
                 settingsFile.writeText(json.encodeToString(newSettings))

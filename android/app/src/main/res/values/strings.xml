@@ -41,6 +41,8 @@
     <string name="notification_action_resume_single">Resume</string>
     <string name="notification_action_cancel_single">Cancel</string>
     <string name="notification_paused_wifi_only">Downloads paused (waiting for unmetered Wi-Fi)</string>
+    <string name="notification_paused_charging_only">Downloads paused (waiting for charging)</string>
+    <string name="notification_paused_low_battery">Downloads paused (low battery)</string>
     <string name="notification_service_ready">Download engine ready</string>
     <string name="notification_completed_title">Downloads Completed</string>
     <string name="notification_all_completed">All queued transfers finished successfully</string>
@@ -58,6 +60,11 @@
     <!-- Network & Probing -->
     <string name="settings_wifi_only_title">Wi-Fi Only Downloads</string>
     <string name="settings_wifi_only_desc">Pause downloads automatically when on cellular data and resume when unmetered Wi-Fi reconnects.</string>
+    <string name="settings_pause_low_battery_title">Pause on low battery</string>
+    <string name="settings_pause_low_battery_desc">Pause downloads when battery drops to or below the threshold while unplugged.</string>
+    <string name="settings_low_battery_threshold_label">Low battery threshold: %1$d%%</string>
+    <string name="settings_charging_only_title">Download only while charging</string>
+    <string name="settings_charging_only_desc">Pause downloads when unplugged and resume automatically when charging.</string>
     <string name="probe_status_probing">Probing server...</string>
     <string name="probe_range_supported">Multi-part parallel supported</string>
     <string name="probe_range_not_supported">Single stream only</string>
