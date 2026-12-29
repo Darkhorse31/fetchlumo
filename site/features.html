@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Features — Fetchlumo</title>
-  <meta name="description" content="Explore Fetchlumo features: adaptive Rust download engine with tail work-stealing, crash-safe resume, BitTorrent, LinkGrabber, desktop UI, and Android app." />
+  <title>Download Manager Features: Adaptive Connections and Resume | Fetchlumo</title>
+  <meta name="description" content="Fetchlumo download manager features: adaptive connections, tail work-stealing, crash-safe resume, checksum verification, LinkGrabber, and the Android app." />
   <link rel="canonical" href="https://darkhorse31.github.io/fetchlumo/features.html" />
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
   <script>
@@ -90,7 +90,7 @@
             <div>
               <p>Inspect available video and audio streams, choose resolution or audio-only output, and queue downloads with format preview.</p>
               <figure class="shot-frame" style="margin-top: 16px;">
-                <img src="assets/video-preview-dark.png" alt="Fetchlumo media preview and stream selection dialog" loading="lazy" />
+                <img src="assets/video-preview-dark.png" alt="Fetchlumo media preview dialog with video and audio stream choices" loading="lazy" />
                 <figcaption>Media preview and stream selection</figcaption>
               </figure>
             </div>
@@ -110,7 +110,7 @@
                 <li>Single-instance mutex, native notifications, and light/dark themes</li>
               </ul>
               <figure class="shot-frame" style="margin-top: 16px;">
-                <img src="assets/dark-main.png" alt="Fetchlumo desktop main window in dark theme" loading="lazy" />
+                <img src="assets/dark-main.png" alt="Fetchlumo Windows desktop main queue in dark theme" loading="lazy" />
                 <figcaption>Desktop queue, sidebar categories, and transfer inspector</figcaption>
               </figure>
             </div>
@@ -125,7 +125,7 @@
             <div>
               <p>Inspect, filter, and group captured URLs before committing them to the active queue. Batch URLs from clipboard or browser handoff are grouped into packages with per-file size, MIME type, and status checks, with filters by extension, minimum size, or hostname pattern.</p>
               <figure class="shot-frame" style="margin-top: 16px;">
-                <img src="assets/add-download-advanced.png" alt="Fetchlumo advanced add download dialog" loading="lazy" />
+                <img src="assets/add-download-advanced.png" alt="Fetchlumo add download dialog with advanced connection and checksum options" loading="lazy" />
                 <figcaption>Advanced download options and package configuration</figcaption>
               </figure>
             </div>
@@ -140,7 +140,7 @@
             <div>
               <p>Configure default save folders, concurrent download slots, per-download stream count (1–16), speed caps, proxy settings, native host registration, category routing, and dark/light theme selection.</p>
               <figure class="shot-frame" style="margin-top: 16px;">
-                <img src="assets/dark-settings.png" alt="Fetchlumo settings window" loading="lazy" />
+                <img src="assets/dark-settings.png" alt="Fetchlumo Windows settings panel for connections, browser handoff, and appearance" loading="lazy" />
                 <figcaption>Settings panel for connections, browser handoff, and appearance</figcaption>
               </figure>
             </div>
@@ -164,14 +164,14 @@
               <h3>Android (<code>com.fetchlumo.app</code>)</h3>
             </div>
             <div>
-              <p>Material 3 UI with dynamic color, foreground service notification (Pause All / Resume All), saved history, and Wi-Fi-only mode. Source is in the repository; public APK release is pending physical device testing and release signing.</p>
+              <p>Material 3 UI with dynamic color, foreground service notification (Pause All / Resume All), saved history, and Wi-Fi-only mode. Stable v0.1.15 does not attach an APK. The v0.2.0-beta.1 preview includes a debug-signed APK; a release-signed stable APK is not published yet.</p>
               <div class="android-trio" style="margin-top: 16px;">
                 <figure class="shot-frame">
-                  <img src="assets/android-home.png" alt="Fetchlumo Android home screen" loading="lazy" />
+                  <img src="assets/android-home.png" alt="Fetchlumo Android downloads queue screen" loading="lazy" />
                   <figcaption>Queue</figcaption>
                 </figure>
                 <figure class="shot-frame">
-                  <img src="assets/android-add-download.png" alt="Fetchlumo Android add download sheet" loading="lazy" />
+                  <img src="assets/android-add-download.png" alt="Fetchlumo Android add download screen" loading="lazy" />
                   <figcaption>Add download</figcaption>
                 </figure>
                 <figure class="shot-frame">
@@ -245,6 +245,8 @@
         <a href="install.html">Install</a>
         <a href="screenshots.html">Screenshots</a>
         <a href="faq.html">FAQ</a>
+        <a href="privacy/">Privacy</a>
+        <a href="sponsor/">Sponsor</a>
       </div>
     </div>
   </footer>

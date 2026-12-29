@@ -3,18 +3,24 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Fetchlumo — Faster downloads. Reliable from start to finish.</title>
-  <meta name="description" content="Fetchlumo is a free, open-source download manager for Windows and Android. Adaptive connections, smart tail sharing, and crash-safe resume." />
+  <title>Fetchlumo — Free Open-Source Download Manager for Windows &amp; Android</title>
+  <meta name="description" content="Fetchlumo is a free, open-source download manager for Windows and Android. Adaptive connections, tail work-stealing, crash-safe resume, and LinkGrabber." />
   <link rel="canonical" href="https://darkhorse31.github.io/fetchlumo/" />
-  <meta property="og:title" content="Fetchlumo — Faster downloads. Reliable from start to finish." />
-  <meta property="og:description" content="Free, open-source download manager for Windows and Android with adaptive connections, smart tail sharing, and crash-safe resume." />
+  <meta property="og:site_name" content="Fetchlumo" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content="Fetchlumo — Free Open-Source Download Manager for Windows &amp; Android" />
+  <meta property="og:description" content="Fetchlumo is a free, open-source download manager for Windows and Android. Adaptive connections, tail work-stealing, crash-safe resume, and LinkGrabber." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://darkhorse31.github.io/fetchlumo/" />
   <meta property="og:image" content="https://darkhorse31.github.io/fetchlumo/assets/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Fetchlumo logo beside a dark desktop download queue with example files" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Fetchlumo — Faster downloads. Reliable from start to finish." />
-  <meta name="twitter:description" content="Free, open-source download manager for Windows and Android with adaptive connections, smart tail sharing, and crash-safe resume." />
+  <meta name="twitter:title" content="Fetchlumo — Free Open-Source Download Manager for Windows &amp; Android" />
+  <meta name="twitter:description" content="Fetchlumo is a free, open-source download manager for Windows and Android. Adaptive connections, tail work-stealing, crash-safe resume, and LinkGrabber." />
   <meta name="twitter:image" content="https://darkhorse31.github.io/fetchlumo/assets/og-image.png" />
+  <meta name="twitter:image:alt" content="Fetchlumo logo beside a dark desktop download queue with example files" />
   <meta name="color-scheme" content="light" />
   <meta name="theme-color" content="#f8fafc" />
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
@@ -23,12 +29,110 @@
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "SoftwareApplication",
-      "name": "Fetchlumo",
-      "operatingSystem": "Windows, Android",
-      "applicationCategory": "UtilitiesApplication",
-      "softwareVersion": "0.1.15",
-      "url": "https://darkhorse31.github.io/fetchlumo/"
+      "@graph": [
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://darkhorse31.github.io/fetchlumo/#app",
+          "name": "Fetchlumo",
+          "alternateName": "Jyroxa",
+          "description": "Free, open-source download manager for Windows and Android with a Rust core. Adaptive connections, tail work-stealing, crash-safe resume with checksum verification, LinkGrabber and browser handoff.",
+          "url": "https://darkhorse31.github.io/fetchlumo/",
+          "downloadUrl": "https://github.com/Darkhorse31/fetchlumo/releases/latest",
+          "operatingSystem": "Windows, Android",
+          "applicationCategory": "UtilitiesApplication",
+          "softwareVersion": "0.1.15",
+          "license": "https://opensource.org/license/mit",
+          "isAccessibleForFree": true,
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+          "image": "https://darkhorse31.github.io/fetchlumo/assets/og-image.png",
+          "author": { "@type": "Person", "name": "Prateek Kumar" },
+          "sameAs": ["https://github.com/Darkhorse31/fetchlumo"],
+          "featureList": [
+            "Adaptive connection count based on server speed limits",
+            "Tail work-stealing for the slowest remaining part",
+            "Crash-safe resume with atomic checkpoints",
+            "Optional MD5/SHA-256 verification with quarantine of mismatches",
+            "LinkGrabber and browser handoff"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://darkhorse31.github.io/fetchlumo/#website",
+          "name": "Fetchlumo",
+          "url": "https://darkhorse31.github.io/fetchlumo/"
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://darkhorse31.github.io/fetchlumo/#faq",
+          "url": "https://darkhorse31.github.io/fetchlumo/",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What is Fetchlumo, and is it free?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Fetchlumo is a free, open-source download manager for Windows and Android. It is MIT-licensed, with no ads or paywalls."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Which platforms does Fetchlumo support?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Windows is the stable platform in v0.1.15. The v0.2.0-beta.1 preview includes a debug-signed Android APK. There are no Linux or macOS packages."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Why does Windows SmartScreen warn about an unknown publisher, and how do I verify the download?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Windows SmartScreen may show an Unknown publisher warning because current Windows builds are unsigned. Download only from the official GitHub releases. Then run Get-FileHash -Algorithm SHA256 .\\<file> in PowerShell and compare the result with the SHA256SUMS file attached to that release. Stable v0.1.15 uses SHA256SUMS-0.1.15.txt, and the v0.2.0-beta.1 preview uses SHA256SUMS.txt. If the checksum differs, do not run the file."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How do I install Fetchlumo on Android?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Download Fetchlumo-v0.2.0-beta.1-com.fetchlumo.app-debug.apk from the v0.2.0-beta.1 release, open it on the phone, and allow the browser or file manager to install unknown apps when Android asks. Turn that permission off again afterwards if you want. The preview uses its own debug package id, com.fetchlumo.app.debug. There is no release-signed stable APK yet. The current Android build requires Android 7.0 (API 24) or later."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can Fetchlumo resume a download after a crash?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Fetchlumo writes checkpoints atomically to a .jxstate file and keeps the previous generation as .jxstate.bak, so after a crash or restart it can resume from the last durable checkpoint."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can Fetchlumo verify checksums of downloaded files?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. When you supply an MD5 or SHA-256 checksum, Fetchlumo verifies the finished file. A mismatch is set aside as \u003cname\u003e.checksum-mismatch so a retry can start clean."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Fetchlumo have a browser extension?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. The extension captures downloads and links and sends them to the Fetchlumo desktop app. It works with Chrome and Firefox. Load the unpacked extension from the GitHub release zip, then paste the extension ID into Settings \u2192 Browser if needed. Follow the steps on the install page."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Fetchlumo collect personal data?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The Fetchlumo apps and this website do not include analytics or telemetry. Downloads go from your device to the servers you choose. The Privacy page explains GitHub hosting, torrents, the browser extension, and optional features."
+              }
+            }
+          ]
+        }
+      ]
     }
   </script>
 </head>
@@ -39,7 +143,7 @@
     <div class="wrap masthead-inner">
       <div class="masthead-brand">
         <a class="brand" href="index.html">
-          <img src="assets/logo.svg" alt="Fetchlumo logo" width="28" height="28" />
+          <img src="assets/logo.svg" alt="" width="28" height="28" />
           <span>Fetchlumo</span>
         </a>
       </div>
@@ -50,33 +154,33 @@
         <a href="screenshots.html">Screenshots</a>
         <a href="faq.html">FAQ</a>
         <a href="story/">Story</a>
+        <a href="sponsor/">Sponsor</a>
       </nav>
     </div>
   </header>
 
   <main id="main" tabindex="-1">
-    <!-- Hero -->
     <section class="hero wrap" aria-labelledby="hero-title">
       <p class="folio"><span class="folio-num">01</span> Open-source download manager</p>
-      <h1 id="hero-title">Faster downloads. <span>Reliable from start to finish.</span></h1>
+      <h1 id="hero-title">A smarter way <span>to manage downloads.</span></h1>
 
       <div class="grid hero-body">
-        <p class="lead">Most downloaders open a fixed number of connections and leave you waiting when one slows down. Fetchlumo adapts to server speed limits, shares slow remaining parts so downloads don't drag out at 99%, and keeps your progress safe across restarts.</p>
+        <p class="lead">Fetchlumo is a free, open-source download manager for Windows and Android. It adapts connections to server speed limits, shares the slow last part of a file, and resumes after a crash.</p>
 
         <div class="hero-actions">
           <div class="actions">
             <a class="btn btn-primary" href="https://github.com/Darkhorse31/fetchlumo/releases/latest">
-              Download v0.1.15 (Windows)
+              Download Fetchlumo for Windows
               <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2v10M3.5 7.5 8 12l4.5-4.5M3 14.5h10" /></svg>
             </a>
-            <a class="btn btn-quiet" href="https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.2.0-beta.1">Try the v0.2.0-beta.1 preview</a>
+            <a class="btn btn-quiet" href="https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.2.0-beta.1">Try the v0.2 preview</a>
           </div>
           <p class="hero-story">
             <a class="arrow-link" href="story/">See the Fetchlumo story</a>
           </p>
           <div class="release-note">
-            <p>Latest stable release: v0.1.15 (Windows NSIS installer &amp; portable zip, MIT).</p>
-            <p>Newer features shown on this page arrive with v0.2 — <a href="https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.2.0-beta.1">try the v0.2.0-beta.1 preview</a> (unsigned preview for Windows and Android).</p>
+            <p>Latest stable release: v0.1.15 for Windows (NSIS installer and portable zip). Those files still use the Jyroxa name. Stable v0.1.15 does not include an Android APK.</p>
+            <p>Newer features shown on this page arrive with v0.2. The v0.2.0-beta.1 preview is unsigned; Windows may show a SmartScreen warning, and Android on that preview is a debug-signed APK.</p>
           </div>
         </div>
       </div>
@@ -102,13 +206,12 @@
       </figure>
     </section>
 
-    <!-- How it works -->
     <section class="band" id="how-it-works" aria-labelledby="how-title">
       <div class="wrap">
         <div class="grid section-head">
           <p class="folio"><span class="folio-num">02</span> How it works</p>
-          <h2 id="how-title">Five stages from range split to verified file</h2>
-          <p class="section-intro">Fetchlumo splits the file into parallel byte ranges, lets idle workers take on the remaining ranges from slower lanes, checkpoints atomically, and verifies full coverage on completion.</p>
+          <h2 id="how-title">From split ranges to a finished file</h2>
+          <p class="section-intro">Fetchlumo splits the file into byte ranges, lets idle connections take remaining work from slower lanes, checkpoints progress, and checks that the finished file is complete.</p>
         </div>
 
         <div class="grid story" data-story>
@@ -140,7 +243,7 @@
             <li class="step" data-step="3">
               <div class="step-copy">
                 <p class="step-num">Stage 04</p>
-                <h3>Atomic checkpoint &amp; restart recovery</h3>
+                <h3>Atomic checkpoint and restart recovery</h3>
                 <p>Durable offsets flush periodically through a temporary write, a sync, and an atomic rename to <code>.jxstate</code>, keeping the previous generation as <code>.jxstate.bak</code>. On restart, only uncheckpointed <span class="nowrap">in-flight</span> bytes are dropped.</p>
               </div>
               <div class="step-figure" data-figure><svg class="diagram" viewBox="0 0 560 400" data-diagram="3" role="img" aria-label="Diagram: checkpointed bytes are kept while in-flight bytes are dropped. Offsets pass through temp, sync and rename into .jxstate, with .jxstate.bak as a fallback."></svg><p class="figure-caption" aria-hidden="true">Restarts resume from the last checkpoint</p></div>
@@ -148,7 +251,7 @@
             <li class="step" data-step="4">
               <div class="step-copy">
                 <p class="step-num">Stage 05</p>
-                <h3>Stitch &amp; verify</h3>
+                <h3>Stitch and verify</h3>
                 <p>Once every lane reaches its end offset, Fetchlumo verifies contiguous byte coverage (plus optional MD5/SHA-256 checksums) and removes temporary <code>.jxstate</code> files.</p>
               </div>
               <div class="step-figure" data-figure><svg class="diagram" viewBox="0 0 560 400" data-diagram="4" role="img" aria-label="Diagram: all ranges joined into one continuous file, with coverage verified, an optional checksum, and temporary state files removed."></svg><p class="figure-caption" aria-hidden="true">Coverage verified, state files cleaned up</p></div>
@@ -165,25 +268,23 @@
       </div>
     </section>
 
-    <!-- Differences -->
     <section class="section wrap" id="different" aria-labelledby="diff-title">
       <div class="grid section-head">
         <p class="folio"><span class="folio-num">03</span> The difference</p>
         <h2 id="diff-title">Why Fetchlumo is different</h2>
-        <p class="section-intro">Typical downloaders open a fixed number of connections and wait when one slows down. Fetchlumo adjusts to the server and shares remaining work so downloads finish together.</p>
+        <p class="section-intro">Not just another download manager — a smarter way to manage downloads</p>
       </div>
 
       <ol class="ledger">
-        <li class="grid"><span class="ledger-num" aria-hidden="true">01</span><h3>Adapts to server speed limits</h3><p>Adds connections when a server caps each one, and stops adding connections when they wouldn't help.</p></li>
-        <li class="grid"><span class="ledger-num" aria-hidden="true">02</span><h3>Finish the last few percent faster</h3><p>When a connection finishes early, it helps with the slowest remaining part so downloads don't drag out at the end.</p></li>
-        <li class="grid"><span class="ledger-num" aria-hidden="true">03</span><h3>Pick up after a crash</h3><p>Saves your progress along the way so restarts resume cleanly, and sets a damaged file aside if a supplied checksum fails.</p></li>
-        <li class="grid"><span class="ledger-num" aria-hidden="true">04</span><h3>Windows &amp; Android</h3><p>Built on one shared engine. On Android, save mobile data and battery with Wi-Fi-only, low-battery pause, and charging-only options. <a href="#android-title">See Android status</a>.</p></li>
-        <li class="grid"><span class="ledger-num" aria-hidden="true">05</span><h3>LinkGrabber &amp; browser handoff</h3><p>Capture browser downloads and send links or media straight to Fetchlumo, then filter by file type and group into packages.</p></li>
-        <li class="grid"><span class="ledger-num" aria-hidden="true">06</span><h3>Free, open source, no ads</h3><p>MIT-licensed and open source <a href="https://github.com/Darkhorse31/fetchlumo">on GitHub</a>, with no ads or paywalls.</p></li>
+        <li class="grid"><span class="ledger-num" aria-hidden="true">01</span><h3>Adapts to server speed limits</h3><p>Adds connections when a server caps each one, and stops adding connections when they would not help.</p></li>
+        <li class="grid"><span class="ledger-num" aria-hidden="true">02</span><h3>Shares the slow last part</h3><p>When a connection finishes early, it takes the tail half of the slowest remaining range so the lanes finish together.</p></li>
+        <li class="grid"><span class="ledger-num" aria-hidden="true">03</span><h3>Resumes after a crash</h3><p>Saves progress along the way so restarts resume from the last checkpoint, and sets a damaged file aside if a supplied checksum fails.</p></li>
+        <li class="grid"><span class="ledger-num" aria-hidden="true">04</span><h3>Windows and Android</h3><p>Built on one shared engine. Stable v0.1.15 is Windows only. The v0.2 preview adds a debug-signed Android APK, with Wi-Fi-only, low-battery pause, and charging-only options. <a href="#android-title">See Android status</a>.</p></li>
+        <li class="grid"><span class="ledger-num" aria-hidden="true">05</span><h3>LinkGrabber and browser handoff</h3><p>Capture browser downloads and send links or media straight to Fetchlumo, then filter by file type and group them into packages.</p></li>
+        <li class="grid"><span class="ledger-num" aria-hidden="true">06</span><h3>Free and open source</h3><p>MIT-licensed <a href="https://github.com/Darkhorse31/fetchlumo">on GitHub</a>, with no ads or paywalls.</p></li>
       </ol>
     </section>
 
-    <!-- Showcase -->
     <section class="section wrap showcase" id="showcase" aria-labelledby="showcase-title">
       <div class="grid section-head">
         <p class="folio"><span class="folio-num">04</span> The apps</p>
@@ -202,7 +303,7 @@
         </div>
         <figure class="plate">
           <div class="plinth plinth-wide">
-            <img class="shot" data-desktop-shot src="assets/light-main.png" alt="Fetchlumo Windows desktop main window in light theme" width="1280" height="800" loading="lazy" decoding="async" />
+            <img class="shot" data-desktop-shot src="assets/light-main.png" alt="Fetchlumo Windows desktop main queue in light theme, with example download rows" width="1280" height="800" loading="lazy" decoding="async" />
           </div>
           <figcaption><span data-desktop-caption>Windows desktop main queue, light theme</span><span>Example fixture data</span></figcaption>
         </figure>
@@ -212,59 +313,101 @@
         <div class="exhibit-copy">
           <h3 id="android-title">Android</h3>
           <p>Pause and resume, categories and filters, a foreground service notification, and Wi-Fi-only mode.</p>
-          <p class="caveat"><strong>Status:</strong> Android source is in the repository; the latest public release (v0.1.15) does not attach an APK. Emulator qualification passed for <code>com.fetchlumo.app.debug</code>; physical device testing and release signing are pending.</p>
+          <p class="caveat"><strong>Status:</strong> Stable v0.1.15 does not attach an APK. The <a href="https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.2.0-beta.1">v0.2.0-beta.1 preview</a> attaches a debug-signed APK for <code>com.fetchlumo.app.debug</code>. A release-signed stable APK is not published yet.</p>
         </div>
         <div class="plinth phones" data-phones>
           <figure>
-            <div class="phone"><img src="assets/android-home.png" alt="Fetchlumo Android downloads screen" width="1080" height="2400" loading="lazy" decoding="async" /></div>
+            <div class="phone"><img src="assets/android-home.png" alt="Fetchlumo Android downloads screen listing queued files" width="1080" height="2400" loading="lazy" decoding="async" /></div>
             <figcaption>Android Downloads</figcaption>
           </figure>
           <figure>
-            <div class="phone"><img src="assets/android-add-download.png" alt="Fetchlumo Android add download screen" width="1080" height="2400" loading="lazy" decoding="async" /></div>
+            <div class="phone"><img src="assets/android-add-download.png" alt="Fetchlumo Android add download screen with URL and folder fields" width="1080" height="2400" loading="lazy" decoding="async" /></div>
             <figcaption>Add Download</figcaption>
           </figure>
           <figure>
-            <div class="phone"><img src="assets/android-settings.png" alt="Fetchlumo Android settings screen" width="1080" height="2400" loading="lazy" decoding="async" /></div>
-            <figcaption>Settings &amp; Wi-Fi-only</figcaption>
+            <div class="phone"><img src="assets/android-settings.png" alt="Fetchlumo Android settings screen including Wi-Fi-only mode" width="1080" height="2400" loading="lazy" decoding="async" /></div>
+            <figcaption>Settings and Wi-Fi-only</figcaption>
           </figure>
         </div>
       </article>
     </section>
 
-    <!-- Closing -->
+    <section class="section wrap faq-home" id="faq" aria-labelledby="faq-title">
+      <div class="grid section-head">
+        <p class="folio"><span class="folio-num">05</span> FAQ</p>
+        <h2 id="faq-title">Questions before you download</h2>
+        <p class="section-intro">Short answers before you install.</p>
+      </div>
+      <div class="faq-list">
+        <details>
+          <summary>What is Fetchlumo, and is it free?</summary>
+          <p>Fetchlumo is a free, open-source download manager for Windows and Android. It is MIT-licensed, with no ads or paywalls.</p>
+        </details>
+        <details>
+          <summary>Which platforms does Fetchlumo support?</summary>
+          <p>Windows is the stable platform in v0.1.15. The v0.2.0-beta.1 preview includes a debug-signed Android APK. There are no Linux or macOS packages.</p>
+        </details>
+        <details>
+          <summary>Why does Windows SmartScreen warn about an unknown publisher, and how do I verify the download?</summary>
+          <p>Windows SmartScreen may show an Unknown publisher warning because current Windows builds are unsigned. Download only from the <a href="https://github.com/Darkhorse31/fetchlumo/releases">official GitHub releases</a>. Then run <code>Get-FileHash -Algorithm SHA256 .\&lt;file&gt;</code> in PowerShell and compare the result with the SHA256SUMS file attached to that release. Stable v0.1.15 uses SHA256SUMS-0.1.15.txt, and the v0.2.0-beta.1 preview uses SHA256SUMS.txt. If the checksum differs, do not run the file.</p>
+        </details>
+        <details>
+          <summary>How do I install Fetchlumo on Android?</summary>
+          <p>Download <a href="https://github.com/Darkhorse31/fetchlumo/releases/download/v0.2.0-beta.1/Fetchlumo-v0.2.0-beta.1-com.fetchlumo.app-debug.apk">Fetchlumo-v0.2.0-beta.1-com.fetchlumo.app-debug.apk</a> from the v0.2.0-beta.1 release, open it on the phone, and allow the browser or file manager to install unknown apps when Android asks. Turn that permission off again afterwards if you want. The preview uses its own debug package id, com.fetchlumo.app.debug. There is no release-signed stable APK yet. The current Android build requires Android 7.0 (API 24) or later.</p>
+        </details>
+        <details>
+          <summary>Can Fetchlumo resume a download after a crash?</summary>
+          <p>Yes. Fetchlumo writes checkpoints atomically to a .jxstate file and keeps the previous generation as .jxstate.bak, so after a crash or restart it can resume from the last durable checkpoint.</p>
+        </details>
+        <details>
+          <summary>Can Fetchlumo verify checksums of downloaded files?</summary>
+          <p>Yes. When you supply an MD5 or SHA-256 checksum, Fetchlumo verifies the finished file. A mismatch is set aside as &lt;name&gt;.checksum-mismatch so a retry can start clean.</p>
+        </details>
+        <details>
+          <summary>Does Fetchlumo have a browser extension?</summary>
+          <p>Yes. The extension captures downloads and links and sends them to the Fetchlumo desktop app. It works with Chrome and Firefox. Load the unpacked extension from the GitHub release zip, then paste the extension ID into Settings → Browser if needed. Follow the steps on the <a href="install.html">install page</a>.</p>
+        </details>
+        <details>
+          <summary>Does Fetchlumo collect personal data?</summary>
+          <p>The Fetchlumo apps and this website do not include analytics or telemetry. Downloads go from your device to the servers you choose. The <a href="privacy/">Privacy page</a> explains GitHub hosting, torrents, the browser extension, and optional features.</p>
+        </details>
+      </div>
+      <p class="faq-more"><a href="faq.html">More questions on the FAQ page</a> · <a href="privacy/">Privacy</a></p>
+    </section>
+
     <section class="closing wrap" id="get" aria-labelledby="closing-title">
       <div class="grid section-head">
-        <p class="folio"><span class="folio-num">05</span> Get Fetchlumo</p>
-        <h2 id="closing-title">Follow development on GitHub</h2>
+        <p class="folio"><span class="folio-num">06</span> Get Fetchlumo</p>
+        <h2 id="closing-title">Download Fetchlumo for free</h2>
       </div>
 
       <div class="grid closing-body">
         <dl class="platforms">
           <div>
             <dt>Windows</dt>
-            <dd>NSIS installer and portable zip. <a href="install.html">Read the install guide</a>.</dd>
+            <dd>Stable v0.1.15 NSIS installer and portable zip. <a href="install.html">Read the install guide</a>.</dd>
           </div>
           <div>
             <dt>Android</dt>
-            <dd>Source in the repository. The latest public release (v0.1.15) does not attach an APK.</dd>
+            <dd>Stable v0.1.15 has no APK. The v0.2.0-beta.1 preview includes a debug-signed APK.</dd>
           </div>
           <div>
             <dt>Browser extension</dt>
-            <dd>Captures downloads with policy filters and hands them off directly to the desktop app.</dd>
+            <dd>Captures downloads with policy filters and hands them off to the desktop app.</dd>
           </div>
         </dl>
 
         <div class="closing-cta">
-          <p class="lead">Fetchlumo is open-source software under the MIT License. Report issues, inspect the Rust engine, or track v0.2 progress in the repository.</p>
+          <p class="lead">Get the stable Windows build from GitHub Releases. Try the unsigned v0.2 preview if you want the newer Windows and Android builds.</p>
           <div class="actions">
             <a class="btn btn-primary" href="https://github.com/Darkhorse31/fetchlumo/releases/latest">
-              Download v0.1.15 (Windows)
+              Download Fetchlumo for Windows
               <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2v10M3.5 7.5 8 12l4.5-4.5M3 14.5h10" /></svg>
             </a>
-            <a class="btn btn-quiet" href="https://github.com/Darkhorse31/fetchlumo">View repository</a>
+            <a class="btn btn-quiet" href="https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.2.0-beta.1">Try the v0.2 preview</a>
           </div>
           <ul class="link-row">
-            <li><a href="https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.2.0-beta.1">v0.2.0-beta.1 preview</a></li>
+            <li><a href="https://github.com/Darkhorse31/fetchlumo">View repository</a></li>
             <li><a href="https://github.com/sponsors/Darkhorse31">Sponsor on GitHub</a></li>
             <li><a href="features.html">Explore features</a></li>
           </ul>
@@ -275,13 +418,15 @@
 
   <footer class="footer">
     <div class="wrap footer-inner">
-      <p>Fetchlumo — Reliable, fast downloads on Windows and Android. (MIT License)</p>
+      <p>Fetchlumo — Free, open-source download manager for Windows and Android. (MIT License)</p>
       <nav aria-label="Footer">
         <a href="features.html">Features</a>
         <a href="install.html">Install</a>
         <a href="screenshots.html">Screenshots</a>
         <a href="faq.html">FAQ</a>
         <a href="story/">Story</a>
+        <a href="privacy/">Privacy</a>
+        <a href="sponsor/">Sponsor</a>
         <a href="https://github.com/Darkhorse31/fetchlumo">GitHub</a>
       </nav>
     </div>

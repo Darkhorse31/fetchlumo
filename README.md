@@ -1,42 +1,40 @@
-# Fetchlumo (formerly Jyroxa)
+# Fetchlumo
 
-<img src="assets/brand/fetchlumo-svg-kit/fetchlumo-app-icon.svg" width="96" height="96" alt="Fetchlumo" />
+<img src="assets/brand/fetchlumo-svg-kit/fetchlumo-app-icon.svg" width="96" height="96" alt="Fetchlumo app icon" />
 
-Fetchlumo is the display name used for the unpublished v0.2 Windows candidate (formerly Jyroxa). Name and domain clearance is still pending, so this is not a cleared public brand. The currently published stable packages remain **Jyroxa v0.1.15** for Windows. The Rust engine provides adaptive multi-connection downloads, pause/resume, filename detection, LinkGrabber, tray and background downloads, and a desktop UI. Android exists in the source tree; the latest public release does not attach an APK. v0.2 Android emulator qualification passed under `com.fetchlumo.app.debug` (clean install alongside old `com.jyroxa.app.debug`, launch with no crashes, 48 MiB download with matching SHA-256, Pause/Resume holding paused state and resuming mid-chunk via byte ranges, 48/48 JVM unit tests). Physical arm64-v8a/armeabi-v7a device testing and the owner release signing key for `com.fetchlumo.app` are still pending before public release. There are no Linux or macOS packages in v0.2.
+**Not just another download manager. A smarter way to manage downloads.**
 
-[Project website](https://darkhorse31.github.io/fetchlumo/) · [GitHub Releases](https://github.com/Darkhorse31/fetchlumo/releases)
+Fetchlumo is a free, open-source download manager for Windows and Android, built on one Rust engine. It adapts its connections to server speed limits, shares the slow last part of a file so downloads don't drag at the end, and resumes safely after a crash.
 
-## Speed
+[![Windows v0.1.15](https://img.shields.io/badge/Windows-v0.1.15-0f766e)](https://github.com/Darkhorse31/fetchlumo/releases/latest) [![Android preview](https://img.shields.io/badge/Android-v0.2.0--beta.1%20preview-0f766e)](https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.2.0-beta.1) [![License: MIT](https://img.shields.io/badge/License-MIT-0f766e)](LICENSE)
 
-| Server | Fetchlumo auto before, v0.1.2 (MB/s) | Fetchlumo auto now, v0.1.3 (MB/s) | IDM 6.42 reference (MiB/s → MB/s) | Speedup vs IDM |
-| --- | ---: | ---: | ---: | ---: |
-| Singapore (sin-speed.hetzner.com) | 5.52 | **24.59** | 10.08 → 10.57 | **2.33×** |
-| Falkenstein (fsn1-speed.hetzner.com) | 5.36 | **10.13** | 6.72 → 7.05 | **1.44×** |
+[Website](https://darkhorse31.github.io/fetchlumo/) · [Download](https://github.com/Darkhorse31/fetchlumo/releases/latest) · [How it works](https://darkhorse31.github.io/fetchlumo/story/) · [Install guide](https://darkhorse31.github.io/fetchlumo/install.html) · [Privacy](https://darkhorse31.github.io/fetchlumo/privacy/)
 
-![Fetchlumo auto and IDM 6.42 median throughput in decimal MB/s](docs/img/benchmark.svg)
+Fetchlumo was formerly Jyroxa. Older stable release files still use that name.
 
-Measured **2026-11-13**, same Windows PC, same Hetzner 100 MB files (100 MiB / 104,857,600 bytes), **median of three runs**. Fetchlumo confirmation: 30-second cooldowns; historical v0.1.2 and IDM references: ten-second cooldowns. IDM was measured earlier that day and was not rerun for this release.
+![Fetchlumo Windows main window in light theme, with a download queue of example files](docs/screenshots/main-light.png)
 
-IDM’s supplied **10.08 / 6.72** references use MiB/s; decimal equivalents are shown above. Ratios and chart bars use matching decimal MB/s. These results describe two internet paths on this date. **Ghost Downloader could not be benchmarked headlessly yet**; no numbers are claimed.
+## What makes it different
 
-[Method, ranges and source data](docs/BENCHMARK.md). The raw confirmation log previously stored under `reports/` is not present in the current tree.
+- **Adaptive connections.** Starts lean, adds connections when a server caps the speed of each one, and stops adding them when more wouldn't help.
+- **Tail work-stealing.** A connection that finishes early takes the tail half of the slowest remaining range, so the lanes finish together.
+- **Crash-safe resume.** Progress is checkpointed atomically to `.jxstate`, with the previous generation kept as `.jxstate.bak`.
+- **Checksum verification.** Optional MD5/SHA-256 checks; a mismatched file is set aside as `<name>.checksum-mismatch` so a retry starts clean.
+- **LinkGrabber and browser handoff.** Extract, filter and package links from pages or text; the browser extension sends downloads to the desktop app.
+- **Free and open source.** MIT license, no ads.
 
-### BitTorrent (Debian 13.7.0 amd64 netinst, v0.1.8)
+## Download
 
-Legal torrent: `https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/debian-13.7.0-amd64-netinst.iso.torrent` (~756 MiB payload). Three runs each on the same Windows host; aria2c 1.37.0 portable with `--bt-max-peers=200`, `--bt-request-peer-speed-limit=50M`, DHT/LPD/PEX enabled, and the same public tracker list as Fetchlumo.
+| Platform | Get it |
+| --- | --- |
+| Windows (stable) | [v0.1.15 on GitHub Releases](https://github.com/Darkhorse31/fetchlumo/releases/latest) — NSIS installer and portable zip |
+| Windows (preview) | [v0.2.0-beta.1 unsigned preview](https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.2.0-beta.1) |
+| Android | Stable v0.1.15 has no APK. The preview attaches a [debug-signed APK](https://github.com/Darkhorse31/fetchlumo/releases/download/v0.2.0-beta.1/Fetchlumo-v0.2.0-beta.1-com.fetchlumo.app-debug.apk) |
+| Browser | Extension zip on the matching [GitHub release](https://github.com/Darkhorse31/fetchlumo/releases) |
 
-| Client | Run | Metadata (ms) | Total (s) | Avg (MiB/s) |
-| --- | ---: | ---: | ---: | ---: |
-| Fetchlumo | 1 | 233 | 16.4 | 55.37 |
-| Fetchlumo | 2 | 318 | 18.8 | 44.37 |
-| Fetchlumo | 3 | 282 | 16.4 | 50.23 |
-| aria2c | 1 | — | 50.5 | 14.96 |
-| aria2c | 2 | — | 49.9 | 15.15 |
-| aria2c | 3 | — | 50.4 | 14.99 |
+> **Unsigned builds:** until code signing is active, Windows SmartScreen may show an "Unknown publisher" warning. Download only from the official GitHub releases and verify the file against the SHA256SUMS file attached to that release. Stable v0.1.15 uses `SHA256SUMS-0.1.15.txt`. The v0.2.0-beta.1 preview uses `SHA256SUMS.txt`. On Windows PowerShell: `Get-FileHash .\<file> -Algorithm SHA256`. If the checksum differs, do not run the file.
 
-**Summary:** Fetchlumo **median ~16.4 s / ~50 MiB/s**, metadata **~282 ms**. aria2c **~50 s / ~15 MiB/s** (tuned flags). The raw TSV previously stored at `reports/torrent-bench-0.1.8.tsv` is not present in the current tree. The same figures are recorded in the [v0.1.8 GitHub release notes](https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.1.8).
-
-**Not in v0.1.8:** BEP-19 web seeds via the multi-connection HTTP engine (librqbit peers/DHT only for now).
+Before trying a v0.2 preview over a previous installation, read the [upgrade and recovery guide](docs/migration/UPGRADE.md).
 
 ## Features
 
@@ -59,11 +57,11 @@ Legal torrent: `https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/debian-
 
 ### Android
 
-Android source is in this repository. It is not a published package on the current stable release. v0.2 Android emulator qualification passed under `com.fetchlumo.app.debug` (clean install alongside old `com.jyroxa.app.debug`, launch with no crashes, 48 MiB download with matching SHA-256, Pause/Resume holding paused state and resuming mid-chunk via byte ranges, 48/48 JVM unit tests). Physical arm64-v8a/armeabi-v7a device testing and the owner release signing key for `com.fetchlumo.app` are still pending before public release.
+Stable v0.1.15 does not attach an APK. The v0.2.0-beta.1 preview attaches a debug-signed APK for `com.fetchlumo.app.debug`. A release-signed stable APK is not published yet.
 
 - Material 3 UI with dynamic color
 - Foreground service notification with Pause All / Resume All actions
-- Saved download history and a Wi‑Fi-only option in settings
+- Saved download history and a Wi-Fi-only option in settings
 - JNI bridge to `libjyroxa_ffi.so` built via `cargo-ndk`
 
 ## Screenshots
@@ -72,11 +70,11 @@ These captures use example/fixture download data. Speeds, remaining times, and t
 
 Main window:
 
-<p><img src="docs/screenshots/main-dark.png" width="49%" alt="Fetchlumo main window, dark theme" /> <img src="docs/screenshots/main-light.png" width="49%" alt="Fetchlumo main window, light theme" /></p>
+<p><img src="docs/screenshots/main-dark.png" width="49%" alt="Fetchlumo Windows main queue window, dark theme" /> <img src="docs/screenshots/main-light.png" width="49%" alt="Fetchlumo Windows main queue window, light theme" /></p>
 
 Add download, with the advanced connection and checksum options:
 
-<p><img src="docs/screenshots/add-download.png" width="49%" alt="Add download dialog" /> <img src="docs/screenshots/add-download-advanced.png" width="49%" alt="Add download dialog with advanced options" /></p>
+<p><img src="docs/screenshots/add-download.png" width="49%" alt="Fetchlumo add download dialog" /> <img src="docs/screenshots/add-download-advanced.png" width="49%" alt="Fetchlumo add download dialog with advanced connection and checksum options" /></p>
 
 Settings:
 
@@ -84,15 +82,15 @@ Settings:
 
 Video format selection:
 
-<p><img src="docs/screenshots/video-preview-dark.png" width="98%" alt="Video format and quality selection" /></p>
+<p><img src="docs/screenshots/video-preview-dark.png" width="98%" alt="Fetchlumo video format and quality selection dialog" /></p>
 
 Android:
 
-<p><img src="docs/screenshots/android/home.png" width="28%" alt="Fetchlumo Android Downloads screen" /> <img src="docs/screenshots/android/add-download.png" width="28%" alt="Fetchlumo Android Add Download screen" /> <img src="docs/screenshots/android/settings.png" width="28%" alt="Fetchlumo Android Settings screen" /></p>
+<p><img src="docs/screenshots/android/home.png" width="28%" alt="Fetchlumo Android downloads queue screen" /> <img src="docs/screenshots/android/add-download.png" width="28%" alt="Fetchlumo Android add download screen" /> <img src="docs/screenshots/android/settings.png" width="28%" alt="Fetchlumo Android settings screen" /></p>
 
-## Download
+## Stable Windows files (v0.1.15)
 
-Download the published Windows and browser packages from [GitHub Releases](https://github.com/Darkhorse31/fetchlumo/releases/latest). The currently published packages carry the Jyroxa name. The [v0.1.15 release](https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.1.15) contains these files.
+The currently published stable packages carry the Jyroxa name. The [v0.1.15 release](https://github.com/Darkhorse31/fetchlumo/releases/tag/v0.1.15) contains these files.
 
 | Artifact | Description |
 | -------- | ----------- |
@@ -101,9 +99,15 @@ Download the published Windows and browser packages from [GitHub Releases](https
 | `jyroxa-browser-extension.zip` | Unpacked WebExtension for Chrome, Edge, and Firefox (load unpacked, then copy the extension ID into Settings → Browser) |
 | `SHA256SUMS-0.1.15.txt` | SHA-256 checksums for the files above |
 
-For Android, see the [build instructions](android/README.md).
+## Preview files (v0.2.0-beta.1)
 
-Fetchlumo v0.2.0-rc.1 is an unpublished draft prerelease for qualification. It is not the public latest release, the Windows candidate installer is unsigned, and the HTTP throughput gate versus v0.1.15 has not passed. Before trying a v0.2 candidate over a previous installation, read the [upgrade and recovery guide](docs/migration/UPGRADE.md).
+| Artifact | Description |
+| -------- | ----------- |
+| `Fetchlumo_v0.2.0-beta.1_x64-setup.exe` | Unsigned Windows NSIS installer |
+| `Fetchlumo-v0.2.0-beta.1-windows-x64-portable.zip` | Unsigned portable Windows build |
+| `Fetchlumo-v0.2.0-beta.1-com.fetchlumo.app-debug.apk` | Debug-signed Android preview |
+| `fetchlumo-browser-extension.zip` | Browser extension for the preview |
+| `SHA256SUMS.txt` | SHA-256 checksums for the preview files |
 
 ## Build from source
 
@@ -146,6 +150,10 @@ fetchlumo grab https://example.com/page --json
 # Benchmark single vs multi-connection throughput
 fetchlumo bench https://example.com/100mb.bin -c 16 --modes auto,1,16
 ```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, project layout, and coding guidelines.
 
 ## License
 
