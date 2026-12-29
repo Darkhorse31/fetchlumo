@@ -66,7 +66,7 @@ pub fn install_torrent_associations(desktop_exe: &Path) -> Result<(), String> {
 
 #[cfg(not(windows))]
 pub fn install_torrent_associations(_desktop_exe: &Path) -> Result<(), String> {
-    Ok(())
+    Err("Torrent and magnet associations are only available on Windows".into())
 }
 
 #[cfg(windows)]
@@ -87,7 +87,7 @@ pub fn uninstall_torrent_associations() -> Result<(), String> {
 
 #[cfg(not(windows))]
 pub fn uninstall_torrent_associations() -> Result<(), String> {
-    Ok(())
+    Err("Torrent and magnet associations are only available on Windows".into())
 }
 
 #[cfg(all(test, windows))]

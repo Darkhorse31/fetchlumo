@@ -218,33 +218,12 @@ mod win {
 }
 
 #[cfg(not(windows))]
-mod win {
-    use std::path::Path;
-
-    use crate::shell_paths;
-
-    pub fn set_prevent_sleep(_enabled: bool) {}
-    pub fn sync_prevent_sleep(_active: usize, _on: bool) {}
-    pub fn set_run_at_startup(_n: &str, _exe: &Path, _en: bool, _min: bool) {}
-    pub fn reveal_in_file_manager(
-        path: &Path,
-        download_dir_fallback: Option<&str>,
-    ) -> Result<(), String> {
-        let _ = download_dir_fallback;
-        shell_paths::reveal_path_in_shell(&path.to_string_lossy(), None)
-    }
-
-    pub struct SingleInstanceGuard;
-    pub fn try_acquire_single_instance(_name: &str) -> Option<SingleInstanceGuard> {
-        Some(SingleInstanceGuard)
-    }
-    pub fn focus_existing_window(_title: &str) -> bool {
-        false
-    }
-    pub fn send_to_first_instance(_url: Option<&str>) -> bool {
-        false
-    }
-    pub async fn run_single_instance_server(_app: tauri::AppHandle) {}
+pub fn reveal_in_file_manager(
+    path: &std::path::Path,
+    download_dir_fallback: Option<&str>,
+) -> Result<(), String> {
+    crate::shell_paths::reveal_path_in_shell(path, download_dir_fallback)
 }
 
+#[cfg(windows)]
 pub use win::*;

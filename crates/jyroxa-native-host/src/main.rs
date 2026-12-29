@@ -1,11 +1,15 @@
 //! Chrome / Edge / Firefox native messaging host entry point.
 
 use jyroxa_native_host::framing::{read_json_frame, write_json_frame, FramingError};
+#[cfg(windows)]
 use jyroxa_native_host::handoff::{parse_extension_message, ExtensionMessage, PipeMessage};
+#[cfg(windows)]
 use jyroxa_native_host::pipe_client::{forward_to_desktop, PipeError};
 use std::io::{self, Read, Write};
+#[cfg(windows)]
 use std::process::Stdio;
 
+#[cfg(windows)]
 fn read_install_token() -> Option<String> {
     jyroxa_native_host::integration::read_browser_token()
 }
@@ -14,6 +18,7 @@ fn respond<W: Write>(w: &mut W, value: serde_json::Value) {
     let _ = write_json_frame(w, &value);
 }
 
+#[cfg(windows)]
 fn try_launch_desktop() {
     if std::env::var("JYROXA_NATIVE_HOST_NO_LAUNCH").is_ok() {
         return;
@@ -34,6 +39,7 @@ fn try_launch_desktop() {
         .spawn();
 }
 
+#[cfg(windows)]
 fn extension_to_pipe(msg: ExtensionMessage) -> PipeMessage {
     match msg {
         ExtensionMessage::Ping => PipeMessage::Ping,
@@ -48,6 +54,7 @@ fn extension_to_pipe(msg: ExtensionMessage) -> PipeMessage {
     }
 }
 
+#[cfg(windows)]
 fn handle_message(
     _stdin: &mut impl Read,
     stdout: &mut impl Write,
@@ -89,6 +96,18 @@ fn handle_message(
         ),
     }
     Ok(())
+}
+
+#[cfg(not(windows))]
+fn handle_message(
+    _stdin: &mut impl Read,
+    stdout: &mut impl Write,
+    _raw: serde_json::Value,
+) -> Result<(), FramingError> {
+    write_json_frame(
+        stdout,
+        &serde_json::json!({"ok": false, "error": "Browser handoff is only available on Windows"}),
+    )
 }
 
 fn run_host_loop(stdin: &mut impl Read, stdout: &mut impl Write) {

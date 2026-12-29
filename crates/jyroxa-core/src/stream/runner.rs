@@ -620,6 +620,7 @@ async fn remux_to_mp4(
     Ok(Remux::Converted)
 }
 
+#[cfg(not(target_os = "linux"))]
 pub fn resolve_ffmpeg() -> PathBuf {
     if let Ok(exe) = std::env::current_exe() {
         let side = exe.parent().map(|p| p.join("ffmpeg.exe"));
@@ -630,6 +631,26 @@ pub fn resolve_ffmpeg() -> PathBuf {
         }
     }
     PathBuf::from("ffmpeg.exe")
+}
+
+#[cfg(target_os = "linux")]
+/// Returns an empty path if no FFmpeg executable is found.
+pub fn resolve_ffmpeg() -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+
+    let exe = std::env::current_exe().ok();
+    let path = std::env::var_os("PATH");
+    exe.iter()
+        .filter_map(|exe| exe.parent())
+        .flat_map(|dir| [dir.to_path_buf(), dir.join("sidecars")])
+        .chain(path.iter().flat_map(std::env::split_paths))
+        .map(|dir| Path::new(".").join(dir).join("ffmpeg"))
+        .find(|path| {
+            path.metadata().is_ok_and(|metadata| {
+                metadata.is_file() && metadata.permissions().mode() & 0o111 != 0
+            })
+        })
+        .unwrap_or_default()
 }
 
 #[cfg(test)]

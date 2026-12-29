@@ -34,11 +34,13 @@ fn token_path() -> PathBuf {
     jyroxa_data_dir().join("browser-integration.token")
 }
 
+#[cfg(any(test, windows))]
 fn desktop_exe_marker() -> PathBuf {
     jyroxa_data_dir().join("desktop-exe.txt")
 }
 
 /// Prefer the installed app over a development or temporary verification build.
+#[cfg(windows)]
 pub fn installed_desktop_exe() -> Option<PathBuf> {
     if std::env::var_os("JYROXA_DATA_DIR").is_some() {
         return None;
@@ -59,6 +61,11 @@ pub fn installed_desktop_exe() -> Option<PathBuf> {
         .find(|p| p.is_file() && native_host_exe_beside_desktop(p).is_some())
 }
 
+#[cfg(not(windows))]
+pub fn installed_desktop_exe() -> Option<PathBuf> {
+    None
+}
+
 pub fn host_manifest_path() -> PathBuf {
     jyroxa_data_dir()
         .join("native-host")
@@ -77,6 +84,7 @@ pub fn ensure_browser_token() -> std::io::Result<String> {
     crate::token::ensure(&token_path())
 }
 
+#[cfg(windows)]
 fn native_host_exe_beside_desktop(desktop_exe: &Path) -> Option<PathBuf> {
     desktop_exe.parent().and_then(|p| {
         [
@@ -89,6 +97,7 @@ fn native_host_exe_beside_desktop(desktop_exe: &Path) -> Option<PathBuf> {
 }
 
 /// Stable path under `%LOCALAPPDATA%\\Jyroxa` (Chrome reads this from the manifest).
+#[cfg(windows)]
 fn sync_native_host_exe_to_data_dir(desktop_exe: &Path) -> Result<PathBuf, String> {
     let dest = jyroxa_data_dir().join("jyroxa-native-host.exe");
     let source = native_host_exe_beside_desktop(desktop_exe)
@@ -188,6 +197,7 @@ pub fn build_allowed_origins(config: &BrowserOriginsConfig) -> Vec<String> {
         .collect()
 }
 
+#[cfg(any(test, windows))]
 fn build_manifest(
     host_exe: &Path,
     config: &BrowserOriginsConfig,
@@ -303,11 +313,7 @@ fn write_registry_manifest(key: &str, manifest: &Path) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(not(windows))]
-fn write_registry_manifest(_key: &str, _manifest: &Path) -> Result<(), String> {
-    Ok(())
-}
-
+#[cfg(windows)]
 pub fn install_native_host(
     desktop_exe: &Path,
     config: &BrowserOriginsConfig,
@@ -350,20 +356,26 @@ pub fn install_native_host(
     )
     .map_err(|e| e.to_string())?;
 
-    #[cfg(windows)]
-    {
-        for (index, key) in native_messaging_registry_keys().iter().enumerate() {
-            let path = if index == 3 {
-                firefox_manifest_path()
-            } else {
-                manifest_path.clone()
-            };
-            write_registry_manifest(key, &path)?;
-        }
+    for (index, key) in native_messaging_registry_keys().iter().enumerate() {
+        let path = if index == 3 {
+            firefox_manifest_path()
+        } else {
+            manifest_path.clone()
+        };
+        write_registry_manifest(key, &path)?;
     }
     Ok(())
 }
 
+#[cfg(not(windows))]
+pub fn install_native_host(
+    _desktop_exe: &Path,
+    _config: &BrowserOriginsConfig,
+) -> Result<(), String> {
+    Err("Browser native messaging registration is only available on Windows".into())
+}
+
+#[cfg(windows)]
 pub fn uninstall_native_host() -> Result<(), String> {
     if token_path().is_file() {
         let _ = std::fs::remove_file(token_path());
@@ -374,18 +386,20 @@ pub fn uninstall_native_host() -> Result<(), String> {
     if firefox_manifest_path().is_file() {
         let _ = std::fs::remove_file(firefox_manifest_path());
     }
-    #[cfg(windows)]
-    {
-        use winreg::enums::*;
-        use winreg::RegKey;
-        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-        for key in native_messaging_registry_keys() {
-            for view in [KEY_WOW64_32KEY, KEY_WOW64_64KEY] {
-                let _ = hkcu.delete_subkey_with_flags(&key, view);
-            }
+    use winreg::enums::*;
+    use winreg::RegKey;
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    for key in native_messaging_registry_keys() {
+        for view in [KEY_WOW64_32KEY, KEY_WOW64_64KEY] {
+            let _ = hkcu.delete_subkey_with_flags(&key, view);
         }
     }
     Ok(())
+}
+
+#[cfg(not(windows))]
+pub fn uninstall_native_host() -> Result<(), String> {
+    Err("Browser native messaging registration is only available on Windows".into())
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -401,6 +415,7 @@ pub struct BrowserIntegrationStatus {
     pub packaged_extension_id: String,
 }
 
+#[cfg(windows)]
 pub fn integration_status(_desktop_exe: &Path) -> BrowserIntegrationStatus {
     let token_present = token_path().is_file();
     let host_manifest_present = host_manifest_path().is_file();
@@ -411,7 +426,6 @@ pub fn integration_status(_desktop_exe: &Path) -> BrowserIntegrationStatus {
         .and_then(|manifest| manifest["path"].as_str().map(PathBuf::from))
         .is_some_and(|path| path.is_absolute() && path.is_file());
 
-    #[cfg(windows)]
     fn reg_ok(key: &str, manifest: &Path) -> bool {
         use winreg::enums::*;
         use winreg::RegKey;
@@ -424,23 +438,14 @@ pub fn integration_status(_desktop_exe: &Path) -> BrowserIntegrationStatus {
         })
     }
 
-    #[cfg(windows)]
     let keys = native_messaging_registry_keys();
-    #[cfg(windows)]
     let (chrome_registry, edge_registry, brave_registry, firefox_registry) = (
         reg_ok(&keys[0], &host_manifest_path()),
         reg_ok(&keys[1], &host_manifest_path()),
         reg_ok(&keys[2], &host_manifest_path()),
         reg_ok(&keys[3], &firefox_manifest_path()),
     );
-    #[cfg(windows)]
     let chromium_registry = reg_ok(&keys[4], &host_manifest_path());
-    #[cfg(not(windows))]
-    let chromium_registry = false;
-
-    #[cfg(not(windows))]
-    let (chrome_registry, edge_registry, brave_registry, firefox_registry) =
-        (false, false, false, false);
 
     BrowserIntegrationStatus {
         token_present,
@@ -451,6 +456,21 @@ pub fn integration_status(_desktop_exe: &Path) -> BrowserIntegrationStatus {
         firefox_registry,
         chromium_registry,
         native_host_installed,
+        packaged_extension_id: packaged_chrome_extension_id().to_string(),
+    }
+}
+
+#[cfg(not(windows))]
+pub fn integration_status(_desktop_exe: &Path) -> BrowserIntegrationStatus {
+    BrowserIntegrationStatus {
+        token_present: false,
+        host_manifest_present: false,
+        chrome_registry: false,
+        edge_registry: false,
+        brave_registry: false,
+        firefox_registry: false,
+        chromium_registry: false,
+        native_host_installed: false,
         packaged_extension_id: packaged_chrome_extension_id().to_string(),
     }
 }

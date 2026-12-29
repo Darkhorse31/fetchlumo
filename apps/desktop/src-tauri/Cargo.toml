@@ -39,6 +39,7 @@ tracing = { workspace = true }
 url = { workspace = true }
 regex = { workspace = true }
 sha2 = { workspace = true }
-winreg = "0.55"
 tempfile = "3"
 
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"

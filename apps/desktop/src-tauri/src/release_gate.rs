@@ -172,8 +172,10 @@ pub fn run() {
                     .await
             })?;
             app.manage(EngineState(engine.clone()));
+            #[cfg(windows)]
             crate::browser_integration::ensure_browser_token()?;
             let handle = app.handle().clone();
+            #[cfg(windows)]
             tauri::async_runtime::spawn(crate::browser_integration::run_browser_handoff_server(
                 handle.clone(),
             ));
