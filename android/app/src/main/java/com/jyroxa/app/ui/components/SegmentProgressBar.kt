@@ -23,18 +23,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.jyroxa.app.data.model.SegmentProgress
-import com.jyroxa.app.ui.theme.SpeedBlue
-import com.jyroxa.app.ui.theme.SpeedGreen
+import com.jyroxa.app.ui.theme.PrimaryDark
+import com.jyroxa.app.ui.theme.SurfaceVariantDark
 
-/**
- * Visual multi-segment progress bar inspired by IDM / 1DM / ADM.
- * Shows individual chunk progress for each parallel connection.
- */
 @Composable
 fun SegmentProgressBar(
     segments: List<SegmentProgress>,
     modifier: Modifier = Modifier,
-    barHeight: Int = 10
+    barHeight: Int = 5
 ) {
     if (segments.isEmpty()) return
 
@@ -45,10 +41,8 @@ fun SegmentProgressBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(barHeight.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                .height(barHeight.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             segments.forEach { segment ->
                 val animatedProgress by animateFloatAsState(
@@ -61,45 +55,17 @@ fun SegmentProgressBar(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clip(RoundedCornerShape(50))
+                        .background(SurfaceVariantDark)
                 ) {
-                    val fillColor = if (segment.isCompleted) {
-                        SpeedGreen
-                    } else {
-                        SpeedBlue
-                    }
-
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(animatedProgress)
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(fillColor)
+                            .clip(RoundedCornerShape(50))
+                            .background(PrimaryDark)
                     )
                 }
-            }
-        }
-
-        // Segment status sub-caption
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val completedCount = segments.count { it.isCompleted }
-            Text(
-                text = "${segments.size} connections (${completedCount}/${segments.size} chunks done)",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            val activeSpeedSegments = segments.filter { !it.isCompleted }
-            if (activeSpeedSegments.isNotEmpty()) {
-                Text(
-                    text = "Parallel multi-part",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
             }
         }
     }
