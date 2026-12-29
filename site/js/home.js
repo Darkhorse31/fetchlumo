@@ -642,7 +642,7 @@
       buttons.forEach(function (btn) {
         btn.addEventListener("click", function () {
           var theme = btn.getAttribute("data-shot");
-          img.src = "../assets/" + theme + "-main.png";
+          img.src = "assets/" + theme + "-main.png";
           img.alt = "Fetchlumo Windows desktop main window in " + theme + " theme";
           caption.textContent = "Windows desktop main queue, " + theme + " theme";
           buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
