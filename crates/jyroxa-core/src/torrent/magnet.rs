@@ -91,17 +91,9 @@ pub fn parse_info_hash_hex(input: &str) -> Result<String> {
         if key != "xt" {
             continue;
         }
-        let v = value.as_ref();
-        let prefix = "urn:btih:";
-        let hash_part = if let Some(rest) = v.strip_prefix(prefix) {
-            rest
-        } else if let Some(rest) = v.strip_prefix("urn:btih:") {
-            rest
-        } else {
-            continue;
-        };
-        let hex = normalize_btih(hash_part)?;
-        return Ok(hex);
+        if let Some(hash) = value.strip_prefix("urn:btih:") {
+            return normalize_btih(hash);
+        }
     }
     Err(Error::other("magnet missing xt=urn:btih"))
 }
@@ -112,10 +104,20 @@ fn normalize_btih(raw: &str) -> Result<String> {
         return Ok(h.to_ascii_lowercase());
     }
     if h.len() == 32 {
-        // base32 without padding — librqbit_core can decode; expose hex via decode if needed.
-        return Err(Error::other(
-            "base32 btih: use librqbit AddTorrent::from_url instead",
-        ));
+        let mut bytes = Vec::with_capacity(20);
+        for group in h.as_bytes().chunks_exact(8) {
+            let mut bits = 0u64;
+            for symbol in group {
+                let value = match symbol.to_ascii_uppercase() {
+                    c @ b'A'..=b'Z' => c - b'A',
+                    c @ b'2'..=b'7' => c - b'2' + 26,
+                    _ => return Err(Error::other("invalid base32 btih")),
+                };
+                bits = (bits << 5) | u64::from(value);
+            }
+            bytes.extend_from_slice(&bits.to_be_bytes()[3..]);
+        }
+        return Ok(hex::encode(bytes));
     }
     Err(Error::other("unrecognized btih encoding"))
 }
@@ -158,6 +160,17 @@ mod tests {
     fn parse_hex_btih() {
         let h = parse_info_hash_hex(SAMPLE).unwrap();
         assert_eq!(h, "0123456789abcdef0123456789abcdef01234567");
+    }
+
+    #[test]
+    fn parse_base32_btih() {
+        let magnet = "magnet:?xt=urn:btih:AAAQEAYEAUDAOCAJBIFQYDIOB4IBCEQT";
+        assert_eq!(
+            parse_info_hash_hex(magnet).unwrap(),
+            "000102030405060708090a0b0c0d0e0f10111213"
+        );
+        assert!(is_magnet_uri(&magnet.to_ascii_lowercase()));
+        assert!(parse_info_hash_hex(&magnet.replace('A', "0")).is_err());
     }
 
     #[test]

@@ -9,6 +9,8 @@ mod metadata;
 mod probe_types;
 #[cfg(feature = "torrent-engine")]
 mod runner;
+#[cfg(feature = "torrent-engine")]
+mod seeding;
 mod sidecar_proto;
 mod trackers;
 
@@ -23,7 +25,8 @@ pub use magnet::{
 };
 #[cfg(feature = "torrent-engine")]
 pub use metadata::{
-    isolated_dht_session_dir, probe_torrent_source, probe_torrent_source_with, TorrentProbeOptions,
+    isolated_dht_session_dir, probe_torrent_source, probe_torrent_source_with, read_torrent_file,
+    torrent_is_private, TorrentProbeOptions, MAX_TORRENT_FILE_BYTES,
 };
 pub use probe_types::{TorrentFileProbe, TorrentProbeInfo};
 #[cfg(feature = "torrent-engine")]

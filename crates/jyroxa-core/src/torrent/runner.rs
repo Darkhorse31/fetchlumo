@@ -29,7 +29,8 @@ pub async fn wait_initialized_with_progress(
     mut cancel: watch::Receiver<bool>,
     mut on_tick: impl FnMut(TorrentProgressLine) + Send,
 ) -> Result<()> {
-    let started = Instant::now();
+    let mut last_progress_at = Instant::now();
+    let mut last_checked_bytes = 0;
     let init = handle.inner().wait_until_initialized();
     tokio::pin!(init);
 
@@ -37,8 +38,12 @@ pub async fn wait_initialized_with_progress(
         if *cancel.borrow() {
             return Err(Error::Cancelled);
         }
-        if started.elapsed() >= Duration::from_secs(METADATA_TIMEOUT_SECS) {
-            let snap = TorrentSession::stats(handle);
+        let snap = TorrentSession::stats(handle);
+        if snap.downloaded > last_checked_bytes {
+            last_checked_bytes = snap.downloaded;
+            last_progress_at = Instant::now();
+        }
+        if last_progress_at.elapsed() >= Duration::from_secs(METADATA_TIMEOUT_SECS) {
             return Err(Error::other(stall_user_message(
                 METADATA_TIMEOUT_SECS,
                 snap.live_peers,
@@ -46,7 +51,6 @@ pub async fn wait_initialized_with_progress(
             )));
         }
 
-        let snap = TorrentSession::stats(handle);
         on_tick(snap_to_progress(TorrentProgressPhase::Metadata, &snap));
 
         if let Some(err) = &snap.error {
@@ -62,7 +66,7 @@ pub async fn wait_initialized_with_progress(
                 return r.map_err(|e| Error::other(e.to_string()));
             }
             _ = tokio::time::sleep(Duration::from_millis(500)) => {}
-            _ = cancel.changed() => {}
+            _ = cancel.changed(), if cancel.has_changed().is_ok() => {}
         }
     }
 }
@@ -74,36 +78,23 @@ pub async fn run_until_done_with_stall(
     mut cancel: watch::Receiver<bool>,
     mut on_tick: impl FnMut(TorrentProgressLine) + Send + Sync + 'static,
 ) -> Result<()> {
-    let ratio_limit = session.tuning().ratio_limit;
-    let allow_seed = session.tuning().allow_seeding;
-
     let mut last_progress_bytes = 0u64;
     let mut stall_since: Option<Instant> = None;
 
     loop {
         if *cancel.borrow() {
+            let _ = session.pause(&handle).await;
             return Err(Error::Cancelled);
         }
 
         let snap = TorrentSession::stats(&handle);
         on_tick(snap_to_progress(TorrentProgressPhase::Download, &snap));
 
-        if snap.finished {
-            if !allow_seed {
-                return Ok(());
-            }
-            if ratio_limit > 0.0 && snap.downloaded > 0 {
-                let ratio = snap.uploaded as f64 / snap.downloaded as f64;
-                if ratio >= ratio_limit {
-                    return Ok(());
-                }
-            } else if ratio_limit <= 0.0 {
-                return Ok(());
-            }
-        }
-
         if let Some(err) = &snap.error {
             return Err(Error::other(err.clone()));
+        }
+        if session.check_seeding(&handle, &snap).await? {
+            return Ok(());
         }
 
         let moving = snap.speed_bps > 1024.0 || snap.downloaded > last_progress_bytes;
@@ -123,7 +114,7 @@ pub async fn run_until_done_with_stall(
 
         tokio::select! {
             _ = tokio::time::sleep(Duration::from_millis(500)) => {}
-            _ = cancel.changed() => {}
+            _ = cancel.changed(), if cancel.has_changed().is_ok() => {}
         }
     }
 }

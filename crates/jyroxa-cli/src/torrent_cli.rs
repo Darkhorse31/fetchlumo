@@ -6,9 +6,9 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use jyroxa_core::torrent::{
-    run_until_done_with_stall, wait_initialized_with_progress, TorrentJobOptions,
-    TorrentProgressLine, TorrentProgressPhase, TorrentSession, TorrentSource, TorrentTuning,
-    METADATA_TIMEOUT_SECS,
+    read_torrent_file, run_until_done_with_stall, wait_initialized_with_progress,
+    TorrentJobOptions, TorrentProgressLine, TorrentProgressPhase, TorrentSession, TorrentSource,
+    TorrentTuning, METADATA_TIMEOUT_SECS,
 };
 
 pub struct TorrentGetOptions {
@@ -90,18 +90,18 @@ pub async fn run_torrent_get(
         tuning.session_data_dir = Some(dir);
     }
 
-    let session = TorrentSession::open(output.clone(), tuning)
-        .await
-        .context("torrent session")?;
     let source = if input.trim().starts_with("magnet:")
         || input.starts_with("http://")
         || input.starts_with("https://")
     {
         TorrentSource::Url(input.trim())
     } else {
-        let bytes = std::fs::read(&input).with_context(|| format!("read {input}"))?;
-        TorrentSource::FileBytes(bytes.into())
+        let bytes = read_torrent_file(&input).with_context(|| format!("read {input}"))?;
+        TorrentSource::FileBytes(bytes)
     };
+    let session = TorrentSession::open(output.clone(), tuning)
+        .await
+        .context("torrent session")?;
     let meta_start = Instant::now();
     let emit = |p: TorrentProgressLine| {
         eprintln!("{}", p.format());
@@ -131,17 +131,33 @@ pub async fn run_torrent_get(
         }
     };
     let (_tx, cancel_rx) = tokio::sync::watch::channel(false);
-    wait_initialized_with_progress(&handle, cancel_rx, emit).await?;
+    let initialized = async {
+        wait_initialized_with_progress(&handle, cancel_rx, emit).await?;
+        if handle.inner().is_paused() {
+            let snapshot = TorrentSession::stats(&handle);
+            if !snapshot.finished || opts.allow_seeding {
+                session.unpause(&handle).await?;
+            }
+        }
+        Ok::<_, jyroxa_core::Error>(())
+    }
+    .await;
+    if let Err(error) = initialized {
+        session.stop().await;
+        return Err(error.into());
+    }
     let metadata_ms = meta_start.elapsed().as_millis();
     eprintln!("metadata: {metadata_ms} ms");
 
     let dl_start = Instant::now();
     let (_tx, rx) = tokio::sync::watch::channel(false);
-    run_until_done_with_stall(&session, handle.clone(), rx, emit)
+    let result = run_until_done_with_stall(&session, handle.clone(), rx, emit)
         .await
-        .context("torrent download")?;
+        .context("torrent download");
     let elapsed = dl_start.elapsed();
-    let snap = jyroxa_core::torrent::TorrentSession::stats(&handle);
+    let snap = TorrentSession::stats(&handle);
+    session.stop().await;
+    result?;
     eprintln!(
         "done in {:.1}s avg {:.2} MiB/s peers={} seeds={}",
         elapsed.as_secs_f64(),

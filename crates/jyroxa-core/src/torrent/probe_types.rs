@@ -16,4 +16,6 @@ pub struct TorrentProbeInfo {
     pub files: Vec<TorrentFileProbe>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub info_hash: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_private: Option<bool>,
 }

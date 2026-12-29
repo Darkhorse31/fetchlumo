@@ -115,18 +115,19 @@ impl TorrentStateInitializing {
                 );
                 let mut queue = hp.as_slice().to_owned();
 
-                // Validate at least one piece from each file, if we claim we have it.
+                // Check both ends of each file's claimed pieces so a truncated file
+                // cannot pass fastresume by matching only its first piece.
                 for fi in self.metadata.file_infos.iter() {
                     let prange = fi.piece_range_usize();
                     let offset = prange.start;
-                    for piece_id in hp
-                        .as_slice()
-                        .get(fi.piece_range_usize())
-                        .into_iter()
-                        .flat_map(|s| s.iter_ones())
-                        .map(|pid| pid + offset)
-                        .take(1)
-                    {
+                    let Some(file_pieces) = hp.as_slice().get(prange) else {
+                        continue;
+                    };
+                    let mut claimed = file_pieces.iter_ones();
+                    let first = claimed.next();
+                    let last = claimed.last();
+                    for relative in [first, last].into_iter().flatten() {
+                        let piece_id = offset + relative;
                         to_validate.set(piece_id, true);
                         queue.set(piece_id, false);
                     }
@@ -154,7 +155,7 @@ impl TorrentStateInitializing {
                     })
                     .enumerate()
                 {
-                    if fo.check_piece(piece_id).is_err() {
+                    if !matches!(fo.check_piece(piece_id), Ok(true)) {
                         return true;
                     }
 
