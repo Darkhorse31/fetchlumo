@@ -168,10 +168,28 @@ pub(crate) fn bring_main_window_to_front(app: &tauri::AppHandle) {
 fn install_panic_log() {
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
+        #[cfg(not(target_os = "linux"))]
         let dir = std::env::var_os("LOCALAPPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(std::env::temp_dir)
             .join("Jyroxa");
+        #[cfg(target_os = "linux")]
+        let dir = {
+            let Some(data_home) = std::env::var_os("XDG_DATA_HOME")
+                .map(PathBuf::from)
+                .filter(|path| path.is_absolute())
+                .or_else(|| {
+                    std::env::var_os("HOME")
+                        .map(PathBuf::from)
+                        .filter(|path| path.is_absolute())
+                        .map(|home| home.join(".local/share"))
+                })
+            else {
+                default_hook(info);
+                return;
+            };
+            data_home.join("Jyroxa")
+        };
         let _ = std::fs::create_dir_all(&dir);
         let bt = std::backtrace::Backtrace::force_capture();
         let line = format!("{}\n{info}\n{bt}\n\n", chrono_now());
@@ -211,8 +229,10 @@ async fn run_tray_updater(app: tauri::AppHandle) {
         let Some(state) = app.try_state::<EngineState>() else {
             continue;
         };
+        #[cfg(windows)]
         let settings = state.0.get_settings().await;
         let (active, pct, speed) = state.0.tray_snapshot().await;
+        #[cfg(windows)]
         platform::sync_prevent_sleep(active, settings.prevent_sleep);
 
         let product = app.package_info().name.clone();
@@ -235,6 +255,7 @@ pub fn run() {
     let args: Vec<String> = std::env::args().collect();
     let maybe_url = launch_args::launch_target_from_args(args.clone());
 
+    #[cfg(windows)]
     let _single_instance_guard =
         match platform::try_acquire_single_instance("JyroxaSingleInstanceMutex") {
             Some(g) => g,
@@ -257,11 +278,14 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .setup(move |app| {
             let handle = app.handle().clone();
-            tauri::async_runtime::spawn(platform::run_single_instance_server(handle.clone()));
-            tauri::async_runtime::spawn(browser_integration::run_browser_handoff_server(
-                handle.clone(),
-            ));
-            let _ = browser_integration::ensure_browser_token();
+            #[cfg(windows)]
+            {
+                tauri::async_runtime::spawn(platform::run_single_instance_server(handle.clone()));
+                tauri::async_runtime::spawn(browser_integration::run_browser_handoff_server(
+                    handle.clone(),
+                ));
+                let _ = browser_integration::ensure_browser_token();
+            }
             if let Some(url) = maybe_url.clone() {
                 let h = handle.clone();
                 tauri::async_runtime::spawn(async move {
@@ -277,6 +301,7 @@ pub fn run() {
             tauri::async_runtime::block_on(async {
                 init_engine(&handle).await.expect("engine init failed");
             });
+            #[cfg(windows)]
             if let Ok(exe) = std::env::current_exe() {
                 let reg_handle = handle.clone();
                 tauri::async_runtime::spawn(async move {

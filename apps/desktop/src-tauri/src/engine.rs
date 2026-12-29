@@ -148,10 +148,20 @@ impl Default for AppSettings {
     }
 }
 
+#[cfg(not(target_os = "linux"))]
 fn default_download_dir() -> String {
     std::env::var("USERPROFILE")
         .map(|h| format!(r"{h}\Downloads"))
         .unwrap_or_else(|_| ".".into())
+}
+
+#[cfg(target_os = "linux")]
+fn default_download_dir() -> String {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .filter(|home| home.is_absolute())
+        .map(|home| home.join("Downloads").to_string_lossy().into_owned())
+        .unwrap_or_else(|| ".".into())
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -361,6 +371,7 @@ impl DesktopEngine {
             cfg.autotune = s.autotune;
             dl.set_config(cfg);
         }
+        #[cfg(windows)]
         if let Some(exe) = exe {
             crate::platform::set_run_at_startup(
                 app_name,
@@ -369,6 +380,8 @@ impl DesktopEngine {
                 s.start_minimized,
             );
         }
+        #[cfg(not(windows))]
+        let _ = (app_name, exe);
         self.save_settings(&s)?;
         Ok(())
     }

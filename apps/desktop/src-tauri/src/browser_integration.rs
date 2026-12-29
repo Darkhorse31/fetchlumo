@@ -13,6 +13,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::engine::{AddDownloadArgs, BrowserIntegrationSettings, EngineState};
 
+#[cfg(windows)]
 pub use integration::ensure_browser_token;
 
 fn origins_config(settings: &BrowserIntegrationSettings) -> BrowserOriginsConfig {
@@ -37,6 +38,7 @@ pub fn uninstall_browser_integration() -> Result<(), String> {
     uninstall_native_host()
 }
 
+#[cfg(windows)]
 pub fn ensure_browser_integration_on_start(
     desktop_exe: &Path,
     settings: &BrowserIntegrationSettings,
@@ -318,6 +320,3 @@ pub async fn run_browser_handoff_server(app: AppHandle) {
         }
     }
 }
-
-#[cfg(not(windows))]
-pub async fn run_browser_handoff_server(_app: AppHandle) {}

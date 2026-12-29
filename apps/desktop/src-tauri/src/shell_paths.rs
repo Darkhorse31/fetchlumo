@@ -1,8 +1,10 @@
-//! Windows Explorer path normalization and reveal-target resolution.
+//! Reveal files or directories in the platform file manager.
 
+#[cfg(windows)]
 use std::path::PathBuf;
 
 /// Strip `\\?\` / `\\?\UNC\` extended-path prefixes and normalize slashes for Explorer.
+#[cfg(windows)]
 pub fn normalize_explorer_path(path: &str) -> String {
     let mut p = path.replace('/', "\\");
     if let Some(rest) = p.strip_prefix(r"\\?\UNC\") {
@@ -14,6 +16,7 @@ pub fn normalize_explorer_path(path: &str) -> String {
 }
 
 /// Decide what Explorer should open: select an existing file, or open a folder path.
+#[cfg(windows)]
 pub fn resolve_explorer_target(
     raw_path: &str,
     download_dir_fallback: Option<&str>,
@@ -64,16 +67,7 @@ pub fn spawn_explorer_reveal(select_file: bool, explorer_path: &str) -> Result<(
         .map_err(|e| format!("Failed to open Explorer: {e}"))
 }
 
-#[cfg(not(windows))]
-pub fn spawn_explorer_reveal(select_file: bool, explorer_path: &str) -> Result<(), String> {
-    let _ = select_file;
-    std::process::Command::new("xdg-open")
-        .arg(explorer_path)
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| e.to_string())
-}
-
+#[cfg(windows)]
 pub fn reveal_path_in_shell(
     raw_path: &str,
     download_dir_fallback: Option<&str>,
@@ -82,7 +76,33 @@ pub fn reveal_path_in_shell(
     spawn_explorer_reveal(select_file, &explorer_path)
 }
 
-#[cfg(test)]
+#[cfg(not(windows))]
+pub fn reveal_path_in_shell(
+    path: &std::path::Path,
+    download_dir_fallback: Option<&str>,
+) -> Result<(), String> {
+    use std::path::Path;
+
+    let dir = if path.is_dir() {
+        Some(path)
+    } else {
+        path.parent()
+            .filter(|parent| parent.is_dir())
+            .or_else(|| path.is_file().then_some(Path::new(".")))
+            .or_else(|| {
+                download_dir_fallback
+                    .map(Path::new)
+                    .filter(|dir| dir.is_dir())
+            })
+    }
+    .ok_or_else(|| format!("Path not found: {}", path.display()))?;
+
+    let dir = dir.canonicalize().map_err(|e| e.to_string())?;
+    tauri_plugin_opener::open_path(dir, None::<&str>)
+        .map_err(|e| format!("Failed to open file manager: {e}"))
+}
+
+#[cfg(all(test, windows))]
 mod tests {
     use super::*;
 

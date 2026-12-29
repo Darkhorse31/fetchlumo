@@ -43,8 +43,20 @@ pub fn torrent_filename_hint(urls: &[String]) -> String {
     "torrent-download".into()
 }
 
-fn jyroxa_cli_exe() -> PathBuf {
-    sidecar_paths::jyroxa_cli_exe()
+fn jyroxa_cli_exe() -> Result<PathBuf, Error> {
+    let cli = sidecar_paths::jyroxa_cli_exe();
+    if sidecar_paths::is_executable(&cli) {
+        return Ok(cli);
+    }
+
+    #[cfg(windows)]
+    let hint = "set JYROXA_CLI or reinstall; torrent sidecar should sit next to jyroxa-desktop.exe";
+    #[cfg(not(windows))]
+    let hint = "set JYROXA_CLI or place jyroxa next to jyroxa-desktop or on PATH";
+    Err(Error::other(format!(
+        "jyroxa CLI not found at {} ({hint})",
+        cli.display()
+    )))
 }
 
 /// Spawn `jyroxa torrent get` and stream stderr progress lines back to the UI.
@@ -53,13 +65,7 @@ pub async fn probe_torrent_via_sidecar(input: &str) -> Result<TorrentProbeInfo, 
     if input.is_empty() {
         return Err(Error::other("empty torrent source"));
     }
-    let cli = jyroxa_cli_exe();
-    if !cli.is_file() {
-        return Err(Error::other(format!(
-            "jyroxa CLI not found at {} (set JYROXA_CLI or reinstall; torrent sidecar should sit next to jyroxa-desktop.exe)",
-            cli.display()
-        )));
-    }
+    let cli = jyroxa_cli_exe()?;
     let mut cmd = Command::new(&cli);
     cmd.args(["torrent", "meta", input])
         .stdout(Stdio::piped())
@@ -130,13 +136,7 @@ pub async fn spawn_torrent_sidecar(
     if input.is_empty() {
         return Err(Error::other("empty torrent source"));
     }
-    let cli = jyroxa_cli_exe();
-    if !cli.is_file() {
-        return Err(Error::other(format!(
-            "jyroxa CLI not found at {} (set JYROXA_CLI or reinstall; torrent sidecar should sit next to jyroxa-desktop.exe)",
-            cli.display()
-        )));
-    }
+    let cli = jyroxa_cli_exe()?;
     std::fs::create_dir_all(&output_dir).map_err(|e| Error::other(e.to_string()))?;
 
     let args = torrent_cli_args(input, &output_dir, only_files.as_deref(), settings);

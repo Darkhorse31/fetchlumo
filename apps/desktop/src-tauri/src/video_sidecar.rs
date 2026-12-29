@@ -9,6 +9,19 @@ use serde::Deserialize;
 use std::collections::HashMap;
 use tokio::io::{AsyncBufReadExt, BufReader};
 
+use crate::sidecar_paths::{is_executable, sidecar_exe};
+
+const YT_DLP_NAME: &str = if cfg!(windows) {
+    "yt-dlp.exe"
+} else {
+    "yt-dlp"
+};
+const FFMPEG_NAME: &str = if cfg!(windows) {
+    "ffmpeg.exe"
+} else {
+    "ffmpeg"
+};
+
 /// Drain both pipes while the hidden child runs. Progress must reach the UI
 /// before process exit, and diagnostics must not grow with download duration.
 async fn stream_download(
@@ -80,11 +93,11 @@ pub struct YtInfo {
 }
 
 pub fn yt_dlp_path() -> PathBuf {
-    crate::sidecar_paths::sidecar_exe("yt-dlp.exe")
+    sidecar_exe(YT_DLP_NAME)
 }
 
 pub fn ffmpeg_path() -> PathBuf {
-    crate::sidecar_paths::sidecar_exe("ffmpeg.exe")
+    sidecar_exe(FFMPEG_NAME)
 }
 
 fn browser_client_args(page_url: &str) -> &'static [&'static str] {
@@ -335,10 +348,8 @@ async fn probe_page_formats_with_headers(
     let canonical = jyroxa_core::video::youtube_page_url(page_url);
     let page_url = canonical.as_deref().unwrap_or(page_url);
     let ytdlp = yt_dlp_path();
-    if !ytdlp.is_file() {
-        return Err(
-            "yt-dlp.exe is missing. Repair Fetchlumo's video sidecars, then click Retry.".into(),
-        );
+    if !is_executable(&ytdlp) {
+        return Err(missing_video_tool(YT_DLP_NAME));
     }
     let mut cmd = tokio::process::Command::new(&ytdlp);
     let _cookies = configure_extraction(&mut cmd, page_url, headers)?;
@@ -435,14 +446,15 @@ pub async fn download_via_ytdlp_with_headers(
     let canonical = jyroxa_core::video::youtube_page_url(page_url);
     let page_url = canonical.as_deref().unwrap_or(page_url);
     let ytdlp = yt_dlp_path();
-    if !ytdlp.is_file() {
+    if !is_executable(&ytdlp) {
+        #[cfg(windows)]
         return Err("yt-dlp.exe not bundled".into());
+        #[cfg(not(windows))]
+        return Err(missing_video_tool(YT_DLP_NAME));
     }
     let ffmpeg = ffmpeg_path();
-    if !ffmpeg.is_file() {
-        return Err(
-            "ffmpeg.exe is missing. Repair Fetchlumo's video sidecars, then click Retry.".into(),
-        );
+    if !is_executable(&ffmpeg) {
+        return Err(missing_video_tool(FFMPEG_NAME));
     }
     let mut args = vec![
         // A completed file must contain every fragment. On a rejected CDN URL,
@@ -530,6 +542,13 @@ pub async fn download_via_ytdlp_with_headers(
     }
 
     Err("yt-dlp output file missing".into())
+}
+
+fn missing_video_tool(name: &str) -> String {
+    #[cfg(windows)]
+    return format!("{name} is missing. Repair Fetchlumo's video sidecars, then click Retry.");
+    #[cfg(not(windows))]
+    return format!("{name} is missing. Install it on PATH, then click Retry.");
 }
 
 #[cfg(test)]
