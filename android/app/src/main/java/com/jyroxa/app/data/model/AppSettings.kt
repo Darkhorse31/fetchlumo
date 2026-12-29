@@ -21,5 +21,8 @@ data class AppSettings(
     val autoCategorizeFolders: Boolean = true,
     val pauseOnLowBattery: Boolean = false,
     val lowBatteryThresholdPercent: Int = 20,
-    val chargingOnly: Boolean = false
+    val chargingOnly: Boolean = false,
+    val notifyOnCompletion: Boolean = true,
+    val notifyOnFailure: Boolean = true,
+    val notificationPrivacyMode: Boolean = false
 )

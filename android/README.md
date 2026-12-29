@@ -6,6 +6,7 @@ Kotlin + Jetpack Compose (Material 3) frontend for **Fetchlumo**, with JNI into 
 - Kotlin package and Gradle `namespace`: `com.jyroxa.app`
 - Native entry: `com.jyroxa.app.JyroxaFfi` ↔ `Java_com_jyroxa_app_JyroxaFfi_*`
 - High-level bridge: `com.jyroxa.app.native.JyroxaNative`
+- Notifications: separate ongoing (`jyroxa_downloads_channel`) and result (`jyroxa_download_results_channel`) channels, expanded multi-transfer progress, per-item completion/failure alerts with safe retry, and Settings toggles for completion, failure, and privacy mode.
 
 ## Prerequisites
 

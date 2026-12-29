@@ -45,7 +45,27 @@
     <string name="notification_paused_low_battery">Downloads paused (low battery)</string>
     <string name="notification_service_ready">Download engine ready</string>
     <string name="notification_completed_title">Downloads Completed</string>
+    <string name="notification_failed_batch_title">Downloads Failed</string>
+    <string name="notification_mixed_batch_title">Downloads Finished</string>
     <string name="notification_all_completed">All queued transfers finished successfully</string>
+    <string name="notification_results_channel_name">Download Results</string>
+    <string name="notification_results_channel_desc">Completed and failed download alerts</string>
+    <string name="notification_action_retry">Retry</string>
+    <string name="notification_completed_single_title">Download completed</string>
+    <string name="notification_failed_single_title">Download failed</string>
+    <string name="notification_privacy_active_title">Downloading…</string>
+    <string name="notification_privacy_completed_text">A download finished</string>
+    <string name="notification_privacy_failed_text">A download failed</string>
+    <string name="notification_failed_generic">Transfer could not be completed</string>
+    <string name="notification_completed_batch_text">%1$d downloads completed</string>
+    <string name="notification_failed_batch_text">%1$d downloads failed</string>
+    <string name="notification_mixed_batch_text">%1$d completed, %2$d failed</string>
+    <string name="settings_notify_completion_title">Completion notifications</string>
+    <string name="settings_notify_completion_desc">Notify when downloads finish</string>
+    <string name="settings_notify_failure_title">Failure notifications</string>
+    <string name="settings_notify_failure_desc">Notify when downloads fail</string>
+    <string name="settings_notify_privacy_title">Notification privacy mode</string>
+    <string name="settings_notify_privacy_desc">Hide file names and error details from notifications</string>
 
     <!-- Permissions & Battery Optimization -->
     <string name="settings_battery_opt_title">Battery Optimization Exemption</string>
