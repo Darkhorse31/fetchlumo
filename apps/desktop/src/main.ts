@@ -1,3 +1,7 @@
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/500.css";
+import "@fontsource/inter/600.css";
+import "@fontsource/inter/700.css";
 import { isYoutubePage } from "./video-url";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -59,9 +63,6 @@ async function boot() {
     const draw = icons[el.dataset.icon as keyof typeof icons];
     if (draw) el.insertAdjacentHTML("afterbegin", draw(20));
   });
-  const commandBar = document.querySelector(".command-bar")!;
-  commandBar.appendChild(document.getElementById("btn-settings")!);
-  commandBar.appendChild(document.getElementById("btn-grabber")!);
   // Set window & brand titles
   document.title = APP_NAME;
   const brandTitleEl = document.getElementById("brand-title");
@@ -253,8 +254,17 @@ async function boot() {
     await downloadManager.reload();
   });
 
+  const statusFolderBtn = document.getElementById("status-download-dir") as HTMLButtonElement;
+  const statusFolderPath = document.getElementById("status-download-path")!;
+  function renderStatusFolder(settings: AppSettings) {
+    const folder = settings.download_dir || settings.default_folder || "";
+    statusFolderPath.textContent = folder || "Choose folder";
+    statusFolderBtn.title = folder ? `Change default download folder (${folder})` : "Choose default download folder";
+  }
+
   const settingsView = new SettingsView(settingsPanelEl, (updated) => {
     currentSettings = updated;
+    renderStatusFolder(updated);
     linkGrabberView.setSettings(updated);
     categoryDirsMap = updated.category_dirs || {};
     if (!folderUserEdited) {
@@ -266,6 +276,7 @@ async function boot() {
   // Load Settings and Default Category Dirs
   try {
     currentSettings = await api.getSettings();
+    renderStatusFolder(currentSettings);
     settingsView.setSettings(currentSettings);
     linkGrabberView.setSettings(currentSettings);
     categoryDirsMap = currentSettings.category_dirs || {};
@@ -290,35 +301,63 @@ async function boot() {
 
   // Sidebar Drawer (LinkGrabber & Settings)
   let activeDrawer: "grabber" | "settings" | null = null;
+  let drawerReturnFocus: HTMLElement | null = null;
+  const backdropEl = document.getElementById("sidebar-backdrop")!;
+  const shellEls = Array.from(document.querySelectorAll<HTMLElement>(".sidebar-nav, .workspace"));
 
   function setDrawer(which: "grabber" | "settings" | null) {
-    activeDrawer = which;
+    const wasOpen = activeDrawer !== null;
     const isOpen = which !== null;
+    if (isOpen && !wasOpen) {
+      drawerReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+    activeDrawer = which;
     sidebarEl.classList.toggle("hidden", !isOpen);
+    backdropEl.classList.toggle("hidden", !isOpen);
+    sidebarEl.dataset.panel = which ?? "";
     grabberPanelEl.classList.toggle("hidden", which !== "grabber");
     settingsPanelEl.classList.toggle("hidden", which !== "settings");
+    shellEls.forEach(el => { el.inert = isOpen; });
 
     if (which === "grabber") {
       sidebarTitleEl.textContent = "LinkGrabber";
-      btnGrabber.classList.add("primary");
-      btnGrabber.classList.remove("secondary");
-      btnSettings.classList.remove("primary");
-      btnSettings.classList.add("secondary");
+      grabberPanelEl.querySelector<HTMLElement>("#grab-input")?.focus();
     } else if (which === "settings") {
       sidebarTitleEl.textContent = "Settings";
-      btnSettings.classList.add("primary");
-      btnSettings.classList.remove("secondary");
-      btnGrabber.classList.remove("primary");
-      btnGrabber.classList.add("secondary");
-    } else {
-      btnGrabber.classList.remove("primary");
-      btnGrabber.classList.add("secondary");
-      btnSettings.classList.remove("primary");
-      btnSettings.classList.add("secondary");
+      (settingsPanelEl.querySelector<HTMLElement>(".settings-tab-btn.active") ?? sidebarCloseBtn).focus();
+    } else if (wasOpen) {
+      drawerReturnFocus?.focus();
+      drawerReturnFocus = null;
     }
 
     setTimeout(() => graph.draw(), 50);
   }
+
+  backdropEl.addEventListener("click", () => setDrawer(null));
+  settingsView.onCancel = () => setDrawer(null);
+
+  statusFolderBtn.addEventListener("click", async () => {
+    if (!currentSettings) {
+      setDrawer("settings");
+      return;
+    }
+    try {
+      const current = currentSettings.download_dir || currentSettings.default_folder || undefined;
+      const picked = await open({ directory: true, multiple: false, defaultPath: current });
+      if (typeof picked !== "string" || !picked || !currentSettings) return;
+      const { default_folder: _legacy, ...rest } = currentSettings;
+      const updated = { ...rest, download_dir: picked } as AppSettings;
+      await api.setSettings(updated);
+      currentSettings = { ...updated, default_folder: picked };
+      settingsView.setSettings(currentSettings);
+      linkGrabberView.setSettings(currentSettings);
+      if (!folderUserEdited) addFolderInput.value = picked;
+      renderStatusFolder(currentSettings);
+      showToast(`Default download folder: ${picked}`);
+    } catch (err) {
+      showToast({ title: "Could not change download folder", message: String(err), type: "error" });
+    }
+  });
 
   btnGrabber.addEventListener("click", () => {
     setDrawer(activeDrawer === "grabber" ? null : "grabber");
@@ -353,15 +392,20 @@ async function boot() {
   aboutCloseBtn.addEventListener("click", () => dlgAbout.close());
   aboutOkBtn.addEventListener("click", () => dlgAbout.close());
 
-  // Primary navigation selects a single view; file type filters remain available.
-  document.querySelectorAll<HTMLButtonElement>(".sidebar-item").forEach(btn => {
+  // Primary navigation selects a single view; clicking the active file type clears it.
+  const sidebarItems = Array.from(document.querySelectorAll<HTMLButtonElement>(".sidebar-item"));
+  const allItem = sidebarItems.find(item => item.dataset.status === "all")!;
+  sidebarItems.forEach(btn => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".sidebar-item").forEach(item => {
-        item.classList.toggle("active", item === btn);
-        item.setAttribute("aria-selected", String(item === btn));
+      const clearFileType = btn.hasAttribute("data-file-type") &&
+        (btn.classList.contains("active") || btn.dataset.category === "all");
+      const target = clearFileType ? allItem : btn;
+      sidebarItems.forEach(item => {
+        item.classList.toggle("active", item === target);
+        item.setAttribute("aria-selected", String(item === target));
       });
-      downloadManager.setStatusFilter((btn.dataset.status as StatusFilter) || "all");
-      downloadManager.setCategoryFilter((btn.dataset.category as CategoryFilter) || "all");
+      downloadManager.setStatusFilter((target.dataset.status as StatusFilter) || "all");
+      downloadManager.setCategoryFilter((target.dataset.category as CategoryFilter) || "all");
     });
   });
 
@@ -378,9 +422,7 @@ async function boot() {
   btnSortDir?.addEventListener("click", () => {
     currentSortOrder = currentSortOrder === "asc" ? "desc" : "asc";
     btnSortDir.title = currentSortOrder === "asc" ? "Sort ascending" : "Sort descending";
-    btnSortDir.innerHTML = currentSortOrder === "asc"
-      ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>`
-      : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>`;
+    btnSortDir.innerHTML = currentSortOrder === "asc" ? icons.arrowUp(20) : icons.arrowDown(20);
     downloadManager.setSorting(sortSelect.value as SortField, currentSortOrder);
   });
 
@@ -775,6 +817,17 @@ async function boot() {
 
     const dialogOpen = Boolean(document.querySelector("dialog[open]"));
     if (dialogOpen && e.key !== "Escape") return;
+    if (activeDrawer !== null && !dialogOpen) {
+      if (e.key === "Escape") setDrawer(null);
+      else if ((e.ctrlKey || e.metaKey) && e.key === ",") {
+        e.preventDefault();
+        setDrawer("settings");
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        openAddModal();
+      }
+      return;
+    }
     const interactive = activeEl instanceof HTMLElement &&
       (activeEl.matches("button, a, summary, [role=menuitem]") || activeEl.isContentEditable);
 

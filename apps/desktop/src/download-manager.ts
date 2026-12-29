@@ -341,7 +341,7 @@ export class DownloadManager {
     this.graph.push(totalSpeed);
 
     // Update global status counters in UI
-    if (this.statActiveEl) this.statActiveEl.textContent = `${activeCount} active`;
+    if (this.statActiveEl) this.statActiveEl.textContent = String(activeCount);
     if (this.statSpeedEl) this.statSpeedEl.textContent = fmtSpeed(totalSpeed);
     if (this.statDoneEl) this.statDoneEl.textContent = `${doneCount} completed`;
 
@@ -383,6 +383,10 @@ export class DownloadManager {
           onSelect: (id, selected, shiftKey) => this.handleCardSelect(id, selected, shiftKey),
           onContextMenu: (e, v) => this.showContextMenu(e, v),
           onChanged: () => this.scheduleFlush(),
+          onRemove: async (id) => {
+            const choice = await promptRemoveDownloads(1);
+            if (choice !== "cancel") await this.removeDownloadItem(id, choice === "remove-delete");
+          },
         });
         this.cards.set(view.id, newCard);
         this.container.appendChild(newCard.root);
@@ -587,7 +591,9 @@ export class DownloadManager {
 
       // Category check
       let matchesCat = true;
-      if (this.currentCategoryFilter !== "all") {
+      if (this.currentCategoryFilter === "Other") {
+        matchesCat = ["Other", "Music", "Programs"].includes(card.getCategory());
+      } else if (this.currentCategoryFilter !== "all") {
         matchesCat = card.getCategory() === this.currentCategoryFilter;
       }
 
@@ -731,7 +737,7 @@ export class DownloadManager {
     setBadge("badge-cat-documents", counts.categories.Documents);
     setBadge("badge-cat-compressed", counts.categories.Compressed);
     setBadge("badge-cat-programs", counts.categories.Programs);
-    setBadge("badge-cat-other", counts.categories.Other);
+    setBadge("badge-cat-other", counts.categories.Other + counts.categories.Music + counts.categories.Programs);
   }
 
   public getSelectedIds(): number[] {

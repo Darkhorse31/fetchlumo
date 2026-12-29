@@ -27,6 +27,7 @@ export class SettingsView {
   private settings: AppSettings | null = null;
   private onSettingsSaved: (s: AppSettings) => void;
   private activeTab: SettingsTab = "general";
+  public onCancel?: () => void;
 
   constructor(container: HTMLElement, onSettingsSaved: (s: AppSettings) => void) {
     this.container = container;
@@ -39,8 +40,13 @@ export class SettingsView {
   }
 
   public openTab(tab: SettingsTab) {
-    this.activeTab = tab;
+    this.activeTab = tab === "telegram" ? "browser" : tab;
     this.render();
+    if (tab === "telegram") {
+      const section = this.container.querySelector<HTMLElement>("#sec-telegram");
+      section?.scrollIntoView({ block: "start" });
+      section?.querySelector<HTMLElement>("#tg-api-id")?.focus();
+    }
   }
 
   private render() {
@@ -49,17 +55,7 @@ export class SettingsView {
     const torrent = normalizeTorrentSettings(this.settings);
 
     this.container.innerHTML = `
-      <div class="panel-section-head">
-        <div class="panel-section-title">
-          ${icons.settings(18)}
-          <h3>Settings</h3>
-        </div>
-        <p class="panel-section-subtitle">
-          Configure queue behavior, connections, scheduler, and system integration.
-        </p>
-      </div>
-
-      <div class="settings-tabs-bar" role="tablist">
+      <div class="settings-tabs-bar" role="tablist" aria-orientation="vertical" aria-label="Settings sections">
         <button type="button" class="settings-tab-btn ${this.activeTab === "general" ? "active" : ""}" data-tab="general" role="tab">
           ${icons.folder(14)}
           <span>General</span>
@@ -70,7 +66,7 @@ export class SettingsView {
         </button>
         <button type="button" class="settings-tab-btn ${this.activeTab === "speed" ? "active" : ""}" data-tab="speed" role="tab">
           ${icons.gauge(14)}
-          <span>Speed limiter</span>
+          <span>Bandwidth</span>
         </button>
         <button type="button" class="settings-tab-btn ${this.activeTab === "scheduler" ? "active" : ""}" data-tab="scheduler" role="tab">
           ${icons.clock(14)}
@@ -82,18 +78,15 @@ export class SettingsView {
         </button>
         <button type="button" class="settings-tab-btn ${this.activeTab === "browser" ? "active" : ""}" data-tab="browser" role="tab">
           ${icons.link(14)}
-          <span>Browser</span>
+          <span>Integration</span>
         </button>
         <button type="button" class="settings-tab-btn ${this.activeTab === "theme" ? "active" : ""}" data-tab="theme" role="tab">
           ${icons.sun(14)}
-          <span>Theme</span>
-        </button>
-        <button type="button" class="settings-tab-btn ${this.activeTab === "telegram" ? "active" : ""}" data-tab="telegram" role="tab">
-          ${icons.clipboard(14)}
-          <span>Telegram</span>
+          <span>Appearance</span>
         </button>
       </div>
 
+      <div class="settings-pane">
       <div class="settings-tab-content">
         <!-- GENERAL SECTION -->
         <div class="settings-section ${this.activeTab === "general" ? "" : "hidden"}" id="sec-general">
@@ -546,7 +539,7 @@ export class SettingsView {
           <div class="settings-card">
             <h4 class="settings-group-title">Native host</h4>
             <p id="browser-install-status" class="setting-desc">Install status loads when you open this tab.</p>
-            <div class="settings-footer" style="padding-left:0">
+            <div class="settings-inline-actions">
               <button type="button" id="btn-install-browser" class="btn secondary">Install / update host</button>
               <button type="button" id="btn-uninstall-browser" class="btn secondary">Uninstall host</button>
             </div>
@@ -586,7 +579,7 @@ export class SettingsView {
           </div>
         </div>
 
-        <div class="settings-section ${this.activeTab === "telegram" ? "" : "hidden"}" id="sec-telegram">
+        <div class="settings-section ${this.activeTab === "browser" ? "" : "hidden"}" id="sec-telegram">
           <div class="settings-card">
             <h4 class="settings-group-title">Telegram</h4>
             <p class="setting-desc">
@@ -628,14 +621,16 @@ export class SettingsView {
       </div>
 
       <div class="settings-footer">
+        <button type="button" id="btn-cancel-settings" class="btn secondary">Cancel</button>
         <button type="button" id="btn-save-settings" class="btn primary">
           ${icons.check(15)} Save settings
         </button>
       </div>
+      </div>
     `;
 
     this.wireListeners();
-    if (this.activeTab === "telegram") {
+    if (this.activeTab === "browser") {
       void this.refreshTelegramStatus();
     }
   }
@@ -671,12 +666,13 @@ export class SettingsView {
       btn.setAttribute("aria-selected", String(selected));
       btn.tabIndex = selected ? 0 : -1;
       btn.addEventListener("keydown", event => {
-        if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+        if (!["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
         event.preventDefault();
         const tabs = Array.from(this.container.querySelectorAll<HTMLButtonElement>(".settings-tab-btn"));
         const index = tabs.indexOf(btn);
+        const forward = event.key === "ArrowRight" || event.key === "ArrowDown";
         const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
-          : (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+          : (index + (forward ? 1 : -1) + tabs.length) % tabs.length;
         const tab = tabs[next].dataset.tab;
         tabs[next].click();
         this.container.querySelector<HTMLButtonElement>(`.settings-tab-btn[data-tab="${tab}"]`)?.focus();
@@ -684,18 +680,51 @@ export class SettingsView {
       btn.addEventListener("click", () => {
         const tab = (btn as HTMLElement).dataset.tab as SettingsTab;
         this.activeTab = tab;
-        this.render();
+        this.container.querySelectorAll<HTMLButtonElement>(".settings-tab-btn").forEach((other) => {
+          const on = other === btn;
+          other.classList.toggle("active", on);
+          other.setAttribute("aria-selected", String(on));
+          other.tabIndex = on ? 0 : -1;
+        });
+        this.container.querySelectorAll<HTMLElement>(".settings-section").forEach((section) => {
+          const owner = section.id === "sec-telegram" ? "browser" : section.id.slice(4);
+          section.classList.toggle("hidden", owner !== tab);
+        });
+        this.container.querySelector(".settings-tab-content")?.scrollTo(0, 0);
+        if (tab === "browser") {
+          void this.refreshBrowserStatus();
+          void this.refreshTelegramStatus();
+        }
       });
     });
 
     // Speed presets
-    this.container.querySelectorAll(".btn-preset").forEach((btn) => {
+    const limitField = this.container.querySelector("#set-limit") as HTMLInputElement;
+    const presets = Array.from(this.container.querySelectorAll<HTMLButtonElement>(".btn-preset"));
+    const syncPresets = () => {
+      const value = String(Number(limitField?.value || 0));
+      presets.forEach((preset) => {
+        const on = preset.dataset.bytes === value;
+        preset.classList.toggle("active", on);
+        preset.setAttribute("aria-pressed", String(on));
+      });
+    };
+    presets.forEach((btn) => {
       btn.addEventListener("click", () => {
-        const bytes = (btn as HTMLElement).dataset.bytes;
-        const limitInput = this.container.querySelector("#set-limit") as HTMLInputElement;
-        if (limitInput) {
-          limitInput.value = bytes === "0" ? "" : bytes || "";
+        const bytes = btn.dataset.bytes;
+        if (limitField) {
+          limitField.value = bytes === "0" ? "" : bytes || "";
+          syncPresets();
         }
+      });
+    });
+    limitField?.addEventListener("input", syncPresets);
+    syncPresets();
+
+    const themeRadios = Array.from(this.container.querySelectorAll<HTMLInputElement>('input[name="set-theme-radio"]'));
+    themeRadios.forEach((radio) => {
+      radio.addEventListener("change", () => {
+        themeRadios.forEach((other) => other.closest(".theme-option")?.classList.toggle("active", other.checked));
       });
     });
 
@@ -774,6 +803,10 @@ export class SettingsView {
     // Save button
     const saveBtn = this.container.querySelector("#btn-save-settings") as HTMLButtonElement;
     saveBtn?.addEventListener("click", () => this.handleSave());
+    this.container.querySelector("#btn-cancel-settings")?.addEventListener("click", () => {
+      this.render();
+      this.onCancel?.();
+    });
 
     const tgSaveCreds = this.container.querySelector("#tg-save-creds");
     tgSaveCreds?.addEventListener("click", async () => {

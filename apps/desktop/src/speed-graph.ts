@@ -99,7 +99,7 @@ export class SpeedGraph {
 
     // Draw grid peak text label
     this.ctx.fillStyle = textColor;
-    this.ctx.font = '10px "Segoe UI", system-ui, sans-serif';
+    this.ctx.font = '10px Inter, "Segoe UI", system-ui, sans-serif';
     this.ctx.textAlign = "right";
     this.ctx.textBaseline = "middle";
     this.ctx.fillText(fmtSpeed(maxVal), w - 8, padTop - 6);
@@ -107,7 +107,7 @@ export class SpeedGraph {
     // Draw current speed text badge on top left
     this.ctx.textAlign = "left";
     this.ctx.fillStyle = lineColor;
-    this.ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
+    this.ctx.font = '600 11px Inter, "Segoe UI", system-ui, sans-serif';
     this.ctx.fillText(`${fmtSpeed(this.currentSpeed)}`, 8, padTop - 6);
 
     if (this.samples.length < 2) return;

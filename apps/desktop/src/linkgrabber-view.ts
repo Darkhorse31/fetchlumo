@@ -1,3 +1,4 @@
+import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
   api,
@@ -151,35 +152,31 @@ export class LinkGrabberView {
 
   private renderInitial() {
     this.container.innerHTML = `
-      <div class="panel-section-head">
-        <div class="panel-section-title">
-          ${icons.link(18)}
-          <h3>LinkGrabber</h3>
-        </div>
-        <p class="panel-section-subtitle">
-          Paste URLs, raw links, or web page source to probe and download multiple files.
-        </p>
-      </div>
-
+      <div class="grabber-body">
       <div class="grabber-input-card">
-        <label class="input-label" for="grab-input">URLs or Text to crawl</label>
+        <div class="grabber-input-head">
+          <label class="input-label" for="grab-input">Links or page source</label>
+          <button type="button" id="grab-paste" class="btn secondary btn-sm">
+            ${icons.clipboard(15)} Paste from clipboard
+          </button>
+        </div>
         <textarea
           id="grab-input"
           class="form-textarea"
-          rows="4"
+          rows="6"
           placeholder="https://example.com/file.zip&#10;https://example.com/downloads/&#10;Paste text or HTML here..."
         ></textarea>
 
+        <label class="check-label">
+          <input type="checkbox" id="grab-deep" class="form-checkbox" />
+          <span>Deep crawl (follow 1 level)</span>
+        </label>
+
+        <details class="grabber-filters">
+          <summary>${icons.filter(15)}<span>Filters</span>${icons.chevronDown(15)}</summary>
         <div class="grabber-filters-grid">
           <div class="filter-col">
-            <label class="check-label">
-              <input type="checkbox" id="grab-deep" class="form-checkbox" />
-              <span>Deep crawl (follow 1 level)</span>
-            </label>
-          </div>
-
-          <div class="filter-col">
-            <label class="input-label" for="grab-host">Host filter</label>
+            <label class="input-label" for="grab-host">Host</label>
             <input type="text" id="grab-host" class="form-input" placeholder="e.g. example.com" />
           </div>
 
@@ -189,26 +186,16 @@ export class LinkGrabberView {
           </div>
 
           <div class="filter-col">
-            <label class="input-label" for="grab-min">Min size (bytes)</label>
-            <input type="number" id="grab-min" class="form-input" min="0" placeholder="0" />
+            <label class="input-label" for="grab-min">Min size</label>
+            <input type="number" id="grab-min" class="form-input" min="0" placeholder="Bytes" title="Minimum size in bytes" />
           </div>
 
           <div class="filter-col">
-            <label class="input-label" for="grab-max">Max size (bytes)</label>
-            <input type="number" id="grab-max" class="form-input" min="0" placeholder="Optional" />
+            <label class="input-label" for="grab-max">Max size</label>
+            <input type="number" id="grab-max" class="form-input" min="0" placeholder="Bytes" title="Maximum size in bytes" />
           </div>
         </div>
-
-        <div class="grabber-form-actions">
-          <button type="button" id="grab-run" class="btn primary">
-            ${icons.search(15)} Probe links
-          </button>
-          <button type="button" id="grab-import" class="btn secondary" title="Import a TXT, CSV or JSON manifest">
-            ${icons.fileText(15)} Import manifest
-          </button>
-          <input type="file" id="grab-import-file" class="hidden" accept=".txt,.csv,.json" tabindex="-1" aria-label="Manifest file" />
-          <button type="button" id="grab-clear" class="btn secondary">Clear</button>
-        </div>
+        </details>
         <div id="grab-import-summary" class="grab-import-summary hidden" role="status"></div>
       </div>
 
@@ -297,6 +284,18 @@ export class LinkGrabberView {
           </div>
         </div>
       </div>
+      </div>
+
+      <div class="grabber-form-actions">
+        <button type="button" id="grab-clear" class="btn secondary">Clear</button>
+        <button type="button" id="grab-import" class="btn secondary" title="Import a TXT, CSV or JSON manifest">
+          ${icons.fileText(15)} Import manifest
+        </button>
+        <input type="file" id="grab-import-file" class="hidden" accept=".txt,.csv,.json" tabindex="-1" aria-label="Manifest file" />
+        <button type="button" id="grab-run" class="btn primary">
+          ${icons.search(15)} Probe links
+        </button>
+      </div>
     `;
 
     this.wireListeners();
@@ -315,6 +314,20 @@ export class LinkGrabberView {
     const clearResultsBtn = this.container.querySelector("#grab-clear-results") as HTMLButtonElement;
 
     runBtn?.addEventListener("click", () => this.runProbe());
+    this.container.querySelector("#grab-paste")?.addEventListener("click", async () => {
+      let text = "";
+      try {
+        text = (await readText()) || "";
+      } catch {
+        text = await navigator.clipboard?.readText().catch(() => "") ?? "";
+      }
+      if (!text.trim()) {
+        showToast("Clipboard is empty");
+        return;
+      }
+      inputEl.value = inputEl.value.trim() ? `${inputEl.value.trimEnd()}\n${text}` : text;
+      inputEl.focus();
+    });
     clearBtn?.addEventListener("click", () => {
       inputEl.value = "";
       this.clearResults();

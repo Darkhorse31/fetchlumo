@@ -1,6 +1,6 @@
 :root {
-  --font-sans: "Segoe UI Variable Text", "Segoe UI Variable Small", "Segoe UI", -apple-system, BlinkMacSystemFont, "Roboto", "Helvetica Neue", sans-serif;
-  --font-mono: "Segoe UI Variable Display", "Cascadia Code", "Consolas", monospace;
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif;
+  --font-mono: var(--font-sans);
 
   --space-05: 4px;
   --space-1: 8px;
@@ -11,10 +11,10 @@
   --space-4: 32px;
   --space-5: 40px;
 
-  --radius-sm: 4px;
-  --radius-none: var(--radius-sm);
-  --radius-input: var(--radius-sm);
-  --radius-dialog: 7px;
+  --radius-sm: 6px;
+  --radius-none: 8px;
+  --radius-input: 8px;
+  --radius-dialog: 14px;
 
   --dur-fast: 120ms;
   --dur-normal: 180ms;
@@ -25,39 +25,48 @@
 
   color-scheme: light;
 
-  --bg-app: #edf1f8;
+  --bg-app: #f8fafc;
   --bg-surface: #ffffff;
   --bg-surface-glass: #ffffff;
-  --bg-card: #f8fafc;
-  --bg-card-hover: #ecf0f7;
-  --bg-card-inner: #f1f5fc;
-  --bg-subtle: #e4e9f1;
-  --bg-hover: #dee3eb;
-  --bg-active: #d1d7e0;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f8fafc;
+  --bg-card-inner: #f8fafc;
+  --bg-subtle: #f1f5f9;
+  --bg-hover: #f1f5f9;
+  --bg-active: #e2e8f0;
 
-  --border-app: #dde2ea;
-  --border-card: #dde2ea;
-  --border-subtle: #e7ecf4;
-  --border-hover: #cdd3dd;
+  --border-app: #e2e8f0;
+  --border-card: #e2e8f0;
+  --border-subtle: #edf1f6;
+  --border-hover: #cbd5e1;
   --border-focus: #006b75;
 
-  --text-main: #131820;
-  --text-secondary: #4d5562;
-  --text-muted: #4a515d;
-  --text-faint: #454c58;
+  --text-main: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #526075;
+  --text-faint: #5b687c;
   --text-inverse: #f8fafc;
 
   --accent: #006b75;
-  --accent-hover: #005f68;
-  --accent-soft: rgba(0, 107, 117, 0.1);
-  --btn-primary-text: #f8fafc;
+  --accent-hover: #005a63;
+  --accent-soft: rgba(0, 107, 117, 0.08);
+  --btn-primary-text: #ffffff;
 
   --brand-coral: #006b75;
   --brand-coral-soft: rgba(0, 107, 117, 0.1);
 
-  --shadow-sm: none;
-  --shadow-card: none;
-  --shadow-elevated: none;
+  --nav-bg: #1c2a35;
+  --nav-text: #e2e8f0;
+  --nav-muted: #94a3b8;
+  --nav-divider: rgba(255, 255, 255, 0.08);
+  --nav-hover: rgba(255, 255, 255, 0.07);
+  --nav-active-bg: #0f766e;
+  --nav-active-text: #ffffff;
+
+  --backdrop: rgba(15, 23, 42, 0.42);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --shadow-elevated: 0 18px 48px rgba(15, 23, 42, 0.18), 0 2px 8px rgba(15, 23, 42, 0.08);
 
   --status-downloading-bg: #eaf9fa;
   --status-downloading-text: #006b75;
@@ -104,9 +113,9 @@
   --cat-code: #0369a1;
   --cat-other: #64748b;
 
-  --progress-track: #d4d9e2;
-  --progress-fill: #006b75;
-  --seg-track: #d4d9e2;
+  --progress-track: #e2e8f0;
+  --progress-fill: #0f766e;
+  --seg-track: #e2e8f0;
   --seg-fill: #006b75;
 
   --graph-line: #006b75;
@@ -119,25 +128,25 @@
 body[data-theme="dark"] {
   color-scheme: dark;
   --bg-app: #080b14;
-  --bg-surface: #131820;
-  --bg-surface-glass: #131820;
-  --bg-card: #131820;
-  --bg-card-hover: #1a1f27;
-  --bg-card-inner: #181d25;
-  --bg-subtle: #1c212a;
-  --bg-hover: #20252e;
-  --bg-active: #272d37;
+  --bg-surface: #0f172a;
+  --bg-surface-glass: #0f172a;
+  --bg-card: #0f172a;
+  --bg-card-hover: #131b2e;
+  --bg-card-inner: #131b2e;
+  --bg-subtle: #18213a;
+  --bg-hover: #1a243c;
+  --bg-active: #223050;
 
-  --border-app: #232831;
-  --border-card: #232831;
-  --border-subtle: #1c212a;
-  --border-hover: #2c323c;
+  --border-app: #1f2a44;
+  --border-card: #1f2a44;
+  --border-subtle: #18223a;
+  --border-hover: #2c3a5c;
   --border-focus: #00e6f0;
 
   --text-main: #f8fafc;
-  --text-secondary: #a7aeba;
-  --text-muted: #959dab;
-  --text-faint: #8a92a0;
+  --text-secondary: #cbd5e1;
+  --text-muted: #a9b6c9;
+  --text-faint: #9aa8bd;
   --text-inverse: #080b14;
 
   --accent: #00e6f0;
@@ -148,9 +157,18 @@ body[data-theme="dark"] {
   --brand-coral: #00e6f0;
   --brand-coral-soft: rgba(0, 230, 240, 0.14);
 
+  --nav-bg: #0c1220;
+  --nav-text: #e2e8f0;
+  --nav-muted: #94a3b8;
+  --nav-divider: rgba(255, 255, 255, 0.08);
+  --nav-hover: rgba(255, 255, 255, 0.06);
+  --nav-active-bg: #00e6f0;
+  --nav-active-text: #080b14;
+
+  --backdrop: rgba(2, 4, 10, 0.68);
   --shadow-sm: none;
   --shadow-card: none;
-  --shadow-elevated: none;
+  --shadow-elevated: 0 18px 48px rgba(0, 0, 0, 0.55);
 
   --status-downloading-bg: rgba(0, 230, 240, 0.12);
   --status-downloading-text: #00e6f0;
@@ -197,9 +215,9 @@ body[data-theme="dark"] {
   --cat-code: #38bdf8;
   --cat-other: #9ca3af;
 
-  --progress-track: #232831;
+  --progress-track: #24304d;
   --progress-fill: #00e6f0;
-  --seg-track: #232831;
+  --seg-track: #24304d;
   --seg-fill: #00e6f0;
 
   --graph-line: #00e6f0;
@@ -2068,78 +2086,6 @@ dialog::backdrop {
   background: var(--text-faint);
 }
 
-@media (max-width: 1440px) {
-  .graph-card-header {
-    display: none !important;
-  }
-}
-
-@media (max-width: 1360px) {
-  .sort-label {
-    display: none;
-  }
-
-  .metric-pill-done {
-    display: none !important;
-  }
-}
-
-@media (max-width: 1200px) {
-  .topbar {
-    column-gap: var(--space-15);
-    padding: 0 var(--space-15);
-  }
-
-  .metric-pill-done {
-    display: none !important;
-  }
-
-  .topbar-metrics {
-    gap: var(--space-05);
-  }
-}
-
-@media (max-width: 1100px) {
-  #btn-grabber span,
-  #btn-settings span {
-    display: none;
-  }
-
-  #btn-grabber,
-  #btn-settings {
-    padding: 0 8px;
-    width: 32px;
-  }
-}
-
-@media (max-width: 1000px) {
-  .metric-pill-active {
-    display: none !important;
-  }
-
-  .brand-text .tagline {
-    display: none;
-  }
-
-  .toolbar {
-    gap: 4px;
-  }
-}
-
-@media (max-width: 940px) {
-  .topbar-metrics {
-    display: none !important;
-  }
-
-  .topbar {
-    grid-template-columns: auto minmax(160px, 1fr) auto;
-  }
-}
-
-#sidebar:has(#grabber-panel:not(.hidden)) {
-  width: 640px;
-}
-
 .panel-section-head {
   display: flex;
   flex-direction: column;
@@ -2180,10 +2126,6 @@ dialog::backdrop {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-15);
-}
-
-.grabber-filters-grid .filter-col:first-child {
-  grid-column: 1 / -1;
 }
 
 .filter-col {
