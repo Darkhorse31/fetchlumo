@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test capture-policy.test.mjs download-capture.test.mjs handoff-dedupe.test.mjs media-monitor.test.mjs quick-actions.test.mjs recapture.test.mjs resource-view.test.mjs tests/native.spec.mjs tests/send-native.spec.mjs",
+    "test": "node --test capture-policy.test.mjs download-capture.test.mjs handoff-dedupe.test.mjs media-monitor.test.mjs quick-actions.test.mjs recapture.test.mjs resource-view.test.mjs tests/native.spec.mjs tests/send-native.spec.mjs firefox-build.test.mjs firefox-compat.test.mjs",
+    "build:firefox": "node ../../scripts/package-browser-ext-firefox.mjs",
+    "lint:firefox": "npm run build:firefox && npx --yes web-ext lint --source-dir ../../dist/fetchlumo-browser-extension-firefox",
     "test:overlay": "node tests/video-overlay.spec.mjs",
     "test:integration": "node tests/native-host-install.spec.mjs && node tests/native-browser.spec.mjs && node tests/video-menu-probe.spec.mjs"
   }

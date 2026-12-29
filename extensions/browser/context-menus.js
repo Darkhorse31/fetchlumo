@@ -1,4 +1,4 @@
-import { sendNative } from "./native.js";
+import { sendNative, isFirefox } from "./native.js";
 import { validateManualUrl } from "./recapture.js";
 
 const api = globalThis.browser ?? globalThis.chrome;
@@ -33,18 +33,30 @@ function safeContextReferrer(rawUrl) {
   }
 }
 
+let registration;
+
 export function registerContextMenus() {
-  api.contextMenus.removeAll(() => {
-    api.contextMenus.create({
-      id: "jyroxa-download-link",
-      title: "Download with Fetchlumo",
-      contexts: ["link", "video", "audio"],
-    });
-    api.contextMenus.create({
-      id: "jyroxa-grab-page",
-      title: "Download all links with Fetchlumo",
-      contexts: ["page", "frame", "selection"],
-    });
+  if (isFirefox()) {
+    // Firefox's browser.* API rejects callbacks. Concurrent reset passes would
+    // otherwise collide on duplicate menu IDs.
+    registration ??= Promise.resolve(api.contextMenus.removeAll())
+      .then(createContextMenus, () => {})
+      .finally(() => { registration = undefined; });
+    return registration;
+  }
+  api.contextMenus.removeAll(createContextMenus);
+}
+
+function createContextMenus() {
+  api.contextMenus.create({
+    id: "jyroxa-download-link",
+    title: "Download with Fetchlumo",
+    contexts: ["link", "video", "audio"],
+  });
+  api.contextMenus.create({
+    id: "jyroxa-grab-page",
+    title: "Download all links with Fetchlumo",
+    contexts: ["page", "frame", "selection"],
   });
 }
 
