@@ -68,7 +68,7 @@ a { color: inherit; }
 
 .masthead {
   position: fixed;
-  z-index: 2;
+  z-index: 4;
   inset: 0 0 auto;
   height: var(--header-height);
   padding-inline: var(--gutter) clamp(22px, 3vw, 50px);
@@ -1000,21 +1000,43 @@ h1 em, h2 em { color: var(--mint); font-style: normal; }
 .masthead-links {
   display: flex;
   align-items: center;
-  gap: clamp(10px, 1.5vw, 20px);
+  gap: clamp(8px, 1vw, 16px);
   flex-shrink: 0;
 }
 
 .masthead-links a {
   color: #b4c6d4;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 500;
   text-decoration: none;
+  white-space: nowrap;
   transition: color 180ms ease;
 }
 
 .masthead-links a:hover,
-.masthead-links a:focus-visible {
+.masthead-links a:focus-visible,
+.masthead-links a[aria-current="page"] {
   color: var(--white);
+}
+
+.masthead-links a[aria-current="page"] {
+  font-weight: 600;
+}
+
+.masthead-menu {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--white);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .side-nav {
@@ -1500,9 +1522,9 @@ body.has-visit-hint .chapter {
   }
 
   .masthead {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: space-between;
-    height: auto;
+    height: var(--header-height);
     min-height: var(--header-height);
     padding: 8px 14px;
     gap: 6px 10px;
@@ -1516,14 +1538,6 @@ body.has-visit-hint .chapter {
     display: inline-block;
     font-size: 0.75rem;
     white-space: nowrap;
-  }
-
-  .masthead-links {
-    flex: 1 0 100%;
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    padding-top: 2px;
   }
 
   .masthead-links a {
@@ -1672,5 +1686,37 @@ body.has-visit-hint .chapter {
   .pipeline > li + li {
     border-inline-start: 0;
     border-top: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 1180px) {
+  .masthead-menu {
+    display: inline-flex;
+    margin-left: auto;
+  }
+
+  .masthead-links {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 6px 14px 10px;
+    background: rgba(8, 11, 20, 0.96);
+    border-bottom: 1px solid var(--grid);
+  }
+
+  .masthead-links.is-open {
+    display: flex;
+  }
+
+  .masthead-links a {
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    font-size: 0.8125rem;
   }
 }
