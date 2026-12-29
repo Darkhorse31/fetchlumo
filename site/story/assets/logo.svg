@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 110" role="img" aria-labelledby="title">
+  <title id="title">Fetchlumo horizontal logo for dark backgrounds</title>
+  <g transform="translate(9 9)">
+  <g id="fetchlumo-symbol">
+    <path fill="#F8FAFC" d="M13 21 45 0H137L114 19Z"/>
+    <path fill="#00E6F0" d="M4 54 40 29H110L88 47Z"/>
+    <path fill="#F8FAFC" d="M0 92 26 58H60Z"/>
+  </g>
+  </g>
+  <g transform="translate(169 34)">
+  <g id="fetchlumo-wordmark" fill="#F8FAFC" fill-rule="evenodd">
+    <path transform="translate(0 0)" d="M0 42V13Q0 0 13 0H46L40 8H15Q8 8 8 14V18H35V26H8V42Z"/>
+    <path transform="translate(50 0)" d="M41 29H8V31Q8 35 14 35H39V42H13Q0 42 0 30V20Q0 8 13 8H29Q41 8 41 20ZM8 22H33V20Q33 15 27 15H14Q8 15 8 20Z"/>
+    <path transform="translate(97 0)" d="M0 0H8V8H27V15H8V28Q8 35 15 35H27V42H14Q0 42 0 29Z"/>
+    <path transform="translate(128 0)" d="M38 8V15H14Q8 15 8 21V29Q8 35 14 35H38V42H13Q0 42 0 29V21Q0 8 13 8Z"/>
+    <path transform="translate(172 0)" d="M0 0H8V8H29Q41 8 41 20V42H33V21Q33 15 27 15H8V42H0Z"/>
+    <path transform="translate(218 0)" d="M0 0H8V30Q8 35 14 35H19V42H13Q0 42 0 29Z"/>
+    <path transform="translate(241 0)" d="M0 8H8V29Q8 35 14 35H34V8H42V42H13Q0 42 0 29Z"/>
+    <path transform="translate(289 0)" d="M0 8H47Q59 8 59 20V42H51V21Q51 15 45 15H33V42H25V15H8V42H0Z"/>
+    <path transform="translate(353 0)" d="M13 8H28Q41 8 41 21V29Q41 42 28 42H13Q0 42 0 29V21Q0 8 13 8ZM14 15Q8 15 8 21V29Q8 35 14 35H27Q33 35 33 29V21Q33 15 27 15Z"/>
+  </g>
+  </g>
+</svg>
