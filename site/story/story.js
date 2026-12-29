@@ -21,6 +21,33 @@
   const hintStorageKey = 'fetchlumo_story_hint_dismissed';
   const featureTabs = Array.from(document.querySelectorAll('.feature-tab'));
   const featurePanels = Array.from(document.querySelectorAll('.feature-panel'));
+  const siteNavToggle = document.querySelector('[data-site-nav-toggle]');
+  const siteNav = document.getElementById('site-nav');
+
+  function siteMenuOpen() {
+    return !!(siteNavToggle && siteNavToggle.getAttribute('aria-expanded') === 'true');
+  }
+
+  function setSiteMenuOpen(open) {
+    if (!siteNavToggle || !siteNav) return;
+    siteNavToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    siteNav.classList.toggle('is-open', open);
+  }
+
+  if (siteNavToggle && siteNav) {
+    siteNavToggle.addEventListener('click', (event) => {
+      event.stopPropagation();
+      setSiteMenuOpen(!siteMenuOpen());
+    });
+    siteNav.addEventListener('click', (event) => {
+      if (event.target.closest('a')) setSiteMenuOpen(false);
+    });
+    document.addEventListener('click', (event) => {
+      if (!siteMenuOpen()) return;
+      if (event.target.closest('.masthead')) return;
+      setSiteMenuOpen(false);
+    });
+  }
 
   let active = -1;
   let scrollFrame = 0;
@@ -266,6 +293,14 @@
 
   document.addEventListener('keydown', (event) => {
     if (!contentsDialog.hidden) return;
+    if (siteMenuOpen()) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setSiteMenuOpen(false);
+        if (siteNavToggle) siteNavToggle.focus();
+      }
+      return;
+    }
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.target.closest('input, textarea, select, button, [contenteditable]')) return;
 
