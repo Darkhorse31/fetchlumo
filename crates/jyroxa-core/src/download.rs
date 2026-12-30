@@ -2310,6 +2310,8 @@ fn spawn_checkpoint_writer(
         on_error,
         #[cfg(test)]
         None,
+        #[cfg(test)]
+        None,
     )
 }
 
@@ -2317,6 +2319,7 @@ fn spawn_checkpoint_writer_inner(
     state_path: PathBuf,
     on_error: impl FnOnce(Error) + Send + 'static,
     #[cfg(test)] write_count: Option<Arc<std::sync::atomic::AtomicUsize>>,
+    #[cfg(test)] skipped: Option<Arc<tokio::sync::Notify>>,
 ) -> (
     std::sync::mpsc::Sender<DownloadState>,
     tokio::task::JoinHandle<()>,
@@ -2329,6 +2332,10 @@ fn spawn_checkpoint_writer_inner(
                 st = newer;
             }
             if last_persisted.as_ref() == Some(&st) && std::fs::metadata(&state_path).is_ok() {
+                #[cfg(test)]
+                if let Some(signal) = &skipped {
+                    signal.notify_one();
+                }
                 continue;
             }
             match persist_checkpoint(&st, &state_path) {
@@ -2650,6 +2657,7 @@ mod tests {
 
     #[tokio::test]
     async fn checkpoint_worker_skips_unchanged_snapshots_and_writes_on_change() {
+        let skipped = Arc::new(tokio::sync::Notify::new());
         let dir = tempfile::tempdir().unwrap();
         let output = dir.path().join("payload.bin");
         preallocate(&output, 100).unwrap();
@@ -2666,6 +2674,7 @@ mod tests {
                 }
             },
             Some(writes.clone()),
+            Some(skipped.clone()),
         );
 
         let make_state = |downloaded: u64| -> DownloadState {
@@ -2679,17 +2688,21 @@ mod tests {
         };
 
         sender.send(make_state(25)).unwrap();
-        for _ in 0..5 {
-            tokio::time::sleep(Duration::from_millis(20)).await;
-            if writes.load(Ordering::Relaxed) == 1 {
-                break;
+        let timeout = Duration::from_secs(10);
+        tokio::time::timeout(timeout, async {
+            while writes.load(Ordering::Relaxed) == 0 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
             }
-        }
+        })
+        .await
+        .expect("first checkpoint was not written");
         assert_eq!(writes.load(Ordering::Relaxed), 1);
 
         sender.send(make_state(25)).unwrap();
         sender.send(make_state(25)).unwrap();
-        tokio::time::sleep(Duration::from_millis(50)).await;
+        tokio::time::timeout(timeout, skipped.notified())
+            .await
+            .expect("unchanged checkpoint was not skipped");
         assert_eq!(writes.load(Ordering::Relaxed), 1);
 
         sender.send(make_state(50)).unwrap();
@@ -2720,6 +2733,7 @@ mod tests {
                 }
             },
             Some(writes.clone()),
+            None,
         );
 
         let st: DownloadState = serde_json::from_value(serde_json::json!({
