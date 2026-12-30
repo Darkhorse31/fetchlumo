@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -31,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jyroxa.app.JyroxaApp
+import com.jyroxa.app.capture.IncomingCaptureState
 import com.jyroxa.app.ui.theme.BackgroundDark
 import com.jyroxa.app.ui.theme.DividerDark
 import com.jyroxa.app.ui.theme.OnSurfaceVariantDark
@@ -59,23 +62,41 @@ enum class ScreenTab(val title: String, val icon: androidx.compose.ui.graphics.v
 fun MainNavigation(
     app: JyroxaApp,
     clipboardDetectedUrl: String?,
-    sharedText: String?,
+    incomingCapture: IncomingCaptureState,
     onDismissClipboard: () -> Unit,
+    onDownloadClipboard: (String) -> Unit,
+    onCaptureMessageShown: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var currentTab by remember {
         mutableStateOf(
             when {
-                sharedText != null && sharedText.contains("\n") -> ScreenTab.LINK_GRABBER
-                sharedText != null -> ScreenTab.ADD
+                incomingCapture.grabberText != null -> ScreenTab.LINK_GRABBER
+                incomingCapture.prefillUrl != null -> ScreenTab.ADD
+                incomingCapture.navigateToDownloads -> ScreenTab.DOWNLOADS
                 else -> ScreenTab.DOWNLOADS
             }
         )
     }
 
-    var passedUrlToAdd by remember { mutableStateOf<String?>(null) }
-    var passedTextToGrabber by remember { mutableStateOf<String?>(sharedText) }
+    var passedUrlToAdd by remember { mutableStateOf(incomingCapture.prefillUrl) }
+    var passedTextToGrabber by remember { mutableStateOf(incomingCapture.grabberText) }
     val settings by app.settings.collectAsState()
+
+    LaunchedEffect(incomingCapture.token) {
+        if (incomingCapture.token == 0L) return@LaunchedEffect
+        when {
+            incomingCapture.navigateToDownloads -> currentTab = ScreenTab.DOWNLOADS
+            incomingCapture.grabberText != null -> {
+                passedTextToGrabber = incomingCapture.grabberText
+                currentTab = ScreenTab.LINK_GRABBER
+            }
+            incomingCapture.prefillUrl != null -> {
+                passedUrlToAdd = incomingCapture.prefillUrl
+                currentTab = ScreenTab.ADD
+            }
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -141,7 +162,7 @@ fun MainNavigation(
                 ScreenTab.ADD -> {
                     AddDownloadScreen(
                         downloadRepository = app.downloadRepository,
-                        initialUrl = passedUrlToAdd ?: (if (sharedText != null && !sharedText.contains("\n")) sharedText else null),
+                        initialUrl = passedUrlToAdd,
                         defaultDirectory = settings.downloadDirectory,
                         onDownloadStarted = {
                             passedUrlToAdd = null
@@ -208,13 +229,9 @@ fun MainNavigation(
                                     Text("Dismiss")
                                 }
                                 Button(
-                                    onClick = {
-                                        passedUrlToAdd = clipboardDetectedUrl
-                                        currentTab = ScreenTab.ADD
-                                        onDismissClipboard()
-                                    }
+                                    onClick = { onDownloadClipboard(clipboardDetectedUrl) }
                                 ) {
-                                    Text("Add")
+                                    Text("Download")
                                 }
                             }
                         }
@@ -222,5 +239,19 @@ fun MainNavigation(
                 }
             }
         }
+    }
+
+    val captureMessage = incomingCapture.message
+    if (!captureMessage.isNullOrBlank()) {
+        AlertDialog(
+            onDismissRequest = onCaptureMessageShown,
+            confirmButton = {
+                TextButton(onClick = onCaptureMessageShown) {
+                    Text("OK")
+                }
+            },
+            title = { Text("Link capture") },
+            text = { Text(captureMessage) }
+        )
     }
 }

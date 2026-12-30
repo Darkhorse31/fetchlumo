@@ -41,6 +41,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,6 +79,12 @@ fun LinkGrabberScreen(
     var inputText by remember { mutableStateOf(initialSharedText ?: "") }
     var isProbing by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf(LinkCategory.ALL) }
+
+    LaunchedEffect(initialSharedText) {
+        if (!initialSharedText.isNullOrBlank()) {
+            inputText = initialSharedText
+        }
+    }
 
     val filteredLinks = remember(grabbedLinks, selectedCategory) {
         if (selectedCategory == LinkCategory.ALL) {

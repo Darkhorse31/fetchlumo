@@ -53,6 +53,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -391,6 +392,71 @@ fun SettingsScreen(
 
             // Clipboard Detection Settings
             SettingsSectionCard(title = "Clipboard & Link Capture", icon = Icons.Default.NetworkCheck) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Link capture",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = "Handle links opened or shared with Fetchlumo",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = settings.linkCaptureEnabled,
+                        onCheckedChange = { app.updateSettings(settings.copy(linkCaptureEnabled = it)) }
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Start captured links automatically",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = "Begin downloadable captured links without confirming on Add Download",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = settings.startCapturedLinksAutomatically,
+                        onCheckedChange = { app.updateSettings(settings.copy(startCapturedLinksAutomatically = it)) }
+                    )
+                }
+
+                var exclusionsText by rememberSaveable {
+                    mutableStateOf(settings.siteExclusions.joinToString("\n"))
+                }
+                OutlinedTextField(
+                    value = exclusionsText,
+                    onValueChange = { value ->
+                        exclusionsText = value
+                        val parsed = value.lineSequence()
+                            .map { it.trim() }
+                            .filter { it.isNotEmpty() }
+                            .distinct()
+                            .toList()
+                        app.updateSettings(settings.copy(siteExclusions = parsed))
+                    },
+                    label = { Text("Site exclusions") },
+                    placeholder = { Text("example.com") },
+                    supportingText = { Text("One domain per line. Subdomains are included.") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2
+                )
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
