@@ -90,6 +90,14 @@ fun AddDownloadScreen(
     var hasUserEditedFileName by remember { mutableStateOf(false) }
     var hasUserEditedFolder by remember { mutableStateOf(false) }
 
+    LaunchedEffect(initialUrl) {
+        if (!initialUrl.isNullOrBlank()) {
+            url = initialUrl
+            probeResult = null
+            hasUserEditedFileName = false
+        }
+    }
+
     // Debounce URL input by 500ms, then probe HEAD -> GET Range 0-0
     LaunchedEffect(url) {
         val trimmed = url.trim()

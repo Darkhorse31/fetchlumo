@@ -16,6 +16,9 @@ data class AppSettings(
     val speedLimitKbps: Int = 0, // 0 = unlimited
     val wifiOnly: Boolean = false,
     val clipboardAutoCapture: Boolean = true,
+    val linkCaptureEnabled: Boolean = true,
+    val startCapturedLinksAutomatically: Boolean = false,
+    val siteExclusions: List<String> = emptyList(),
     val darkThemeConfig: DarkThemeConfig = DarkThemeConfig.FOLLOW_SYSTEM,
     val dynamicColors: Boolean = false,
     val autoCategorizeFolders: Boolean = true,

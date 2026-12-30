@@ -34,7 +34,7 @@
 
     <!-- Clipboard Banner -->
     <string name="clipboard_detected_title">Link detected in clipboard</string>
-    <string name="clipboard_detected_action">Add Download</string>
+    <string name="clipboard_detected_action">Download</string>
 
     <!-- Detailed Status & Background Strings -->
     <string name="notification_action_pause_single">Pause</string>
