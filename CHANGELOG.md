@@ -1,3 +1,18 @@
+## 0.2.0
+
+Unsigned release published as the GitHub Latest release while code signing is pending. Windows packages are unsigned and the Android APK is a debug-signed preview build. This is not a production-qualified release.
+
+### Highlights since 0.2.0-rc.1
+
+- Browser quick actions and Firefox extension support.
+- HLS/DASH stream recovery improvements.
+- LinkGrabber limits.
+- Android download notifications, removal of duplicate top spacing, and a collapsible Parallel Connections card.
+- Linux x86_64 unsigned beta build in CI.
+- v0.6 authorized media pipeline groundwork (resumable media jobs, crash-safe journal, no-overwrite finalization, yt-dlp/FFmpeg version checks).
+- Torrents: private torrents no longer receive public trackers, seeding ratio/time limits, full recheck on resume, torrent metadata size cap.
+- Website: redesigned GitHub Pages, story deck, sponsorship and privacy pages, consistent navigation.
+
 ## 0.2.0-rc.1
 
 Draft prerelease / release candidate. This is not the public stable release. The published stable packages remain Jyroxa v0.1.15. The Windows candidate installer is unsigned. Fetchlumo name and domain clearance is pending. HTTP throughput versus the v0.1.15 baseline has not passed the release gate. Android qualification remains incomplete.
