@@ -1,6 +1,6 @@
 //! Persistent download queue and jyroxa-core bridge for the desktop shell.
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Weak};
@@ -10,7 +10,9 @@ use jyroxa_core::events::ProgressEvent;
 use jyroxa_core::linkgrabber::{GrabOptions, LinkGrabber, LinkInfo, Package};
 use jyroxa_core::state::SegmentState;
 use jyroxa_core::{build_client, HostStats, Result as CoreResult};
-use jyroxa_native_host::handoff::{is_capture_id, CaptureAction, CaptureRequest, CaptureSource};
+use jyroxa_native_host::handoff::{
+    capture_source_to_headers, is_capture_id, CaptureAction, CaptureRequest, CaptureSource,
+};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, Manager};
@@ -264,6 +266,10 @@ pub struct DesktopEngine {
     items: Arc<Mutex<HashMap<u64, InnerItem>>>,
     // All access that changes this ledger holds the items lock first.
     captures: std::sync::Mutex<BTreeMap<String, CaptureRecord>>,
+    // Request headers for an in-flight capture stay in memory only.
+    capture_headers: std::sync::Mutex<BTreeMap<String, std::collections::HashMap<String, String>>>,
+    // Paused tasks created by a non-silent browser capture, waiting for Add Download confirm.
+    pending_capture_confirms: std::sync::Mutex<HashSet<u64>>,
     #[cfg(windows)]
     _queue_writer: std::fs::File,
     pending: Arc<Mutex<VecDeque<u64>>>,
@@ -322,6 +328,8 @@ impl DesktopEngine {
             linkgrabber,
             items: Arc::new(Mutex::new(items)),
             captures: std::sync::Mutex::new(snapshot.captures),
+            capture_headers: std::sync::Mutex::new(BTreeMap::new()),
+            pending_capture_confirms: std::sync::Mutex::new(HashSet::new()),
             #[cfg(windows)]
             _queue_writer: queue_writer,
             pending: Arc::new(Mutex::new(VecDeque::new())),
@@ -864,14 +872,41 @@ impl DesktopEngine {
         metadata.is_file()
     }
 
+    fn url_has_credentials(raw: &str) -> bool {
+        url::Url::parse(raw)
+            .ok()
+            .is_some_and(|parsed| !parsed.username().is_empty() || parsed.password().is_some())
+    }
+
+    fn capture_download_url(source: &CaptureSource) -> &str {
+        source
+            .final_url
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| {
+                url::Url::parse(value)
+                    .ok()
+                    .is_some_and(|parsed| matches!(parsed.scheme(), "http" | "https"))
+            })
+            .unwrap_or(source.url.as_str())
+    }
+
     fn capture_item(source: &CaptureSource, settings: &AppSettings) -> CoreResult<PersistedItem> {
         let integration = &settings.browser_integration;
         let invalid_source = || jyroxa_core::Error::other("source requires a browser download");
-        let url = url::Url::parse(&source.url).map_err(|_| invalid_source())?;
+        if Self::url_has_credentials(&source.url)
+            || source
+                .final_url
+                .as_deref()
+                .is_some_and(Self::url_has_credentials)
+        {
+            return Err(invalid_source());
+        }
+        let chosen = Self::capture_download_url(source);
+        let url = url::Url::parse(chosen).map_err(|_| invalid_source())?;
         if !integration.enabled
-            || !integration.silent_add
             || !is_capture_id(&source.browser_key)
-            || source.url.len() > 8192
+            || chosen.len() > 8192
             || !matches!(url.scheme(), "http" | "https")
             || url.host_str().map_or(true, |host| {
                 integration
@@ -881,7 +916,6 @@ impl DesktopEngine {
             })
             || !url.username().is_empty()
             || url.password().is_some()
-            || url.query().is_some()
             || url.fragment().is_some()
             || jyroxa_core::torrent::is_torrent_source(url.as_str())
             || jyroxa_core::video::is_youtube_page(url.as_str())
@@ -966,6 +1000,10 @@ impl DesktopEngine {
                     CaptureDecision::Prepared { expires_at: Some(deadline), .. } if now >= deadline
                 ) =>
             {
+                self.capture_headers
+                    .lock()
+                    .expect("capture headers lock")
+                    .remove(&key);
                 CaptureRecord {
                     fingerprint: existing.fingerprint.clone(),
                     decision: CaptureDecision::Expired,
@@ -974,6 +1012,10 @@ impl DesktopEngine {
             (Some(existing), action) => {
                 let decision = match (&existing.decision, action) {
                     (CaptureDecision::Prepared { .. }, CaptureAction::Abort) => {
+                        self.capture_headers
+                            .lock()
+                            .expect("capture headers lock")
+                            .remove(&key);
                         CaptureDecision::Aborted
                     }
                     (
@@ -984,7 +1026,6 @@ impl DesktopEngine {
                         CaptureAction::Arm,
                     ) => {
                         if !settings.browser_integration.enabled
-                            || !settings.browser_integration.silent_add
                             || !Self::capture_destination_available(&items, &item.output)
                         {
                             return Err(jyroxa_core::Error::other(
@@ -1011,7 +1052,22 @@ impl DesktopEngine {
                         let id = self.allocate_task_id()?;
                         let mut item = *item.clone();
                         item.id = id;
-                        items.insert(id, Self::restore_item(item, true));
+                        let mut restored = Self::restore_item(item, true);
+                        if let Some(headers) = self
+                            .capture_headers
+                            .lock()
+                            .expect("capture headers lock")
+                            .get(&key)
+                            .cloned()
+                        {
+                            if !headers.is_empty() {
+                                restored.view.http_headers = Some(headers);
+                            }
+                        }
+                        if !settings.browser_integration.silent_add {
+                            restored.view.status = TaskStatus::Paused;
+                        }
+                        items.insert(id, restored);
                         new_task_id = Some(id);
                         CaptureDecision::Committed { task_id: id }
                     }
@@ -1025,6 +1081,14 @@ impl DesktopEngine {
             (None, CaptureAction::Prepare { .. }) => {
                 let (fingerprint, source) = prepare.expect("prepare source");
                 let item = Self::capture_item(source, &settings)?;
+                let headers: std::collections::HashMap<String, String> =
+                    capture_source_to_headers(source).into_iter().collect();
+                if !headers.is_empty() {
+                    self.capture_headers
+                        .lock()
+                        .expect("capture headers lock")
+                        .insert(key.clone(), headers);
+                }
                 let reserved = captures.values().any(|capture| match &capture.decision {
                     CaptureDecision::Prepared {
                         expires_at,
@@ -1036,6 +1100,10 @@ impl DesktopEngine {
                     _ => false,
                 });
                 if reserved || !Self::capture_destination_available(&items, &item.output) {
+                    self.capture_headers
+                        .lock()
+                        .expect("capture headers lock")
+                        .remove(&key);
                     return Err(jyroxa_core::Error::other("capture destination is occupied"));
                 }
                 CaptureRecord {
@@ -1056,12 +1124,131 @@ impl DesktopEngine {
                 items.remove(&id);
             }
             match old {
-                Some(previous) => captures.insert(key, previous),
-                None => captures.remove(&key),
+                Some(previous) => {
+                    captures.insert(key.clone(), previous);
+                }
+                None => {
+                    captures.remove(&key);
+                    self.capture_headers
+                        .lock()
+                        .expect("capture headers lock")
+                        .remove(&key);
+                }
             };
             return Err(error);
         }
+        if new_task_id.is_some() {
+            self.capture_headers
+                .lock()
+                .expect("capture headers lock")
+                .remove(&key);
+        }
+        if let Some(id) = new_task_id {
+            if !settings.browser_integration.silent_add {
+                self.pending_capture_confirms
+                    .lock()
+                    .expect("pending capture confirms")
+                    .insert(id);
+            }
+        }
         Ok((Some(decision), new_task_id))
+    }
+
+    fn destination_available_for(
+        items: &HashMap<u64, InnerItem>,
+        output: &str,
+        except: u64,
+    ) -> bool {
+        matches!(
+            std::fs::symlink_metadata(output),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound
+        ) && !Self::active_file_destination(items, output, except)
+    }
+
+    /// Confirm a paused non-silent capture when Add Download is submitted.
+    /// Returns true when the caller should resume that task.
+    async fn confirm_paused_browser_capture(
+        &self,
+        existing: u64,
+        args: &AddDownloadArgs,
+    ) -> CoreResult<bool> {
+        let pending = self
+            .pending_capture_confirms
+            .lock()
+            .expect("pending capture confirms")
+            .contains(&existing);
+        if !pending {
+            return Ok(false);
+        }
+
+        let mut items = self.items.lock().await;
+        let Some(inner) = items.get(&existing) else {
+            self.pending_capture_confirms
+                .lock()
+                .expect("pending capture confirms")
+                .remove(&existing);
+            return Ok(false);
+        };
+        if inner.view.status != TaskStatus::Paused {
+            drop(items);
+            self.pending_capture_confirms
+                .lock()
+                .expect("pending capture confirms")
+                .remove(&existing);
+            return Ok(false);
+        }
+
+        let current_filename = inner.view.filename.clone();
+        let current_output = inner.view.output.clone();
+        let current_headers = inner.view.http_headers.clone();
+        let edited_filename = args.filename.trim();
+        let filename = if edited_filename.is_empty() {
+            current_filename.clone()
+        } else {
+            edited_filename.to_string()
+        };
+        let directory = if args.output_dir.trim().is_empty() {
+            Path::new(&current_output)
+                .parent()
+                .unwrap_or_else(|| Path::new("."))
+                .to_path_buf()
+        } else {
+            PathBuf::from(args.output_dir.trim())
+        };
+
+        let mut next_filename = current_filename.clone();
+        let mut next_output = current_output.clone();
+        if let Ok(candidate) = Self::file_output(&directory, &filename) {
+            let candidate = candidate.to_string_lossy().into_owned();
+            if Self::same_output(&candidate, &current_output)
+                || Self::destination_available_for(&items, &candidate, existing)
+            {
+                next_filename = filename;
+                next_output = candidate;
+            }
+        }
+
+        if let Some(inner) = items.get_mut(&existing) {
+            if args.http_headers.is_some() {
+                inner.view.http_headers = args.http_headers.clone();
+            }
+            inner.view.filename = next_filename;
+            inner.view.output = next_output;
+        }
+        if let Err(error) = self.write_queue_snapshot(&items) {
+            if let Some(inner) = items.get_mut(&existing) {
+                inner.view.filename = current_filename;
+                inner.view.output = current_output;
+                inner.view.http_headers = current_headers;
+            }
+            return Err(error);
+        }
+        drop(items);
+        self.pending_capture_confirms
+            .lock()
+            .expect("pending capture confirms")
+            .remove(&existing);
+        Ok(true)
     }
 
     pub(crate) async fn schedule_captured_task(&self, app: AppHandle, id: u64) {
@@ -1069,6 +1256,20 @@ impl DesktopEngine {
         self.enqueue(id).await;
         let max_concurrent = self.settings.lock().await.max_concurrent;
         self.pump_queue(app, max_concurrent).await;
+    }
+
+    pub(crate) async fn captured_handoff_payload(&self, id: u64) -> Option<serde_json::Value> {
+        let items = self.items.lock().await;
+        let inner = items.get(&id)?;
+        let headers = inner.view.http_headers.clone().unwrap_or_default();
+        Some(serde_json::json!({
+            "url": inner.view.urls.first(),
+            "filename": inner.view.filename,
+            "referrer": headers.get("Referer"),
+            "cookies": headers.get("Cookie"),
+            "user_agent": headers.get("User-Agent"),
+            "http_headers": headers,
+        }))
     }
 
     fn allocate_task_id(&self) -> CoreResult<u64> {
@@ -1397,6 +1598,9 @@ impl DesktopEngine {
                 )));
             }
         } else if let Some(existing) = self.find_existing_download(&args.urls, None, false).await {
+            if self.confirm_paused_browser_capture(existing, &args).await? {
+                let _ = self.resume(app.clone(), existing).await;
+            }
             let _ = app.emit("focus-download", existing);
             return Ok(existing);
         }
@@ -2649,6 +2853,11 @@ mod tests {
                 url: "https://example.invalid/file.zip".into(),
                 filename: "file.zip".into(),
                 browser_key: "b".repeat(64),
+                final_url: None,
+                referrer: None,
+                cookies: None,
+                user_agent: None,
+                file_size: None,
             },
         })
     }
@@ -2782,6 +2991,169 @@ mod tests {
         std::fs::rename(&backup, &snapshot).unwrap();
         assert_eq!(capture_phase(&engine, request, 14).await, "committed");
         assert_eq!(Snapshot::load(dir.path()).unwrap().items.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn capture_accepts_query_urls_and_optional_source_fields() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = capture_engine(dir.path());
+        let request = capture_request(CaptureAction::Prepare {
+            source: CaptureSource {
+                url: "https://example.invalid/file.zip?sig=1".into(),
+                filename: "file.zip".into(),
+                browser_key: "b".repeat(64),
+                final_url: Some("https://cdn.example.invalid/file.zip?sig=1".into()),
+                referrer: Some("https://example.invalid/".into()),
+                cookies: Some("sid=secret-cookie".into()),
+                user_agent: Some("Mozilla/5.0".into()),
+                file_size: Some(4096),
+            },
+        });
+        assert_eq!(capture_phase(&engine, request, 10).await, "prepared");
+        assert_eq!(
+            capture_phase(&engine, capture_request(CaptureAction::Arm), 12).await,
+            "armed"
+        );
+        assert_eq!(
+            capture_phase(&engine, capture_request(CaptureAction::Commit), 13).await,
+            "committed"
+        );
+        let items = engine.items.lock().await;
+        let item = items.values().next().unwrap();
+        assert_eq!(item.view.urls, vec!["https://cdn.example.invalid/file.zip?sig=1"]);
+        let headers = item.view.http_headers.as_ref().unwrap();
+        assert_eq!(headers.get("Cookie").map(String::as_str), Some("sid=secret-cookie"));
+        assert_eq!(headers.get("Referer").map(String::as_str), Some("https://example.invalid/"));
+        assert_eq!(headers.get("User-Agent").map(String::as_str), Some("Mozilla/5.0"));
+        drop(items);
+        let serialized = std::fs::read_to_string(dir.path().join("queue.v2.json")).unwrap();
+        assert!(!serialized.contains("secret-cookie"));
+    }
+
+    #[tokio::test]
+    async fn capture_is_accepted_when_silent_add_is_false() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = DesktopEngine::build(dir.path().to_owned()).unwrap();
+        {
+            let mut settings = engine.settings.lock().await;
+            settings.download_dir = dir.path().to_string_lossy().into_owned();
+            settings.browser_integration.silent_add = false;
+            engine.save_settings(&settings).unwrap();
+        }
+        assert_eq!(
+            capture_phase(&engine, prepare_capture(), 10).await,
+            "prepared"
+        );
+        assert_eq!(
+            capture_phase(&engine, capture_request(CaptureAction::Arm), 12).await,
+            "armed"
+        );
+        assert_eq!(
+            capture_phase(&engine, capture_request(CaptureAction::Commit), 13).await,
+            "committed"
+        );
+        let downloads = engine.list_downloads().await;
+        assert_eq!(downloads.len(), 1);
+        assert_eq!(downloads[0].status, TaskStatus::Paused);
+    }
+
+    fn add_args_for(url: &str, dir: &Path, filename: &str) -> AddDownloadArgs {
+        AddDownloadArgs {
+            urls: vec![url.into()],
+            output_dir: dir.to_string_lossy().into_owned(),
+            filename: filename.into(),
+            connections: 4,
+            connections_auto: false,
+            sha256: None,
+            md5: None,
+            http_headers: Some(std::collections::HashMap::from([(
+                "X-Test".into(),
+                "1".into(),
+            )])),
+            torrent_only_files: None,
+            torrent_info_hash: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn capture_add_download_does_not_resume_paused_download_not_created_by_capture() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = DesktopEngine::build(dir.path().to_owned()).unwrap();
+        let mut paused = queued_fixture(&engine, "manual.bin");
+        paused.view.status = TaskStatus::Paused;
+        paused.view.http_headers = Some(std::collections::HashMap::from([(
+            "Cookie".into(),
+            "keep-me".into(),
+        )]));
+        let id = paused.view.id;
+        let url = paused.view.urls[0].clone();
+        engine.items.lock().await.insert(id, paused);
+
+        let args = add_args_for(&url, dir.path(), "renamed.bin");
+        assert!(
+            !engine
+                .confirm_paused_browser_capture(id, &args)
+                .await
+                .unwrap()
+        );
+        let items = engine.items.lock().await;
+        let item = items.get(&id).unwrap();
+        assert_eq!(item.view.status, TaskStatus::Paused);
+        assert_eq!(item.view.filename, "manual.bin");
+        assert_eq!(
+            item.view.http_headers.as_ref().and_then(|h| h.get("Cookie")).map(String::as_str),
+            Some("keep-me")
+        );
+    }
+
+    #[tokio::test]
+    async fn capture_add_download_confirms_paused_capture_and_applies_safe_destination_edits() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = DesktopEngine::build(dir.path().to_owned()).unwrap();
+        {
+            let mut settings = engine.settings.lock().await;
+            settings.download_dir = dir.path().to_string_lossy().into_owned();
+            settings.browser_integration.silent_add = false;
+            engine.save_settings(&settings).unwrap();
+        }
+        assert_eq!(
+            capture_phase(&engine, prepare_capture(), 10).await,
+            "prepared"
+        );
+        assert_eq!(
+            capture_phase(&engine, capture_request(CaptureAction::Arm), 12).await,
+            "armed"
+        );
+        assert_eq!(
+            capture_phase(&engine, capture_request(CaptureAction::Commit), 13).await,
+            "committed"
+        );
+        let id = engine.list_downloads().await[0].id;
+        let args = add_args_for("https://example.invalid/file.zip", dir.path(), "edited.zip");
+        assert!(
+            engine
+                .confirm_paused_browser_capture(id, &args)
+                .await
+                .unwrap()
+        );
+        let downloads = engine.list_downloads().await;
+        assert_eq!(downloads[0].filename, "edited.zip");
+        assert_eq!(downloads[0].status, TaskStatus::Paused);
+
+        std::fs::write(dir.path().join("taken.zip"), b"occupied").unwrap();
+        engine
+            .pending_capture_confirms
+            .lock()
+            .unwrap()
+            .insert(id);
+        let blocked = add_args_for("https://example.invalid/file.zip", dir.path(), "taken.zip");
+        assert!(
+            engine
+                .confirm_paused_browser_capture(id, &blocked)
+                .await
+                .unwrap()
+        );
+        assert_eq!(engine.list_downloads().await[0].filename, "edited.zip");
     }
 
     #[cfg(windows)]

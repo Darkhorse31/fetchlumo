@@ -11,6 +11,7 @@ import {
   normalizeDomain,
   isDomainExcluded,
 } from "./capture-policy.js";
+import { SKIP_NEXT_KEY, captureStatusText } from "./capture-decision.js";
 import { createConnectionHealth, validateManualUrl } from "./recapture.js";
 import { buildResourceList, summarizeResources } from "./resource-view.js";
 
@@ -18,6 +19,8 @@ const api = globalThis.browser ?? globalThis.chrome;
 const statusEl = document.getElementById("status-text");
 const statusDetailEl = document.getElementById("status-detail");
 const toggle = document.getElementById("toggle-enabled");
+const captureStatusEl = document.getElementById("capture-status");
+const skipNextBtn = document.getElementById("btn-skip-next");
 const toggleSilent = document.getElementById("toggle-silent");
 const toggleVideoGrab = document.getElementById("toggle-video-grab");
 const quickSendPageBtn = document.getElementById("btn-quick-send-page");
@@ -118,6 +121,7 @@ async function refreshStatus() {
   await refreshSettingsFromApp();
   const s = getCachedSettings();
   toggle.checked = s.enabled !== false;
+  await refreshCaptureStatus(ok, toggle.checked);
   if (toggleSilent) toggleSilent.checked = Boolean(s.silentAdd);
   if (toggleVideoGrab) {
     const local = await api.storage.local.get("jyroxaVideoGrab");
@@ -174,12 +178,35 @@ for (const el of [excludedDomainsEl, includeExtEl, excludeExtEl, minSizeEl, ...c
   });
 }
 
+async function refreshCaptureStatus(connected, enabled) {
+  if (!captureStatusEl) return;
+  let skipNext = false;
+  try {
+    const data = await api.storage.local.get(SKIP_NEXT_KEY);
+    skipNext = data?.[SKIP_NEXT_KEY] === true;
+  } catch {
+  }
+  captureStatusEl.textContent = captureStatusText({
+    connected: Boolean(connected),
+    enabled: enabled !== false,
+    skipNext,
+  });
+}
+
 toggle.addEventListener("change", async () => {
   const enabled = toggle.checked;
   await api.storage.local.set({ jyroxaEnabled: enabled });
   const local = await api.storage.local.get("jyroxaSettings");
   const merged = { ...(local.jyroxaSettings || {}), enabled };
   await api.storage.local.set({ jyroxaSettings: merged });
+  const connected = connectionHealth.getStatus().state === "connected";
+  await refreshCaptureStatus(connected, enabled);
+});
+
+skipNextBtn?.addEventListener("click", async () => {
+  await api.storage.local.set({ [SKIP_NEXT_KEY]: true });
+  const connected = connectionHealth.getStatus().state === "connected";
+  await refreshCaptureStatus(connected, toggle.checked);
 });
 
 toggleVideoGrab?.addEventListener("change", async () => {

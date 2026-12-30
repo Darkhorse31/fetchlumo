@@ -31,6 +31,14 @@ function matchesCategory(ext, settings) {
   return false;
 }
 
+export function categoryForExtension(ext) {
+  if (!ext) return "";
+  for (const [cat, list] of Object.entries(EXT)) {
+    if (list.includes(ext)) return cat;
+  }
+  return "";
+}
+
 export function shouldInterceptDownload(item, settings) {
   if (!settings?.enabled) return false;
   const name = item.filename || item.suggestedFilename || item.url || "";

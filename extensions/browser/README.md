@@ -12,9 +12,15 @@ The shipped manifest includes a stable `key`; the Chromium extension ID is **`nj
 4. Edge: `edge://extensions` → Load unpacked.
 5. Firefox: build and load the Firefox package described in [Firefox](#firefox). The `manifest.json` in this folder is for Chromium only.
 
-Hold **Alt** while clicking a link to skip interception for ~30 seconds.
+Hold **Alt** while clicking a link to skip interception for ~30 seconds. **Skip next download** in the popup leaves the next browser download in the browser.
 
-Automatic capture requires **Capture downloads**, **Start downloads without asking** and a desktop app and native host that support capture protocol 1. Direct HTTP(S) downloads without browser cookies or URL credentials can be captured. Signed links with query parameters, redirected downloads and magnet links follow the browser or operating system's usual handling. You can still send media and links explicitly from the extension.
+When Fetchlumo and the native host are available, **Capture browser downloads** is on by default. A qualifying HTTP(S) download is cancelled in the browser, removed from the browser list, and handed to Fetchlumo with the URL, final URL, filename, referrer, cookies for that download URL, user agent, and file size when known. Signed links with query strings and redirected downloads are captured; Firefox uses the final URL it reports. Files of any type, including unknown extensions, are captured unless a filter excludes them.
+
+**Start downloads without asking** still controls what Fetchlumo does after the handoff: on, the download starts immediately; off, Fetchlumo opens the Add Download dialog prefilled and does not start it.
+
+Capture skips blob:, data:, file:, other non-HTTP(S) URLs, URLs with embedded credentials, incognito windows, POST-initiated downloads, and downloads started by an extension. If the request method cannot be determined, only GET downloads are captured. Capture filters in the popup cover the master toggle, minimum size (default 0), excluded domains, and exclude extensions.
+
+If the native host or Fetchlumo is unavailable, or the handoff fails before the browser download is cancelled, the browser download continues normally. The extension does not pause or resume browser downloads.
 
 If the browser confirms cancellation but loses its connection to Fetchlumo, start Fetchlumo and click **Refresh connection** in the extension popup. This checks the same request and retries its existing handoff. If the popup reports uncertainty, check the browser downloads and Fetchlumo queue before starting the download again.
 
@@ -41,6 +47,6 @@ The build derives a Firefox manifest from `manifest.json`: an event-page `backgr
 
 The `.xpi` is **unsigned**. Release Firefox installs an add-on permanently only after Mozilla signs it through addons.mozilla.org (AMO). This project has not submitted or published it there.
 
-Firefox's downloads API has no `finalUrl` and reports only the final URL, so the extension skips redirected downloads by watching navigation redirects. That tracking is best effort and is lost if the background page suspends first.
+Firefox's downloads API has no `finalUrl` and reports the final URL. The extension captures that final URL, including after a redirect. Redirect tracking is kept as a fallback: a redirected download is skipped only when the reported URL cannot be recovered as HTTP(S). That tracking is best effort and is lost if the background page suspends first.
 
 **Native host registration.** On Windows, the installer (`jyroxa-browser-register.exe install`) and each Fetchlumo start write `%LOCALAPPDATA%\Jyroxa\native-host\com.jyroxa.browser.firefox.json`, which lists `jyroxa-browser@jyroxa` in `allowed_extensions`. They point the default value of `HKCU\Software\Mozilla\NativeMessagingHosts\com.jyroxa.browser` at that file. Firefox reports a missing, invalid or disallowed registration as `No such native application`, which the popup shows as **Host unavailable**.

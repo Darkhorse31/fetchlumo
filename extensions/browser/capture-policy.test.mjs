@@ -93,6 +93,29 @@ test("resolveCategoryOverrides keeps null until a category checkbox changes, the
   assert.deepEqual(resolveCategoryOverrides(modified, modified, { ...displayed }), displayed);
 });
 
+test("unknown extensions capture by default and still honor exclude and include lists", () => {
+  for (const filename of ["a.txt", "a.json", "a.html", "a.xyz"]) {
+    const item = { url: `https://site.test/${filename}`, filename, totalBytes: 1024 };
+    assert.equal(evaluateCapturePolicy(item, baseSettings, null), true, filename);
+  }
+  const txtItem = { url: "https://site.test/a.txt", filename: "a.txt", totalBytes: 1024 };
+  assert.equal(evaluateCapturePolicy(txtItem, baseSettings, { excludeExtensions: ["txt"] }), false);
+  assert.equal(evaluateCapturePolicy(txtItem, baseSettings, { includeExtensions: ["zip"] }), false);
+  assert.equal(evaluateCapturePolicy(txtItem, baseSettings, { includeExtensions: ["txt"] }), true);
+});
+
+test("unchecked popup categories skip matching files only after the user changed categories", () => {
+  const pdfItem = { url: "https://site.test/b.pdf", filename: "b.pdf", totalBytes: 1024 };
+  const xyzItem = { url: "https://site.test/a.xyz", filename: "a.xyz", totalBytes: 1024 };
+  const appUncheckedDocs = {
+    ...baseSettings,
+    fileTypes: { ...baseSettings.fileTypes, documents: false },
+  };
+  assert.equal(evaluateCapturePolicy(pdfItem, appUncheckedDocs, null), true);
+  assert.equal(evaluateCapturePolicy(pdfItem, baseSettings, { fileTypes: { documents: false } }), false);
+  assert.equal(evaluateCapturePolicy(xyzItem, baseSettings, { fileTypes: { documents: false } }), true);
+});
+
 test("category toggles override app fileTypes when specified, and empty defaults preserve behavior", () => {
   const zipItem = { url: "https://site.test/a.zip", filename: "a.zip", totalBytes: 1024 };
   const pdfItem = { url: "https://site.test/b.pdf", filename: "b.pdf", totalBytes: 1024 };

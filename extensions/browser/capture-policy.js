@@ -1,4 +1,4 @@
-import { shouldInterceptDownload } from "./intercept.js";
+import { categoryForExtension } from "./intercept.js";
 import { extOf } from "./handoff-dedupe.js";
 
 export const CAPTURE_POLICY_KEY = "fetchlumoCapturePolicy";
@@ -168,13 +168,18 @@ export function evaluateCapturePolicy(item, settings, rawPolicy) {
     return true;
   }
 
-  const effectiveFileTypes = policy.fileTypes
-    ? { ...(settings.fileTypes || {}), ...policy.fileTypes }
-    : settings.fileTypes;
+  const bytes = item?.totalBytes ?? item?.bytesReceived ?? 0;
+  if (effectiveMinBytes > 0 && bytes > 0 && bytes < effectiveMinBytes) {
+    return false;
+  }
 
-  return shouldInterceptDownload(item, {
-    ...settings,
-    fileTypes: effectiveFileTypes,
-    minSizeBytes: effectiveMinBytes,
-  });
+  // Capture any file type unless the user unchecked that category in the popup.
+  if (policy.fileTypes) {
+    const category = categoryForExtension(ext);
+    if (category && policy.fileTypes[category] === false) {
+      return false;
+    }
+  }
+
+  return true;
 }
