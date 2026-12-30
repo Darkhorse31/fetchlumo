@@ -45,6 +45,10 @@ function fixture({ lost = [], cancel, legacy = false, beforeSave } = {}) {
           browser = { ...browser, state: "interrupted", error: "USER_CANCELED", canResume: false };
         }
       },
+      async erase() {
+        assert.equal(record().outcome, "committed");
+        browser = null;
+      },
     },
   };
   async function native(request) {

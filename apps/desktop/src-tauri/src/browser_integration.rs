@@ -94,7 +94,16 @@ async fn handle_pipe_message(app: &AppHandle, env: PipeEnvelope) -> serde_json::
             match state.0.decide_capture(request, capture_time()).await {
                 Ok((Some(decision), activated)) => {
                     if let Some(id) = activated {
-                        state.0.schedule_captured_task(app.clone(), id).await;
+                        let settings = state.0.get_settings().await;
+                        if settings.browser_integration.silent_add {
+                            state.0.schedule_captured_task(app.clone(), id).await;
+                        } else {
+                            crate::bring_main_window_to_front(app);
+                            if let Some(payload) = state.0.captured_handoff_payload(id).await {
+                                let _ = app.emit("browser-handoff", payload);
+                            }
+                            let _ = app.emit("downloads-changed", ());
+                        }
                     }
                     decision.reply(&key)
                 }

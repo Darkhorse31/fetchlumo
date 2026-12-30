@@ -19,7 +19,7 @@ try {
     # Never recurse through the development node_modules junction or package tests.
     $RuntimeFiles = @(
         'background.js', 'content.js', 'context-menus.js', 'handoff-dedupe.js', 'download-capture.js',
-        'capture-policy.js', 'recapture.js', 'resource-view.js',
+        'capture-policy.js', 'capture-decision.js', 'recapture.js', 'resource-view.js',
         'intercept.js', 'manifest.json', 'media-monitor.js', 'native.js',
         'popup.css', 'popup.html', 'popup.js', 'video-grab.css', 'video-grab.js'
     )

@@ -8,14 +8,16 @@ import {
 import {
   CAPTURE_POLICY_KEY,
   normalizeCapturePolicy,
-  evaluateCapturePolicy,
 } from "./capture-policy.js";
+import {
+  consumeSkipNext,
+  decideBrowserCapture,
+} from "./capture-decision.js";
 import {
   registerContextMenus,
   onContextMenuClick,
   grabPageLinks,
 } from "./context-menus.js";
-import { urlHasKnownExtension } from "./handoff-dedupe.js";
 import { createDownloadCapture } from "./download-capture.js";
 import { buildRecapturePayload } from "./recapture.js";
 import {
@@ -38,7 +40,16 @@ registerContextMenus();
 api.contextMenus.onClicked.addListener(onContextMenuClick);
 
 let bypassUntil = 0;
+const skippedDownloadIds = new Set();
+const inflightDownloadIds = new Set();
+let skipConsumeChain = Promise.resolve();
 const downloadCapture = createDownloadCapture(api, sendNative);
+
+function withSkipConsumeLock(fn) {
+  const run = skipConsumeChain.then(fn, fn);
+  skipConsumeChain = run.then(() => undefined, () => undefined);
+  return run;
+}
 
 try {
   api.webRequest.onCompleted.addListener(
@@ -66,6 +77,35 @@ if (firefox) {
 }
 
 const wasRedirected = (url) => Date.now() - (redirectTargets.get(url) ?? 0) <= REDIRECT_TTL_MS;
+
+const REQUEST_TTL_MS = 60_000;
+const postRequests = new Map();
+const requestMethods = new Map();
+try {
+  api.webRequest.onBeforeRequest.addListener((details) => {
+    const now = Date.now();
+    for (const [url, at] of postRequests) {
+      if (now - at > REQUEST_TTL_MS) postRequests.delete(url);
+    }
+    for (const [url, rec] of requestMethods) {
+      if (now - rec.at > REQUEST_TTL_MS) requestMethods.delete(url);
+    }
+    if (details?.url && details.method) {
+      requestMethods.set(details.url, { method: details.method, at: now });
+      if (details.method === "POST") postRequests.set(details.url, now);
+    }
+  }, { urls: ["<all_urls>"], types: ["main_frame", "sub_frame"] });
+} catch {
+}
+
+function trackedMethod(item) {
+  const now = Date.now();
+  for (const url of [item?.finalUrl, item?.url]) {
+    const rec = url ? requestMethods.get(url) : null;
+    if (rec && now - rec.at <= REQUEST_TTL_MS) return rec.method;
+  }
+  return undefined;
+}
 
 api.tabs.onRemoved.addListener((tabId) => clearTab(tabId));
 
@@ -398,35 +438,71 @@ async function settledFirefoxDownload(item, needSize) {
 }
 
 async function interceptDownload(item) {
-  if (Date.now() < bypassUntil || item.incognito || !item.url) return;
-  const url = new URL(item.url);
-  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password ||
-      url.href.includes("?") || url.href.includes("#") ||
-      (item.finalUrl && item.finalUrl !== item.url) || wasRedirected(item.url)) return;
-
-  const filename = item.filename?.split(/[/\\]/).pop() ||
-    (urlHasKnownExtension(item.url) ? decodeURIComponent(url.pathname.split("/").pop()) : "");
-  if (!filename) return;
-  await loadCapturePolicy();
-  const settings = await refreshSettingsFromApp();
-  if (settings.captureProtocol !== 1 || !settings.silentAdd) return;
-  if (firefox) {
-    item = await settledFirefoxDownload(item, settings.minSizeBytes > 0 || capturePolicy.minSizeMB > 0);
-    if (!item || wasRedirected(item.url)) return;
+  const downloadId = item?.id;
+  if (!item?.url) return;
+  if (Number.isSafeInteger(downloadId)) {
+    if (skippedDownloadIds.has(downloadId) || inflightDownloadIds.has(downloadId)) return;
+    inflightDownloadIds.add(downloadId);
   }
-  if (!evaluateCapturePolicy({ ...item, filename }, settings, capturePolicy)) return;
-
-  // Sources requiring browser credentials stay in the browser. The recovery
-  // ledger can replay a public direct URL without saving cookies or headers.
-  const cookieQuery = firefox
-    ? { url: item.url, ...cookieStore(item.cookieStoreId), firstPartyDomain: null, partitionKey: {} }
-    : { url: item.url };
-  if ((await api.cookies.getAll(cookieQuery)).length) return;
-  const stillEnabled = async () => {
+  try {
+    await loadCapturePolicy();
+    const settings = await refreshSettingsFromApp();
     const local = await api.storage.local.get("jyroxaEnabled");
-    return local.jyroxaEnabled !== false && Date.now() >= bypassUntil;
-  };
-  await downloadCapture.capture(item, { url: item.url, filename }, stillEnabled);
+    if (local.jyroxaEnabled === false) settings.enabled = false;
+    if (settings.captureProtocol !== 1) return;
+    if (firefox) {
+      item = await settledFirefoxDownload(item, settings.minSizeBytes > 0 || capturePolicy.minSizeMB > 0);
+      if (!item) return;
+    }
+
+    const decision = decideBrowserCapture(item, {
+      bypass: Date.now() < bypassUntil,
+      skipNext: false,
+      settings,
+      policy: capturePolicy,
+      postUrls: postRequests,
+      method: trackedMethod(item),
+    });
+    // Firefox reports the final URL. Skip only when a redirect was seen and
+    // that final URL cannot be used for capture.
+    if (firefox && wasRedirected(item.url) && !decision.capture && decision.reason === "scheme") {
+      return;
+    }
+    if (!decision.capture) return;
+
+    const skipNext = await withSkipConsumeLock(() => consumeSkipNext(api.storage.local));
+    if (skipNext) {
+      if (Number.isSafeInteger(downloadId)) skippedDownloadIds.add(downloadId);
+      return;
+    }
+
+    const cookieQuery = firefox
+      ? { url: decision.url, ...cookieStore(item.cookieStoreId), firstPartyDomain: null, partitionKey: {} }
+      : { url: decision.url };
+    let cookies = "";
+    try {
+      const list = await api.cookies.getAll(cookieQuery);
+      cookies = list?.length ? list.map((c) => `${c.name}=${c.value}`).join("; ") : "";
+    } catch {
+    }
+    const fileSize = item.totalBytes > 0 ? item.totalBytes : (item.fileSize > 0 ? item.fileSize : undefined);
+    const source = {
+      url: decision.url,
+      filename: decision.filename,
+      final_url: decision.finalUrl || decision.url,
+      referrer: item.referrer || undefined,
+      cookies: cookies || undefined,
+      user_agent: navigator.userAgent,
+      file_size: fileSize,
+    };
+    const stillEnabled = async () => {
+      const enabledLocal = await api.storage.local.get("jyroxaEnabled");
+      return enabledLocal.jyroxaEnabled !== false && Date.now() >= bypassUntil;
+    };
+    await downloadCapture.capture(item, source, stillEnabled);
+  } finally {
+    if (Number.isSafeInteger(downloadId)) inflightDownloadIds.delete(downloadId);
+  }
 }
 
 api.downloads.onCreated.addListener((item) => {

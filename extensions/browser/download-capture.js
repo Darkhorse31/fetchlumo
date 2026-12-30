@@ -102,7 +102,7 @@ export function createDownloadCapture(api, sendNative) {
       const before = await currentDownload(record);
       if (state !== "armed" || before?.state !== "in_progress" ||
           before.paused || before.danger !== "safe" ||
-          (before.finalUrl || before.url) !== source.url || !(await stillEnabled())) {
+          ![source.url, source.final_url].includes(before.finalUrl || before.url) || !(await stillEnabled())) {
         await abort(key, record);
         return;
       }
@@ -129,6 +129,8 @@ export function createDownloadCapture(api, sendNative) {
       await save(key, record);
       if (!(await commit(key, record, "armed"))) {
         notify(record, "The browser download was cancelled. Open the Fetchlumo extension and refresh the connection to retry.");
+      } else {
+        try { await api.downloads.erase({ id: item.id }); } catch {}
       }
     } catch {
       if (record?.phase === "cancelling" || record?.phase === "cancelled") {
@@ -151,7 +153,9 @@ export function createDownloadCapture(api, sendNative) {
       if (state === "committed") {
         await finish(key, record, state);
       } else if (record.phase === "cancelled") {
-        await commit(key, record, state);
+        if (await commit(key, record, state)) {
+          try { await api.downloads.erase({ id: record.downloadId }); } catch {}
+        }
       } else if (record.phase === "cancelling") {
         // A crash can hide whether cancel() succeeded or the user cancelled it.
         // A completed browser download is conclusive. Other states need review.

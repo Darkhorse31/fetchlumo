@@ -14,7 +14,7 @@ const menus = new Set();
 const store = {};
 const events = {
   created: event(), command: event(), message: event(), click: event(),
-  installed: event(), redirect: event(), determining: event(),
+  installed: event(), redirect: event(), determining: event(), beforeRequest: event(),
 };
 
 // Mimics Firefox's strict browser.* surface: no callbacks, errors on port.error.
@@ -69,7 +69,7 @@ globalThis.browser = {
     },
   },
   tabs: { onRemoved: event(), get: async () => tab, query: async () => [tab] },
-  webRequest: { onCompleted: event(), onBeforeRedirect: events.redirect },
+  webRequest: { onCompleted: event(), onBeforeRedirect: events.redirect, onBeforeRequest: events.beforeRequest },
   cookies: { getAll: async (query) => { state.cookieQueries.push(query); return state.cookies; } },
   storage: {
     onChanged: event(),
@@ -87,12 +87,17 @@ globalThis.browser = {
     cancel: async () => {
       Object.assign(state.download, { state: "interrupted", error: "USER_CANCELED", canResume: false });
     },
+    erase: async () => { state.download = null; },
+    resume: async () => {
+      state.resumeCalls += 1;
+      if (state.download) state.download.paused = false;
+    },
   },
 };
 
 function reply(msg) {
   if (msg.type === "get_settings") {
-    return { ok: true, capture_protocol: 1, settings: { enabled: true, silent_add: true, min_size_bytes: 1000 } };
+    return { ok: true, capture_protocol: 1, settings: { enabled: true, silent_add: false, min_size_bytes: 1000 } };
   }
   if (msg.type === "capture_v1") {
     const next = { prepare: "prepared", arm: "armed", commit: "committed", abort: "aborted" }[msg.action];
@@ -129,7 +134,8 @@ function startDownload(created, later = {}) {
 }
 
 beforeEach(() => {
-  state = { calls: [], cookies: [], cookieQueries: [] };
+  state = { calls: [], cookies: [], cookieQueries: [], resumeCalls: 0 };
+  delete store.fetchlumoSkipNextDownload;
 });
 
 test("native disconnect errors come from port.error and map to Firefox-aware reasons", async () => {
@@ -200,21 +206,60 @@ test("Firefox download without finalUrl is captured through onCreated", async ()
   }]);
 });
 
-test("Firefox capture honors size learned after onCreated, cookies and redirects", async () => {
+test("Firefox capture honors size learned after onCreated and carries cookies on redirected URLs", async () => {
   startDownload(firefoxDownload("https://cdn.example.com/small.zip"), { totalBytes: 500 });
   await settle();
   assert.deepEqual(actions(), []);
 
   state.cookies = [{ name: "sid", value: "1" }];
-  startDownload(firefoxDownload("https://cdn.example.com/private.zip"));
-  await until(() => state.cookieQueries.length === 1);
-  assert.deepEqual(actions(), []);
+  const privateItem = firefoxDownload("https://cdn.example.com/private.zip");
+  startDownload(privateItem);
+  await until(actionsDone);
+  assert.deepEqual(actions(), ["prepare", "arm", "commit"]);
+  assert.equal(state.calls.find((c) => c.action === "prepare").source.cookies, "sid=1");
 
   state.cookies = [];
   state.cookieQueries = [];
+  state.calls = [];
   events.redirect.emit({ url: "https://example.com/get", redirectUrl: "https://cdn.example.com/moved.zip" });
-  startDownload(firefoxDownload("https://cdn.example.com/moved.zip"));
+  const moved = firefoxDownload("https://cdn.example.com/moved.zip?sig=1");
+  startDownload(moved);
+  await until(actionsDone);
+  assert.deepEqual(actions(), ["prepare", "arm", "commit"]);
+  assert.equal(state.calls.find((c) => c.action === "prepare").source.url, moved.url);
+});
+
+test("Firefox does not resume a download the user paused", async () => {
+  const created = { ...firefoxDownload(), paused: true };
+  startDownload(created, { paused: true });
+  await settle(80);
+  assert.equal(state.resumeCalls, 0);
+  assert.equal(state.download?.paused, true);
+  assert.equal(actions().includes("commit"), false);
+});
+
+test("skip-next is consumed only by a download that would otherwise be captured", async () => {
+  store.fetchlumoSkipNextDownload = true;
+  events.beforeRequest.emit({ url: "https://cdn.example.com/posted.zip", method: "POST" });
+  startDownload(firefoxDownload("https://cdn.example.com/posted.zip"));
+  await settle(80);
+  assert.deepEqual(actions(), []);
+  assert.equal(store.fetchlumoSkipNextDownload, true);
+
+  startDownload(firefoxDownload("https://cdn.example.com/file.zip"));
+  await settle(80);
+  assert.deepEqual(actions(), []);
+  assert.equal(store.fetchlumoSkipNextDownload, false);
+});
+
+test("Firefox skips POST-tracked and extension-initiated downloads", async () => {
+  events.beforeRequest.emit({ url: "https://cdn.example.com/posted.zip", method: "POST" });
+  startDownload(firefoxDownload("https://cdn.example.com/posted.zip"));
   await settle();
-  assert.deepEqual(state.cookieQueries, []);
+  assert.deepEqual(actions(), []);
+
+  const extItem = { ...firefoxDownload("https://cdn.example.com/from-ext.zip"), byExtensionId: "jyroxa-browser@jyroxa" };
+  startDownload(extItem);
+  await settle();
   assert.deepEqual(actions(), []);
 });

@@ -78,6 +78,26 @@ pub struct CaptureSource {
     pub url: String,
     pub filename: String,
     pub browser_key: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub final_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub referrer: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cookies: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_agent: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_size: Option<u64>,
+}
+
+impl CaptureSource {
+    pub fn download_url(&self) -> &str {
+        self.final_url
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .unwrap_or(self.url.as_str())
+    }
 }
 
 pub fn is_capture_id(value: &str) -> bool {
@@ -133,15 +153,31 @@ pub fn parse_extension_message(raw: &serde_json::Value) -> Result<ExtensionMessa
 }
 
 pub fn handoff_to_headers(h: &BrowserHandoff) -> Vec<(String, String)> {
+    headers_from_parts(h.user_agent.as_deref(), h.referrer.as_deref(), h.cookies.as_deref())
+}
+
+pub fn capture_source_to_headers(source: &CaptureSource) -> Vec<(String, String)> {
+    headers_from_parts(
+        source.user_agent.as_deref(),
+        source.referrer.as_deref(),
+        source.cookies.as_deref(),
+    )
+}
+
+fn headers_from_parts(
+    user_agent: Option<&str>,
+    referrer: Option<&str>,
+    cookies: Option<&str>,
+) -> Vec<(String, String)> {
     let mut out = Vec::new();
-    if let Some(ua) = h.user_agent.as_ref().filter(|s| !s.is_empty()) {
-        out.push(("User-Agent".into(), ua.clone()));
+    if let Some(ua) = user_agent.filter(|s| !s.is_empty()) {
+        out.push(("User-Agent".into(), ua.to_string()));
     }
-    if let Some(r) = h.referrer.as_ref().filter(|s| !s.is_empty()) {
-        out.push(("Referer".into(), r.clone()));
+    if let Some(r) = referrer.filter(|s| !s.is_empty()) {
+        out.push(("Referer".into(), r.to_string()));
     }
-    if let Some(c) = h.cookies.as_ref().filter(|s| !s.is_empty()) {
-        out.push(("Cookie".into(), c.clone()));
+    if let Some(c) = cookies.filter(|s| !s.is_empty()) {
+        out.push(("Cookie".into(), c.to_string()));
     }
     out
 }
@@ -204,6 +240,41 @@ mod tests {
             &serde_json::json!({ "type": "handoff", "url": file.as_str() })
         )
         .is_err());
+    }
+
+    #[test]
+    fn capture_source_accepts_legacy_fields_and_optional_handoff_metadata() {
+        let legacy = serde_json::json!({
+            "url": "https://cdn.example/file.zip",
+            "filename": "file.zip",
+            "browser_key": "a".repeat(64)
+        });
+        let old: CaptureSource = serde_json::from_value(legacy).unwrap();
+        assert_eq!(old.url, "https://cdn.example/file.zip");
+        assert_eq!(old.final_url, None);
+        assert_eq!(old.cookies, None);
+        assert_eq!(old.file_size, None);
+
+        let modern = serde_json::json!({
+            "url": "https://example/start",
+            "filename": "file.zip",
+            "browser_key": "b".repeat(64),
+            "final_url": "https://cdn.example/file.zip?sig=1",
+            "referrer": "https://example/",
+            "cookies": "sid=1",
+            "user_agent": "Mozilla/5.0",
+            "file_size": 4096
+        });
+        let source: CaptureSource = serde_json::from_value(modern).unwrap();
+        assert_eq!(source.download_url(), "https://cdn.example/file.zip?sig=1");
+        assert_eq!(
+            capture_source_to_headers(&source),
+            vec![
+                ("User-Agent".into(), "Mozilla/5.0".into()),
+                ("Referer".into(), "https://example/".into()),
+                ("Cookie".into(), "sid=1".into()),
+            ]
+        );
     }
 
     #[test]
